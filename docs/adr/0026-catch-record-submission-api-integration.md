@@ -218,3 +218,10 @@ the first save recomposes. `acceptDeclarationAndSubmit`/`attemptOnlineSubmit`/`h
 recovery in `ensureReplaced`/`ensureSubmitted` is now bounded to one version-refresh retry (rotating the
 submit idempotency key on retry, never PUTing onto a non-`DRAFT` record), and a 404 resets the resumable
 fields so "Try again" restarts cleanly from create.
+
+## Amendment — Home status for a failed submission (2026-11-26)
+
+`main`'s status management rules (#38) removed the separate "Could not send" Home tag, so a
+`SubmissionFailed` draft now shows as **Draft** ("started but has not been successfully submitted"). Draft
+rows are resumable, and resuming one routes through `resolveSubmissionStep` to the "Could not send"
+screen, so "Try again" is now reachable from Home and not only in the session where the submission failed.

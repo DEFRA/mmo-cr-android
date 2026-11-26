@@ -520,24 +520,9 @@ class HomeScreenRobolectricTests {
     @Test
     fun `two drafts for the same vessel render as distinct, independently resumable rows`() {
         val sameVesselDrafts =
-            listOf(
-                CatchRecordSummary(
-                    "draft-a",
-                    "GBR-B14974-141123-221320",
-                    "v1",
-                    null,
-                    RecordStatusTag.Draft,
-                    "ACHILLES",
-                ),
-                CatchRecordSummary(
-                    "draft-b",
-                    "GBR-B14974-141123-221321",
-                    "v1",
-                    null,
-                    RecordStatusTag.Draft,
-                    "ACHILLES",
-                ),
-            )
+            listOf("draft-a" to "GBR-B14974-141123-221320", "draft-b" to "GBR-B14974-141123-221321").map { (id, ref) ->
+                CatchRecordSummary(id, ref, "v1", null, RecordStatusTag.Draft, "ACHILLES")
+            }
         val clicked = mutableListOf<String>()
         composeTestRule.setContent {
             MmoTheme {

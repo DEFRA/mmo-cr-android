@@ -213,10 +213,9 @@ class CommonComponentsTests {
     private fun statusTagColors(status: RecordStatusTag): Pair<Color, Color> =
         when (status) {
             RecordStatusTag.Draft -> MmoColors.Background to MmoColors.Text
-            RecordStatusTag.ReadyToSubmit -> Color(0xFFE1EDF7) to MmoColors.GovBlueHover
-            RecordStatusTag.AwaitingSync -> Color(0xFFFFF5CC) to Color(0xFF6F5200)
+            RecordStatusTag.CompletePending -> Color(0xFFFFF5CC) to Color(0xFF6F5200)
             RecordStatusTag.Submitted -> Color(0xFFDFEFE5) to Color(0xFF005A30)
-            RecordStatusTag.CouldNotSend -> Color(0xFFF4D7D2) to Color(0xFF2A0B06)
+            RecordStatusTag.Amended -> Color(0xFFE1EDF7) to MmoColors.GovBlueHover
         }
 
     private fun contrastRatio(

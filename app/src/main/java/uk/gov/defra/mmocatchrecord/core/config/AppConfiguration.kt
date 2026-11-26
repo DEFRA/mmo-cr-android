@@ -16,6 +16,7 @@ import kotlinx.serialization.json.putJsonObject
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import timber.log.Timber
 import uk.gov.defra.mmocatchrecord.BuildConfig
+import uk.gov.defra.mmocatchrecord.core.network.CatchRecordingServiceConfig
 import uk.gov.defra.mmocatchrecord.core.network.ReferenceDataServiceConfig
 import java.io.IOException
 import javax.inject.Inject
@@ -65,6 +66,10 @@ class AppConfiguration
 
         fun referenceDataServiceRootUrlOrNull(): String? =
             runCatching { requireReferenceDataServiceRootUrl() }.getOrNull()
+
+        /** Catch-recording hangs off the same shared base URL (ADR 0026) — mirrors reference data. */
+        fun requireCatchRecordingServiceRootUrl(): String =
+            CatchRecordingServiceConfig.serviceRootUrl(requireApiBaseUrl())
 
         /** MSAL native-auth config for this stage; unprovisioned values fail fast in MsalNativeAuthConfig. */
         fun msalNativeAuthConfigJson(): String = msalConfigJson(config, BuildConfig.DEBUG)
