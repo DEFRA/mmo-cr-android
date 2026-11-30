@@ -3,6 +3,7 @@ package uk.gov.defra.mmocatchrecord.feature.catchrecord.data.submission
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import timber.log.Timber
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.CatchRecordReferenceGenerator
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.submission.remote.CatchRecordHttpException
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.submission.remote.CatchRecordRecoverySnapshotDto
@@ -12,8 +13,11 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordD
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordSubmissionRepository
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.MissingVesselRegistrationException
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.UnresolvedGearMeasurementException
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.map.MapDataRepository
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.map.selectableStatisticalSubRectangles
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.ReferenceDataRefreshScheduler
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.ReferenceDataRepository
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.StatisticalSubRectangle
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -78,14 +82,32 @@ private suspend fun resetAfterNotFound(
 
 private suspend fun toReplacePayload(
     referenceDataRepository: ReferenceDataRepository,
+    mapDataRepository: MapDataRepository,
     draft: CatchRecordDraft,
 ) = CatchRecordSubmissionPayloadMapper.toReplacePayload(
     draft,
     ports = referenceDataRepository.getPorts().getOrThrow(),
     gearTypes = referenceDataRepository.getGearTypes().getOrThrow(),
     species = referenceDataRepository.getSpecies().getOrThrow(),
-    statisticalSubRectangles = referenceDataRepository.getStatisticalSubRectangles().getOrThrow(),
+    statisticalSubRectangles = submissionRectangles(referenceDataRepository, mapDataRepository),
 )
+
+/** The map's offline dataset is what the user picks from; reference data (still stub-only, ADR 0016 Q4)
+ *  only fills codes the dataset lacks. See ADR 0026 OQ-2. */
+private suspend fun submissionRectangles(
+    referenceDataRepository: ReferenceDataRepository,
+    mapDataRepository: MapDataRepository,
+): List<StatisticalSubRectangle> {
+    val fromDataset =
+        mapDataRepository
+            .loadDataset()
+            .onFailure { Timber.w(it, "CatchRecord: map dataset unavailable, using reference-data rectangles") }
+            .getOrNull()
+            ?.selectableStatisticalSubRectangles()
+            .orEmpty()
+    // The mapper's associateBy keeps the last entry per code, so the dataset goes last to win.
+    return referenceDataRepository.getStatisticalSubRectangles().getOrThrow() + fromDataset
+}
 
 /** Resumable create → replace → submit sequence; per-draft [Mutex] guards against double-submit. See ADR 0026. */
 @Singleton
@@ -97,6 +119,8 @@ internal class RealCatchRecordSubmissionRepository
         private val referenceDataRepository: ReferenceDataRepository,
         private val idFactory: () -> String,
         private val referenceDataRefreshScheduler: ReferenceDataRefreshScheduler = ReferenceDataRefreshScheduler {},
+        private val mapDataRepository: MapDataRepository =
+            MapDataRepository { Result.failure(NoSuchElementException()) },
         private val clock: () -> Long,
     ) : CatchRecordSubmissionRepository {
         private val locksByDraftId = ConcurrentHashMap<String, Mutex>()
@@ -203,7 +227,7 @@ internal class RealCatchRecordSubmissionRepository
             while (true) {
                 val version = requireNotNull(current.serverVersion) { "Draft has no server version" }
                 try {
-                    val payload = toReplacePayload(referenceDataRepository, current)
+                    val payload = toReplacePayload(referenceDataRepository, mapDataRepository, current)
                     val response = remoteDataSource.replace(id, version.toString(), payload)
                     return draftRepository
                         .saveDraft(current.copy(serverVersion = response.version, submissionStep = STEP_REPLACED))

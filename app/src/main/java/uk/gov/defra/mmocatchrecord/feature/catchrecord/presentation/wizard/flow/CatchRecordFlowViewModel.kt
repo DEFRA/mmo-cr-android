@@ -578,6 +578,7 @@ class CatchRecordFlowViewModel
             isTokenRetry: Boolean,
         ) {
             val classification = SafeErrorMapper.classify(error)
+            Timber.w(error, "Online submission failed (%s)", classification)
             val retryAction = RetryAction.DispatchEvent(CatchRecordFlowEvent.AcceptDeclarationAndSubmit)
             // A failed/empty reload must never fall back to the stale pre-submit [draft] (B1 re-review).
             val latest =
