@@ -13,4 +13,6 @@ data class DraftSummaryRow(
     val modifiedAtEpochMillis: Long,
     val submittedAtEpochMillis: Long?,
     val syncedAtEpochMillis: Long?,
+    val serverCatchRecordId: String? = null,
+    val ownerKey: String? = null,
 )

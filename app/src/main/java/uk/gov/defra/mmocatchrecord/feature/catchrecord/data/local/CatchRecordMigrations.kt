@@ -4,7 +4,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
- * Real Room [Migration]s for every [CatchRecordDatabase] schema version bump, v1 through v11 — see ADR 0010.
+ * Real Room [Migration]s for every [CatchRecordDatabase] schema version bump, v1 through v14 — see ADR 0010.
  * Each migration's SQL is derived directly from the committed `app/schemas` JSON history (the authoritative
  * record of each version's actual column/table shape), never destructively dropping/recreating the whole
  * database. Registered via `.addMigrations(...)` in `di/DatabaseModule.kt`.
@@ -281,6 +281,32 @@ object CatchRecordMigrations {
             }
         }
 
+    /** v13 -> v14 (ADR 0028): additive only — `ownerKey` on drafts plus the remote-summary table. */
+    val MIGRATION_13_14 =
+        object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE catch_record_draft ADD COLUMN ownerKey TEXT")
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_catch_record_draft_ownerKey_status` " +
+                        "ON `catch_record_draft` (`ownerKey`, `status`)",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `catch_record_remote_summary` (" +
+                        "`serverId` TEXT NOT NULL, `ownerKey` TEXT NOT NULL, " +
+                        "`catchRecordReference` TEXT NOT NULL, `status` TEXT NOT NULL, " +
+                        "`displayStatus` TEXT NOT NULL, `version` INTEGER NOT NULL, `vesselId` TEXT, " +
+                        "`vesselNameSnapshot` TEXT, `dateStarted` TEXT, `dateEnded` TEXT, " +
+                        "`submittedAtEpochMillis` INTEGER, `completedAtEpochMillis` INTEGER, " +
+                        "`updatedAtEpochMillis` INTEGER NOT NULL, `lastPulledAtEpochMillis` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`serverId`))",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_catch_record_remote_summary_ownerKey` " +
+                        "ON `catch_record_remote_summary` (`ownerKey`)",
+                )
+            }
+        }
+
     val ALL =
         arrayOf(
             MIGRATION_1_2,
@@ -295,5 +321,6 @@ object CatchRecordMigrations {
             MIGRATION_10_11,
             MIGRATION_11_12,
             MIGRATION_12_13,
+            MIGRATION_13_14,
         )
 }

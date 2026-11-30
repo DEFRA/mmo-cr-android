@@ -13,6 +13,14 @@ private const val HTTP_REQUEST_TIMEOUT = 408
 private const val HTTP_TOO_MANY_REQUESTS = 429
 private const val HTTP_SERVER_ERROR_THRESHOLD = 500
 
+private const val LIST_PAGE_LIMIT = 100
+
+/** Merged list items; [possiblyTruncated] means the server may hold more than were returned. */
+internal data class CatchRecordListing(
+    val items: List<CatchRecordListingItemDto>,
+    val possiblyTruncated: Boolean,
+)
+
 /** Turns [CatchRecordApi]'s raw [Response]s into typed DTOs/exceptions (ADR 0026). */
 internal class CatchRecordRemoteDataSource
     @Inject
@@ -41,6 +49,18 @@ internal class CatchRecordRemoteDataSource
             limit: Int? = null,
             status: String? = null,
         ): CatchRecordListResponseDto = unwrap("list", api.list(limit, status))
+
+        /** One `list` call per status; [CatchRecordListing.possiblyTruncated] when any hit the limit (ADR 0028). */
+        suspend fun listAll(statuses: List<String>): CatchRecordListing {
+            var truncated = false
+            val items = mutableListOf<CatchRecordListingItemDto>()
+            statuses.forEach { status ->
+                val page = list(limit = LIST_PAGE_LIMIT, status = status)
+                truncated = truncated || page.count >= page.limit || page.items.size >= LIST_PAGE_LIMIT
+                items += page.items
+            }
+            return CatchRecordListing(items, truncated)
+        }
 
         suspend fun retrieve(id: String): RetrieveCatchRecordResponseDto = unwrap("retrieve", api.retrieve(id))
 

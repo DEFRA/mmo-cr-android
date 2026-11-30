@@ -20,6 +20,8 @@ import org.mockito.kotlin.whenever
 import uk.gov.defra.mmocatchrecord.R
 import uk.gov.defra.mmocatchrecord.common.design.RecordStatusTag
 import uk.gov.defra.mmocatchrecord.core.architecture.UiStatus
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.pull.FakeRemoteCatchRecordRefresher
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.pull.PullResult
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.DmyDate
 import uk.gov.defra.mmocatchrecord.feature.home.data.FakeHomeRepository
 import uk.gov.defra.mmocatchrecord.feature.home.domain.CatchRecordSummary
@@ -53,9 +55,11 @@ private fun buildViewModel(
     repository: FakeHomeRepository,
     context: Context = mock(),
     dispatcher: CoroutineDispatcher = StandardTestDispatcher(),
+    refresher: FakeRemoteCatchRecordRefresher = FakeRemoteCatchRecordRefresher(),
 ): HomeViewModel =
     HomeViewModel(
         ObserveHomeSummaryUseCase(repository),
+        refresher,
         context,
         dispatcher,
     )
@@ -77,7 +81,7 @@ class HomeViewModelTests {
     fun `loads summary reactively on construction`() =
         runTest {
             val repository = FakeHomeRepository()
-            repository.emit(HomeSummary(signedInUserId = "alice", catchRecords = recordWithEveryStatus()))
+            repository.emit(HomeSummary(catchRecords = recordWithEveryStatus()))
             val viewModel = buildViewModel(repository)
 
             viewModel.state.test {
@@ -91,7 +95,7 @@ class HomeViewModelTests {
     fun `AC5 all four record statuses map through and discarded cannot leak in`() =
         runTest {
             val repository = FakeHomeRepository()
-            repository.emit(HomeSummary(signedInUserId = "alice", catchRecords = recordWithEveryStatus()))
+            repository.emit(HomeSummary(catchRecords = recordWithEveryStatus()))
             val viewModel = buildViewModel(repository)
 
             viewModel.state.test {
@@ -117,7 +121,6 @@ class HomeViewModelTests {
             val repository = FakeHomeRepository()
             val draftOnly =
                 HomeSummary(
-                    signedInUserId = "alice",
                     catchRecords = listOf(CatchRecordSummary("1", null, "vessel-1", null, RecordStatusTag.Draft)),
                 )
             repository.emit(draftOnly)
@@ -134,7 +137,7 @@ class HomeViewModelTests {
     fun `reactively re-emits when the repository emits again`() =
         runTest {
             val repository = FakeHomeRepository()
-            val first = HomeSummary(signedInUserId = "alice", catchRecords = emptyList())
+            val first = HomeSummary(catchRecords = emptyList())
             repository.emit(first)
             val viewModel = buildViewModel(repository)
 
@@ -144,7 +147,6 @@ class HomeViewModelTests {
 
                 val second =
                     HomeSummary(
-                        signedInUserId = "alice",
                         catchRecords =
                             listOf(
                                 CatchRecordSummary("1", "MMO-REF-001", "v1", null, RecordStatusTag.Draft),
@@ -180,7 +182,7 @@ class HomeViewModelTests {
             val context =
                 contextWithQuantityString(1, "MMO-REF-004", result = "Catch record MMO-REF-004 has been submitted")
             val repository = FakeHomeRepository()
-            repository.emit(HomeSummary(signedInUserId = "alice", catchRecords = recordWithEveryStatus()))
+            repository.emit(HomeSummary(catchRecords = recordWithEveryStatus()))
             val viewModel = buildViewModel(repository, context = context)
 
             viewModel.state.test {
@@ -191,7 +193,7 @@ class HomeViewModelTests {
                     recordWithEveryStatus().map {
                         if (it.id == "4") it.copy(status = RecordStatusTag.Submitted) else it
                     }
-                repository.emit(HomeSummary(signedInUserId = "alice", catchRecords = synced))
+                repository.emit(HomeSummary(catchRecords = synced))
                 assertEquals("Catch record MMO-REF-004 has been submitted", awaitItem().syncConfirmationMessage)
             }
         }
@@ -210,7 +212,7 @@ class HomeViewModelTests {
             val repository = FakeHomeRepository()
             val awaitingOne =
                 listOf(CatchRecordSummary("4", null, "vessel-1", DmyDate(4, 1, 2026), RecordStatusTag.CompletePending))
-            repository.emit(HomeSummary(signedInUserId = "alice", catchRecords = awaitingOne))
+            repository.emit(HomeSummary(catchRecords = awaitingOne))
             val viewModel = buildViewModel(repository, context = context)
 
             viewModel.state.test {
@@ -218,7 +220,7 @@ class HomeViewModelTests {
                 awaitItem()
 
                 val synced = awaitingOne.map { it.copy(status = RecordStatusTag.Submitted) }
-                repository.emit(HomeSummary(signedInUserId = "alice", catchRecords = synced))
+                repository.emit(HomeSummary(catchRecords = synced))
                 assertEquals(
                     "Catch record Reference not yet assigned has been submitted",
                     awaitItem().syncConfirmationMessage,
@@ -248,7 +250,7 @@ class HomeViewModelTests {
                         RecordStatusTag.CompletePending,
                     ),
                 )
-            repository.emit(HomeSummary(signedInUserId = "alice", catchRecords = awaitingTwo))
+            repository.emit(HomeSummary(catchRecords = awaitingTwo))
             val viewModel = buildViewModel(repository, context = context)
 
             viewModel.state.test {
@@ -256,7 +258,7 @@ class HomeViewModelTests {
                 awaitItem()
 
                 val synced = awaitingTwo.map { it.copy(status = RecordStatusTag.Submitted) }
-                repository.emit(HomeSummary(signedInUserId = "alice", catchRecords = synced))
+                repository.emit(HomeSummary(catchRecords = synced))
                 assertEquals("2 catch records have been submitted", awaitItem().syncConfirmationMessage)
             }
         }
@@ -265,7 +267,7 @@ class HomeViewModelTests {
     fun `FR9 cold start with an already-Submitted record does not surface a confirmation message`() =
         runTest {
             val repository = FakeHomeRepository()
-            repository.emit(HomeSummary(signedInUserId = "alice", catchRecords = recordWithEveryStatus()))
+            repository.emit(HomeSummary(catchRecords = recordWithEveryStatus()))
             val viewModel = buildViewModel(repository)
 
             viewModel.state.test {
@@ -280,7 +282,7 @@ class HomeViewModelTests {
             val context =
                 contextWithQuantityString(1, "MMO-REF-004", result = "Catch record MMO-REF-004 has been submitted")
             val repository = FakeHomeRepository()
-            repository.emit(HomeSummary(signedInUserId = "alice", catchRecords = recordWithEveryStatus()))
+            repository.emit(HomeSummary(catchRecords = recordWithEveryStatus()))
             val viewModel = buildViewModel(repository, context = context)
 
             viewModel.state.test {
@@ -291,11 +293,113 @@ class HomeViewModelTests {
                     recordWithEveryStatus().map {
                         if (it.id == "4") it.copy(status = RecordStatusTag.Submitted) else it
                     }
-                repository.emit(HomeSummary(signedInUserId = "alice", catchRecords = synced))
+                repository.emit(HomeSummary(catchRecords = synced))
                 assertEquals("Catch record MMO-REF-004 has been submitted", awaitItem().syncConfirmationMessage)
 
                 viewModel.dispatch(HomeEvent.SyncConfirmationMessageShown)
                 assertEquals(null, awaitItem().syncConfirmationMessage)
+            }
+        }
+
+    @Test
+    fun `a manual refresh moves through Refreshing to Updated then back to Idle`() =
+        runTest {
+            val refresher = FakeRemoteCatchRecordRefresher(PullResult.Success)
+            val viewModel = buildViewModel(FakeHomeRepository(), refresher = refresher)
+
+            viewModel.state.test {
+                assertEquals(RefreshState.Idle, awaitItem().refresh)
+                viewModel.dispatch(HomeEvent.RefreshRequested)
+                assertEquals(RefreshState.Refreshing, awaitItem().refresh)
+                assertEquals(RefreshState.Updated, awaitItem().refresh)
+                assertEquals(RefreshState.Idle, awaitItem().refresh)
+                assertEquals(1, refresher.callCount)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `an offline refresh reports Offline and keeps the cached records`() =
+        runTest {
+            val repository = FakeHomeRepository()
+            repository.emit(HomeSummary(catchRecords = recordWithEveryStatus()))
+            val viewModel = buildViewModel(repository, refresher = FakeRemoteCatchRecordRefresher(PullResult.Offline))
+
+            viewModel.state.test {
+                awaitItem()
+                awaitItem()
+                viewModel.dispatch(HomeEvent.RefreshRequested)
+                assertEquals(RefreshState.Refreshing, awaitItem().refresh)
+                val offline = awaitItem()
+                assertEquals(RefreshState.Offline, offline.refresh)
+                assertTrue(offline.status is UiStatus.Content)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `unauthorized reports SignInRequired and a failure reports Failed`() =
+        runTest {
+            mapOf(
+                PullResult.Unauthorized to RefreshState.SignInRequired,
+                PullResult.Failed(retryable = true) to RefreshState.Failed,
+            ).forEach { (result, expected) ->
+                val viewModel = buildViewModel(FakeHomeRepository(), refresher = FakeRemoteCatchRecordRefresher(result))
+                viewModel.state.test {
+                    awaitItem()
+                    viewModel.dispatch(HomeEvent.RefreshRequested)
+                    assertEquals(RefreshState.Refreshing, awaitItem().refresh)
+                    assertEquals(expected, awaitItem().refresh)
+                    cancelAndIgnoreRemainingEvents()
+                }
+            }
+        }
+
+    @Test
+    fun `the view state reflects whether the record pull is enabled`() =
+        runTest {
+            listOf(true, false).forEach { enabled ->
+                val viewModel =
+                    buildViewModel(
+                        FakeHomeRepository(),
+                        refresher = FakeRemoteCatchRecordRefresher(isEnabled = enabled),
+                    )
+                viewModel.state.test {
+                    assertEquals(enabled, awaitItem().isRecordPullEnabled)
+                    cancelAndIgnoreRemainingEvents()
+                }
+            }
+        }
+
+    @Test
+    fun `a skipped refresh returns to Idle`() =
+        runTest {
+            val viewModel =
+                buildViewModel(FakeHomeRepository(), refresher = FakeRemoteCatchRecordRefresher(PullResult.Skipped))
+
+            viewModel.state.test {
+                awaitItem()
+                viewModel.dispatch(HomeEvent.RefreshRequested)
+                assertEquals(RefreshState.Refreshing, awaitItem().refresh)
+                assertEquals(RefreshState.Idle, awaitItem().refresh)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a refresh request while already refreshing is ignored`() =
+        runTest {
+            val refresher = FakeRemoteCatchRecordRefresher(PullResult.Success)
+            val viewModel = buildViewModel(FakeHomeRepository(), refresher = refresher)
+
+            viewModel.state.test {
+                awaitItem()
+                viewModel.dispatch(HomeEvent.RefreshRequested)
+                viewModel.dispatch(HomeEvent.RefreshRequested)
+                assertEquals(RefreshState.Refreshing, awaitItem().refresh)
+                assertEquals(RefreshState.Updated, awaitItem().refresh)
+                assertEquals(1, refresher.callCount)
+                cancelAndIgnoreRemainingEvents()
             }
         }
 }

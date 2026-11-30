@@ -21,14 +21,15 @@ interface CatchRecordDraftDao {
     @Query("SELECT * FROM catch_record_draft WHERE id = :draftId")
     suspend fun findDraftEntity(draftId: String): DraftEntity?
 
-    /** Flat list projection, not the full aggregate — excludes `Discarded` tombstones; see ADR 0014. */
+    /** Flat list projection for [ownerKey] — excludes `Discarded` tombstones; see ADR 0014 and 0028. */
     @Query(
         "SELECT id, vesselId, catchRecordReference, status, returnDay, returnMonth, returnYear, " +
-            "createdAtEpochMillis, modifiedAtEpochMillis, submittedAtEpochMillis, syncedAtEpochMillis " +
-            "FROM catch_record_draft WHERE status != 'Discarded' " +
+            "createdAtEpochMillis, modifiedAtEpochMillis, submittedAtEpochMillis, syncedAtEpochMillis, " +
+            "serverCatchRecordId, ownerKey " +
+            "FROM catch_record_draft WHERE status != 'Discarded' AND ownerKey = :ownerKey " +
             "ORDER BY modifiedAtEpochMillis DESC, id DESC",
     )
-    fun observeRecordSummaries(): Flow<List<DraftSummaryRow>>
+    fun observeRecordSummaries(ownerKey: String): Flow<List<DraftSummaryRow>>
 
     @Query(
         "SELECT departurePortId, returnPortId FROM catch_record_draft " +
@@ -38,8 +39,15 @@ interface CatchRecordDraftDao {
     suspend fun findSubmittedTripPorts(vesselId: String): List<TripPortsRow>
 
     /** App-start reconciliation sweep target rows (CRAR-152 Phase C FR7) — see [CatchRecordSyncSweep]. */
-    @Query("SELECT id FROM catch_record_draft WHERE status = 'PendingSync'")
-    suspend fun findPendingSyncDraftIds(): List<String>
+    @Query("SELECT id FROM catch_record_draft WHERE status = 'PendingSync' AND ownerKey = :ownerKey")
+    suspend fun findPendingSyncDraftIds(ownerKey: String): List<String>
+
+    @Query("SELECT ownerKey FROM catch_record_draft WHERE id = :draftId")
+    suspend fun findOwnerKey(draftId: String): String?
+
+    /** Assigns every legacy (pre-v14, ownerless) draft to [ownerKey]; returns the number claimed (ADR 0028). */
+    @Query("UPDATE catch_record_draft SET ownerKey = :ownerKey WHERE ownerKey IS NULL")
+    suspend fun claimLegacyDrafts(ownerKey: String): Int
 
     @Transaction
     @Query("SELECT * FROM catch_record_draft WHERE id = :draftId")
@@ -97,7 +105,8 @@ interface CatchRecordDraftDao {
         draft.catchRecordReference?.let { reference ->
             check(!referenceUsedByOtherDraft(reference, draft.id)) { "Catch record reference already in use" }
         }
-        upsertDraft(draft)
+        // The domain model carries no owner, so the stored one must survive the REPLACE upsert.
+        upsertDraft(if (draft.ownerKey == null) draft.copy(ownerKey = findOwnerKey(draft.id)) else draft)
         deleteGearUsesForDraft(draft.id)
         deleteLandingStorageForDraft(draft.id)
         deleteNotLandedSpeciesForDraft(draft.id)

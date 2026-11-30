@@ -10,6 +10,8 @@ import timber.log.Timber
 import uk.gov.defra.mmocatchrecord.core.error.CatchRecordErrorClassification
 import uk.gov.defra.mmocatchrecord.core.error.SafeErrorMapper
 import uk.gov.defra.mmocatchrecord.core.error.submissionFailureReasonFor
+import uk.gov.defra.mmocatchrecord.core.session.CurrentUserProvider
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.CatchRecordDraftDao
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraft
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraftRepository
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraftValidation
@@ -35,29 +37,55 @@ class CatchRecordSyncWorker
         @Assisted params: WorkerParameters,
         private val draftRepository: CatchRecordDraftRepository,
         private val submissionRepository: CatchRecordSubmissionRepository,
+        private val draftDao: CatchRecordDraftDao,
+        private val currentUserProvider: CurrentUserProvider,
     ) : CoroutineWorker(context, params) {
         override suspend fun doWork(): Result {
             val draftId = inputData.getString(KEY_DRAFT_ID)
             val draft = draftId?.let { draftRepository.getDraftById(it).getOrNull() } ?: return Result.failure()
 
-            // Already handled (e.g. a previous run of this same work succeeded before a process death, or
-            // the draft was discarded) — nothing left to do, and re-submitting would not be idempotent.
-            if (draft.status != DraftStatus.PendingSync) return Result.success()
-
-            // Defence-in-depth (finding: aggregate validation "even via corrupted/persisted... events"):
-            // re-validate completeness before every retry attempt, not just once at the original
-            // acceptDeclarationAndSubmit() call. An invalid draft is a terminal, non-retryable condition —
-            // retrying cannot fix bad data, so this fails rather than requesting Result.retry().
-            if (CatchRecordDraftValidation.validateForSubmission(draft) is DraftSubmissionValidation.Invalid) {
-                Timber.e("PendingSync draft %s failed submission validation; not retrying", draftId)
-                return Result.failure()
-            }
+            preSubmitResult(draftId, draft)?.let { return it }
 
             return submissionRepository.submit(draft).fold(
                 onSuccess = { markSubmitted(it) },
                 onFailure = { handleFailure(draft, it) },
             )
         }
+
+        // A non-null result ends the work early: already handled, another user's draft, or invalid data.
+        private suspend fun preSubmitResult(
+            draftId: String,
+            draft: CatchRecordDraft,
+        ): Result? {
+            // Already handled (e.g. a previous run succeeded before a process death, or it was discarded).
+            if (draft.status != DraftStatus.PendingSync) return Result.success()
+
+            // ADR 0028: never submit under another user's token; the draft waits for its owner to sign in.
+            ownerGateResult(draftId)?.let { return it }
+
+            // Re-validate before every retry; invalid data is terminal and retrying cannot fix it.
+            if (CatchRecordDraftValidation.validateForSubmission(draft) is DraftSubmissionValidation.Invalid) {
+                Timber.e("PendingSync draft %s failed submission validation; not retrying", draftId)
+                return Result.failure()
+            }
+            return null
+        }
+
+        private suspend fun ownerGateResult(draftId: String): Result? {
+            val draftOwner = draftDao.findOwnerKey(draftId) ?: return waitForLegacyClaim()
+            val currentOwner = currentUserProvider.currentOwnerKey() ?: return Result.retry()
+            return if (draftOwner == currentOwner) null else Result.success()
+        }
+
+        // An ownerless draft is never submitted: it waits for the one-time claim, then the sweep re-queues it.
+        private fun waitForLegacyClaim(): Result =
+            if (runAttemptCount <
+                MAX_ATTEMPTS
+            ) {
+                Result.retry()
+            } else {
+                Result.success()
+            }
 
         private suspend fun markSubmitted(draft: CatchRecordDraft): Result =
             draftRepository.saveDraft(draft.copy(status = DraftStatus.Submitted)).fold(

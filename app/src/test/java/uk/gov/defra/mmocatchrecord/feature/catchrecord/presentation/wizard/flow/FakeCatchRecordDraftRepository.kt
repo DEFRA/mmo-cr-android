@@ -2,16 +2,12 @@
 
 package uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow
 
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.CatchRecordReferenceGenerator
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraft
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraftFactory
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraftRepository
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.DraftStatus
-import uk.gov.defra.mmocatchrecord.feature.home.domain.CatchRecordSummary
-import uk.gov.defra.mmocatchrecord.feature.home.presentation.toRecordStatusTag
 
 class FakeCatchRecordDraftRepository(
     private val idFactory: () -> String = { "draft-id" },
@@ -107,20 +103,6 @@ class FakeCatchRecordDraftRepository(
         publishDrafts()
         return Result.success(updated)
     }
-
-    override fun observeRecordSummaries(): Flow<List<CatchRecordSummary>> =
-        draftsFlow.map { snapshot ->
-            snapshot
-                .filter { it.status != DraftStatus.Discarded }
-                .sortedWith(
-                    compareByDescending<CatchRecordDraft> { it.modifiedAtEpochMillis }
-                        .thenByDescending { it.id },
-                ).mapNotNull { draft ->
-                    draft.status.toRecordStatusTag()?.let { tag ->
-                        CatchRecordSummary(draft.id, draft.catchRecordReference, draft.vesselId, draft.returnDate, tag)
-                    }
-                }
-        }
 
     override suspend fun getPreviouslyUsedPortIds(vesselId: String): Result<List<String>> {
         if (failNextOperation) return failure()

@@ -192,6 +192,16 @@ class AppConfigurationTests {
         }
     }
 
+    @Test
+    fun `record pull is off when the key is absent, false or the config is unavailable and on only when true`() {
+        val base = "\"API_BASE_URL\":\"https://example.test\",\"USE_STUB_AUTH\":true"
+
+        assertFalse(configurationFor("{$base}").first.enableRecordPull)
+        assertFalse(configurationFor("{$base,\"ENABLE_RECORD_PULL\":false}").first.enableRecordPull)
+        assertFalse(configurationFor("{ invalid json").first.enableRecordPull)
+        assertTrue(configurationFor("{$base,\"ENABLE_RECORD_PULL\":true}").first.enableRecordPull)
+    }
+
     private fun lifetimeJson(value: String) =
         """{"API_BASE_URL":"https://example.test","USE_STUB_AUTH":true,"RESET_CODE_LIFETIME_MINUTES":"$value"}"""
 

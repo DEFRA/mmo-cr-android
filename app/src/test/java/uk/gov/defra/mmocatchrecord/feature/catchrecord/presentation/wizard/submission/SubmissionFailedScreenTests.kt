@@ -6,8 +6,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -26,7 +24,6 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.CatchRecordFlowViewModel
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardStep
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardTestTheme
-import uk.gov.defra.mmocatchrecord.feature.home.domain.CatchRecordSummary
 import java.io.IOException
 
 /** Drives [SubmissionFailedScreen] through a real flow ViewModel: load error, content and "Try again". */
@@ -55,8 +52,6 @@ class SubmissionFailedScreenTests {
 
         override suspend fun markReadyToSubmit(draftId: String): Result<CatchRecordDraft> =
             Result.failure(UnsupportedOperationException("Not exercised by this test"))
-
-        override fun observeRecordSummaries(): Flow<List<CatchRecordSummary>> = flowOf(emptyList())
     }
 
     private class RecordingSyncScheduler : CatchRecordSyncScheduler {
