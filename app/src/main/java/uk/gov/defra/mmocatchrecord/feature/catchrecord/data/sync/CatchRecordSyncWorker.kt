@@ -112,6 +112,7 @@ class CatchRecordSyncWorker
             isTokenRetry: Boolean,
         ): Result {
             val classification = SafeErrorMapper.classify(error)
+            Timber.w(error, "Background submission failed (%s)", classification)
             if (classification == CatchRecordErrorClassification.NeedsAuthentication && !isTokenRetry) {
                 return submissionRepository.submit(latest).fold(
                     onSuccess = { markSubmitted(it) },

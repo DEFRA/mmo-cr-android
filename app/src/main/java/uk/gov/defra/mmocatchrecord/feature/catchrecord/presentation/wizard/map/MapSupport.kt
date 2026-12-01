@@ -3,6 +3,8 @@ package uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.map
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraft
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.GearUse
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.MeasurementValue
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.map.selectableStatisticalSubRectangles
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.map.toStatisticalSubRectangle
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.GearMeasurementFieldKeys
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.GearType
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.Port
@@ -12,7 +14,6 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.gear.GearMeasurementSupport
 import uk.gov.defra.mmocatchrecord.mapdata.MapDataset
 import uk.gov.defra.mmocatchrecord.mapdata.Projection
-import uk.gov.defra.mmocatchrecord.mapdata.SerializableSubRectangle
 
 /**
  * Pure (no Android/Compose dependency) helpers for the Phase 4 per-gear statistical sub-rectangle step —
@@ -85,7 +86,7 @@ object MapSupport {
                 val dy = rectangleMetres[1] - portMetres[1]
                 dx * dx + dy * dy
             }.take(NEARBY_RECTANGLE_LIMIT)
-            .map(::toStatisticalSubRectangle)
+            .map { it.toStatisticalSubRectangle() }
             .toList()
     }
 
@@ -96,19 +97,7 @@ object MapSupport {
      * statistical sub-rectangle code.
      */
     fun allRectanglesFromDataset(dataset: MapDataset): List<StatisticalSubRectangle> =
-        dataset.subRectangles.filter { it.isSeaOverlapping }.map(::toStatisticalSubRectangle)
-
-    // Dataset-sourced rectangles have no reference-data `statisticalAreaId` grouping (nearby selection is
-    // by real geographic distance instead — see [nearbyRectanglesFromDataset]), so it's left blank.
-    private fun toStatisticalSubRectangle(rectangle: SerializableSubRectangle): StatisticalSubRectangle =
-        StatisticalSubRectangle(
-            id = rectangle.code,
-            code = rectangle.code,
-            statisticalAreaId = "",
-            centroidLatitude = rectangle.centroid.lat,
-            centroidLongitude = rectangle.centroid.lon,
-            icesRectangleName = rectangle.icesName.takeIf { it.isNotBlank() },
-        )
+        dataset.selectableStatisticalSubRectangles()
 
     private fun normalisedName(value: String) = value.trim().lowercase()
 
