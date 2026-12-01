@@ -14,6 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -31,9 +32,11 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.submission.remote.Ca
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.submission.remote.CatchRecordListingVesselDto
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.submission.remote.CatchRecordRecoverySnapshotDto
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.submission.remote.CatchRecordRemoteDataSource
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.submission.remote.CompleteReplacementPayloadDto
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.submission.remote.ProgressDto
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.submission.remote.SectionCompletionDto
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.submission.remote.StandardSaveResponseDto
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.submission.remote.StatisticalAreaDto
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.submission.remote.SubmissionResponseDto
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraft
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.DraftStatus
@@ -55,6 +58,11 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.Stat
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.Vessel
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.FakeCatchRecordDraftRepository
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.FakeReferenceDataRepository
+import uk.gov.defra.mmocatchrecord.mapdata.MapDataset
+import uk.gov.defra.mmocatchrecord.mapdata.SerializableBBox
+import uk.gov.defra.mmocatchrecord.mapdata.SerializableMultiPolygon
+import uk.gov.defra.mmocatchrecord.mapdata.SerializablePoint
+import uk.gov.defra.mmocatchrecord.mapdata.SerializableSubRectangle
 
 private const val REFERENCE = "GBR-PH101-270726-150815"
 private const val LEGACY_REFERENCE = "PH101-27072026-150815"
@@ -198,6 +206,69 @@ class RealCatchRecordSubmissionRepositoryTests {
             val result = repository().submit(draftRepository.persistedDrafts.single())
 
             assertTrue(result.isSuccess)
+        }
+
+    private fun datasetRectangle(
+        code: String,
+        icesName: String,
+    ) = SerializableSubRectangle(
+        code = code,
+        icesName = icesName,
+        areaKm2 = 1.0,
+        bbox = SerializableBBox(0.0, 50.0, 1.0, 51.0),
+        centroid = SerializablePoint(0.5, 50.5),
+        geometry = SerializableMultiPolygon(emptyList()),
+        isSeaOverlapping = true,
+    )
+
+    private fun repositoryWithDataset(vararg rectangles: SerializableSubRectangle) =
+        RealCatchRecordSubmissionRepository(
+            remote,
+            draftRepository,
+            referenceDataRepository,
+            idFactory,
+            mapDataRepository = {
+                Result.success(
+                    MapDataset(MapDataset.CURRENT_FORMAT_VERSION, emptyList(), rectangles.toList(), emptyList()),
+                )
+            },
+            clock = { 0L },
+        )
+
+    private suspend fun replacedStatisticalArea(repository: RealCatchRecordSubmissionRepository): StatisticalAreaDto {
+        seed(fixtureDraft(status = "created", serverCatchRecordId = "cr-1", serverVersion = 1))
+        whenever(remote.replace(any(), any(), any())).thenReturn(standardSaveResponse(version = 2))
+        whenever(remote.submit(any(), any(), any())).thenReturn(submissionResponse())
+        assertTrue(repository.submit(draftRepository.persistedDrafts.single()).isSuccess)
+        val payload = argumentCaptor<CompleteReplacementPayloadDto>()
+        verify(remote).replace(any(), any(), payload.capture())
+        return payload.firstValue.gears
+            .single()
+            .statisticalArea
+    }
+
+    @Test
+    fun `a sub-rectangle picked from the offline map dataset resolves even when reference data lacks it`() =
+        runTest {
+            val area = replacedStatisticalArea(repositoryWithDataset(datasetRectangle("38E95", "38E9")))
+
+            assertEquals(StatisticalAreaDto(id = "38E95", codeSnapshot = "38E95", nameSnapshot = "38E9"), area)
+        }
+
+    @Test
+    fun `the offline map dataset wins over a reference-data rectangle with the same code`() =
+        runTest {
+            val area = replacedStatisticalArea(repositoryWithDataset(datasetRectangle("38E95", "DATASET")))
+
+            assertEquals("DATASET", area.nameSnapshot)
+        }
+
+    @Test
+    fun `an unavailable map dataset falls back to reference-data rectangles`() =
+        runTest {
+            val area = replacedStatisticalArea(repository())
+
+            assertEquals(StatisticalAreaDto(id = "rect-1", codeSnapshot = "38E95", nameSnapshot = "38E9"), area)
         }
 
     @Test
