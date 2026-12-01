@@ -50,7 +50,6 @@ import uk.gov.defra.mmocatchrecord.core.connectivity.FakeConnectivityObserver
 import uk.gov.defra.mmocatchrecord.core.language.AppLanguage
 import uk.gov.defra.mmocatchrecord.core.language.AppLanguageViewModel
 import uk.gov.defra.mmocatchrecord.core.language.FakeAppLanguageRepository
-import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.pull.FakeRemoteCatchRecordRefresher
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.DmyDate
 import uk.gov.defra.mmocatchrecord.feature.home.data.FakeHomeRepository
 import uk.gov.defra.mmocatchrecord.feature.home.domain.CatchRecordSummary
@@ -124,7 +123,6 @@ class HomeScreenRobolectricTests {
     ): HomeViewModel =
         HomeViewModel(
             ObserveHomeSummaryUseCase(repository),
-            FakeRemoteCatchRecordRefresher(),
             context,
             dispatcher,
         )

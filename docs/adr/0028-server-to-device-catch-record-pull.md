@@ -38,9 +38,8 @@ The backend already exposes `GET /v1/catch-records?status=&limit=` and `GET /v1/
   `SessionCoordinator` re-runs the pending-sync sweep, so the owner's drafts are queued again without a restart.
 - **Scheduling.** `WorkManagerCatchRecordPullScheduler`: unique one-time work (`KEEP`, `CONNECTED`, not expedited)
   and a 12-hour periodic work. `SessionCoordinator` schedules on sign-in and, throttled to 15 minutes, when Home
-  is reached or resumed. Home also has pull-to-refresh and a visible "Refresh records" button,
-  both hidden when the flag is off. An expired session shows "Sign in again to refresh records" in a polite
-  live region.
+  is reached or resumed. Home has no manual refresh control, since the design has none and a drag-only
+  pull-to-refresh would fail WCAG 2.2 SC 2.5.7, so refreshing is automatic only.
 - **Sign-out (U2).** Cancels the pull work and deletes all downloaded remote rows before clearing the session.
   Owner-scoped drafts stay on the device for their owner.
 - **Switch (U3).** Optional `ENABLE_RECORD_PULL` packaged-config flag, `false` when absent. The real refresher
@@ -70,5 +69,5 @@ The backend already exposes `GET /v1/catch-records?status=&limit=` and `GET /v1/
 ## Consequences
 
 Records submitted on another device appear after the next pull, and sign-out no longer exposes data across
-users. Welsh strings for the refresh control need translator review. A draft whose owner does not sign in again
+users. A draft whose owner does not sign in again
 stays `PendingSync` until they do. ADR 0014, 0021 and 0026 carry short amendment notes.

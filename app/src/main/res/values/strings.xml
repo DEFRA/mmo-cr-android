@@ -29,12 +29,6 @@
         <item quantity="other">%1$d catch records have been submitted</item>
     </plurals>
     <string name="home_summary_load_error">We could not load your catch records. Please try again.</string>
-    <string name="records_refresh_action">Refresh records</string>
-    <string name="records_refreshing">Refreshing records</string>
-    <string name="records_refreshed">Records updated</string>
-    <string name="records_refresh_offline">You\'re offline. Showing saved records.</string>
-    <string name="records_refresh_failed">Could not refresh. Showing saved records.</string>
-    <string name="records_refresh_sign_in_required">Sign in again to refresh records.</string>
     <string name="status_submitted">Submitted</string>
     <string name="status_draft">Draft</string>
     <string name="status_complete_pending">Complete/Pending</string>

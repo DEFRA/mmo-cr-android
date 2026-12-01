@@ -20,8 +20,6 @@ import org.mockito.kotlin.whenever
 import uk.gov.defra.mmocatchrecord.R
 import uk.gov.defra.mmocatchrecord.common.design.RecordStatusTag
 import uk.gov.defra.mmocatchrecord.core.architecture.UiStatus
-import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.pull.FakeRemoteCatchRecordRefresher
-import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.pull.PullResult
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.DmyDate
 import uk.gov.defra.mmocatchrecord.feature.home.data.FakeHomeRepository
 import uk.gov.defra.mmocatchrecord.feature.home.domain.CatchRecordSummary
@@ -55,11 +53,9 @@ private fun buildViewModel(
     repository: FakeHomeRepository,
     context: Context = mock(),
     dispatcher: CoroutineDispatcher = StandardTestDispatcher(),
-    refresher: FakeRemoteCatchRecordRefresher = FakeRemoteCatchRecordRefresher(),
 ): HomeViewModel =
     HomeViewModel(
         ObserveHomeSummaryUseCase(repository),
-        refresher,
         context,
         dispatcher,
     )
@@ -298,108 +294,6 @@ class HomeViewModelTests {
 
                 viewModel.dispatch(HomeEvent.SyncConfirmationMessageShown)
                 assertEquals(null, awaitItem().syncConfirmationMessage)
-            }
-        }
-
-    @Test
-    fun `a manual refresh moves through Refreshing to Updated then back to Idle`() =
-        runTest {
-            val refresher = FakeRemoteCatchRecordRefresher(PullResult.Success)
-            val viewModel = buildViewModel(FakeHomeRepository(), refresher = refresher)
-
-            viewModel.state.test {
-                assertEquals(RefreshState.Idle, awaitItem().refresh)
-                viewModel.dispatch(HomeEvent.RefreshRequested)
-                assertEquals(RefreshState.Refreshing, awaitItem().refresh)
-                assertEquals(RefreshState.Updated, awaitItem().refresh)
-                assertEquals(RefreshState.Idle, awaitItem().refresh)
-                assertEquals(1, refresher.callCount)
-                cancelAndIgnoreRemainingEvents()
-            }
-        }
-
-    @Test
-    fun `an offline refresh reports Offline and keeps the cached records`() =
-        runTest {
-            val repository = FakeHomeRepository()
-            repository.emit(HomeSummary(catchRecords = recordWithEveryStatus()))
-            val viewModel = buildViewModel(repository, refresher = FakeRemoteCatchRecordRefresher(PullResult.Offline))
-
-            viewModel.state.test {
-                awaitItem()
-                awaitItem()
-                viewModel.dispatch(HomeEvent.RefreshRequested)
-                assertEquals(RefreshState.Refreshing, awaitItem().refresh)
-                val offline = awaitItem()
-                assertEquals(RefreshState.Offline, offline.refresh)
-                assertTrue(offline.status is UiStatus.Content)
-                cancelAndIgnoreRemainingEvents()
-            }
-        }
-
-    @Test
-    fun `unauthorized reports SignInRequired and a failure reports Failed`() =
-        runTest {
-            mapOf(
-                PullResult.Unauthorized to RefreshState.SignInRequired,
-                PullResult.Failed(retryable = true) to RefreshState.Failed,
-            ).forEach { (result, expected) ->
-                val viewModel = buildViewModel(FakeHomeRepository(), refresher = FakeRemoteCatchRecordRefresher(result))
-                viewModel.state.test {
-                    awaitItem()
-                    viewModel.dispatch(HomeEvent.RefreshRequested)
-                    assertEquals(RefreshState.Refreshing, awaitItem().refresh)
-                    assertEquals(expected, awaitItem().refresh)
-                    cancelAndIgnoreRemainingEvents()
-                }
-            }
-        }
-
-    @Test
-    fun `the view state reflects whether the record pull is enabled`() =
-        runTest {
-            listOf(true, false).forEach { enabled ->
-                val viewModel =
-                    buildViewModel(
-                        FakeHomeRepository(),
-                        refresher = FakeRemoteCatchRecordRefresher(isEnabled = enabled),
-                    )
-                viewModel.state.test {
-                    assertEquals(enabled, awaitItem().isRecordPullEnabled)
-                    cancelAndIgnoreRemainingEvents()
-                }
-            }
-        }
-
-    @Test
-    fun `a skipped refresh returns to Idle`() =
-        runTest {
-            val viewModel =
-                buildViewModel(FakeHomeRepository(), refresher = FakeRemoteCatchRecordRefresher(PullResult.Skipped))
-
-            viewModel.state.test {
-                awaitItem()
-                viewModel.dispatch(HomeEvent.RefreshRequested)
-                assertEquals(RefreshState.Refreshing, awaitItem().refresh)
-                assertEquals(RefreshState.Idle, awaitItem().refresh)
-                cancelAndIgnoreRemainingEvents()
-            }
-        }
-
-    @Test
-    fun `a refresh request while already refreshing is ignored`() =
-        runTest {
-            val refresher = FakeRemoteCatchRecordRefresher(PullResult.Success)
-            val viewModel = buildViewModel(FakeHomeRepository(), refresher = refresher)
-
-            viewModel.state.test {
-                awaitItem()
-                viewModel.dispatch(HomeEvent.RefreshRequested)
-                viewModel.dispatch(HomeEvent.RefreshRequested)
-                assertEquals(RefreshState.Refreshing, awaitItem().refresh)
-                assertEquals(RefreshState.Updated, awaitItem().refresh)
-                assertEquals(1, refresher.callCount)
-                cancelAndIgnoreRemainingEvents()
             }
         }
 }

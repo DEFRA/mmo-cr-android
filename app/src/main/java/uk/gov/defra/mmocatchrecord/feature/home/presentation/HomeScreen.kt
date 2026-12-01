@@ -13,11 +13,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -57,8 +55,6 @@ object HomeScreenTestTags {
     const val ROYAL_CREST = "home_feature_royal_crest"
     const val NOTIFICATIONS_TAB_HEADING = "home_feature_notifications_tab_heading"
     const val NOTIFICATIONS_ROYAL_CREST = "home_feature_notifications_royal_crest"
-    const val REFRESH_ACTION = "home_feature_refresh_action"
-    const val REFRESH_STATUS = "home_feature_refresh_status"
 }
 
 @Suppress("FunctionNaming", "LongParameterList")
@@ -90,7 +86,6 @@ fun HomeScreen(
         onCreateCatchRecord = onCreateCatchRecord,
         onResumeDraft = onResumeDraft,
         onDismissSyncConfirmationMessage = { viewModel.dispatch(HomeEvent.SyncConfirmationMessageShown) },
-        onRefresh = { viewModel.dispatch(HomeEvent.RefreshRequested) },
         modifier = modifier,
     )
 }
@@ -110,7 +105,6 @@ fun HomeScreenContent(
     onResumeDraft: (String) -> Unit,
     modifier: Modifier = Modifier,
     onDismissSyncConfirmationMessage: () -> Unit = {},
-    onRefresh: () -> Unit = {},
 ) {
     var catchRecordsPage by rememberSaveable { mutableIntStateOf(0) }
     val catchRecordsHorizontalScrollState = rememberScrollState()
@@ -142,7 +136,6 @@ fun HomeScreenContent(
                                 onCreateCatchRecord = onCreateCatchRecord,
                                 onResumeDraft = onResumeDraft,
                                 onDismissSyncConfirmationMessage = onDismissSyncConfirmationMessage,
-                                onRefresh = onRefresh,
                                 catchRecordsPage = catchRecordsPage,
                                 onCatchRecordsPageChange = { catchRecordsPage = it },
                                 catchRecordsHorizontalScrollState = catchRecordsHorizontalScrollState,
@@ -157,7 +150,6 @@ fun HomeScreenContent(
 }
 
 /** A single top-level [LazyColumn] (R14): a nested `LazyColumn` cannot live inside `verticalScroll`. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Suppress("FunctionNaming", "LongParameterList")
 @Composable
 private fun HomeTabContent(
@@ -166,44 +158,6 @@ private fun HomeTabContent(
     onCreateCatchRecord: () -> Unit,
     onResumeDraft: (String) -> Unit,
     onDismissSyncConfirmationMessage: () -> Unit,
-    onRefresh: () -> Unit,
-    catchRecordsPage: Int,
-    onCatchRecordsPageChange: (Int) -> Unit,
-    catchRecordsHorizontalScrollState: ScrollState,
-) {
-    val list: @Composable () -> Unit = {
-        HomeTabList(
-            state = state,
-            onSignOut = onSignOut,
-            onCreateCatchRecord = onCreateCatchRecord,
-            onResumeDraft = onResumeDraft,
-            onDismissSyncConfirmationMessage = onDismissSyncConfirmationMessage,
-            onRefresh = onRefresh,
-            catchRecordsPage = catchRecordsPage,
-            onCatchRecordsPageChange = onCatchRecordsPageChange,
-            catchRecordsHorizontalScrollState = catchRecordsHorizontalScrollState,
-        )
-    }
-    if (state.isRecordPullEnabled) {
-        PullToRefreshBox(
-            isRefreshing = state.refresh == RefreshState.Refreshing,
-            onRefresh = onRefresh,
-            modifier = Modifier.fillMaxSize(),
-        ) { list() }
-    } else {
-        list()
-    }
-}
-
-@Suppress("FunctionNaming", "LongParameterList")
-@Composable
-private fun HomeTabList(
-    state: HomeViewState,
-    onSignOut: () -> Unit,
-    onCreateCatchRecord: () -> Unit,
-    onResumeDraft: (String) -> Unit,
-    onDismissSyncConfirmationMessage: () -> Unit,
-    onRefresh: () -> Unit,
     catchRecordsPage: Int,
     onCatchRecordsPageChange: (Int) -> Unit,
     catchRecordsHorizontalScrollState: ScrollState,
@@ -217,7 +171,6 @@ private fun HomeTabList(
             item { SyncConfirmationMessage(message = message, onDismissed = onDismissSyncConfirmationMessage) }
         }
         item { HeadingSection(onCreateCatchRecord = onCreateCatchRecord) }
-        if (state.isRecordPullEnabled) item { RefreshRecordsSection(refresh = state.refresh, onRefresh = onRefresh) }
         when (val status = state.status) {
             UiStatus.Idle, UiStatus.Loading -> item { LoadingIndicator() }
             is UiStatus.Error ->

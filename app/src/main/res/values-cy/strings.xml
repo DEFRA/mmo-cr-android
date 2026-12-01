@@ -35,12 +35,6 @@
         <item quantity="other">Mae %1$d cofnod dalfa wedi\'u cyflwyno</item>
     </plurals>
     <string name="home_summary_load_error">Ni allem lwytho eich cofnodion dalfa. Rhowch gynnig arall arni.</string>
-    <string name="records_refresh_action">Adnewyddu cofnodion</string>
-    <string name="records_refreshing">Yn adnewyddu cofnodion</string>
-    <string name="records_refreshed">Cofnodion wedi\'u diweddaru</string>
-    <string name="records_refresh_offline">Rydych all-lein. Yn dangos cofnodion sydd wedi\'u cadw.</string>
-    <string name="records_refresh_failed">Methu adnewyddu. Yn dangos cofnodion sydd wedi\'u cadw.</string>
-    <string name="records_refresh_sign_in_required">Mewngofnodwch eto i adnewyddu cofnodion.</string>
     <string name="status_submitted">Wedi cyflwyno</string>
     <string name="status_draft">Drafft</string>
     <!-- Known limitation: machine-translated placeholders pending professional Welsh translation review. -->

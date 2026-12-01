@@ -46,7 +46,7 @@ sealed interface PullResult {
 
 /** Downloads the signed-in user's server records into Room (ADR 0028). */
 interface RemoteCatchRecordRefresher {
-    /** `false` when the pull is switched off, so the UI can hide its refresh controls. */
+    /** `false` when the pull is switched off, so no pull work is scheduled. */
     val isEnabled: Boolean
 
     suspend fun refresh(): PullResult

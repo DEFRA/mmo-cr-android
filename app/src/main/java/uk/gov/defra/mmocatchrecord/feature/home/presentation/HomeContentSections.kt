@@ -23,7 +23,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,13 +30,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.invisibleToUser
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -86,46 +83,6 @@ fun HeadingSection(onCreateCatchRecord: () -> Unit) {
         Text(
             text = stringResource(R.string.edit_trips_hint),
             style = MaterialTheme.typography.bodyLarge.copy(color = MmoColors.Text),
-        )
-    }
-}
-
-/** Visible "Refresh records" button (single-pointer alternative to pull-to-refresh) and its polite status line. */
-@Suppress("FunctionNaming")
-@Composable
-fun RefreshRecordsSection(
-    refresh: RefreshState,
-    onRefresh: () -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        TextButton(
-            onClick = onRefresh,
-            enabled = refresh != RefreshState.Refreshing,
-            modifier = Modifier.sizeIn(minHeight = 48.dp).testTag(HomeScreenTestTags.REFRESH_ACTION),
-        ) {
-            Text(
-                text = stringResource(R.string.records_refresh_action),
-                style = MaterialTheme.typography.bodyLarge.copy(textDecoration = TextDecoration.Underline),
-            )
-        }
-        val message =
-            when (refresh) {
-                RefreshState.Idle -> null
-                RefreshState.Refreshing -> R.string.records_refreshing
-                RefreshState.Updated -> R.string.records_refreshed
-                RefreshState.Offline -> R.string.records_refresh_offline
-                RefreshState.Failed -> R.string.records_refresh_failed
-                RefreshState.SignInRequired -> R.string.records_refresh_sign_in_required
-            }
-        // Always composed (empty when idle) so a later change is announced as a live-region update.
-        Text(
-            text = message?.let { stringResource(it) }.orEmpty(),
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (refresh.isError()) MaterialTheme.colorScheme.error else MmoColors.Text,
-            modifier =
-                Modifier
-                    .testTag(HomeScreenTestTags.REFRESH_STATUS)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
         )
     }
 }
@@ -708,5 +665,3 @@ fun StatusHelpRowPreview() {
         )
     }
 }
-
-private fun RefreshState.isError(): Boolean = this == RefreshState.Failed || this == RefreshState.SignInRequired
