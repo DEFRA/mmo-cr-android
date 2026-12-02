@@ -16,6 +16,7 @@ import kotlinx.serialization.json.putJsonObject
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import timber.log.Timber
 import uk.gov.defra.mmocatchrecord.BuildConfig
+import uk.gov.defra.mmocatchrecord.core.network.CatchRecordServiceConfig
 import uk.gov.defra.mmocatchrecord.core.network.ReferenceDataServiceConfig
 import java.io.IOException
 import javax.inject.Inject
@@ -32,6 +33,7 @@ private data class PackagedAppConfig(
     val msalClientId: String,
     val msalAuthorityUrl: String,
     val msalRedirectUri: String,
+    val catchRecordServiceUrl: String = "",
     val passwordResetCodeLifetimeMinutes: Int = DEFAULT_RESET_CODE_LIFETIME_MINUTES,
 )
 
@@ -65,6 +67,12 @@ class AppConfiguration
 
         fun referenceDataServiceRootUrlOrNull(): String? =
             runCatching { requireReferenceDataServiceRootUrl() }.getOrNull()
+
+        /** Validated catch-record service URL, or null when unset/invalid, which keeps PDF download off (ADR 0028). */
+        fun catchRecordServiceUrlOrNull(): String? =
+            config?.catchRecordServiceUrl?.takeIf(String::isNotBlank)?.let {
+                runCatching { CatchRecordServiceConfig.requireServiceUrl(it) }.getOrNull()
+            }
 
         /** MSAL native-auth config for this stage; unprovisioned values fail fast in MsalNativeAuthConfig. */
         fun msalNativeAuthConfigJson(): String = msalConfigJson(config, BuildConfig.DEBUG)
@@ -115,6 +123,7 @@ class AppConfiguration
                 msalClientId = root.optionalString("MSAL_CLIENT_ID"),
                 msalAuthorityUrl = root.optionalString("MSAL_AUTHORITY_URL"),
                 msalRedirectUri = root.optionalString("MSAL_REDIRECT_URI"),
+                catchRecordServiceUrl = root.optionalString("CATCH_RECORD_SERVICE_URL"),
                 passwordResetCodeLifetimeMinutes = root.resetCodeLifetimeMinutes(),
             )
         }

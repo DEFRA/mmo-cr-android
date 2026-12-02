@@ -299,6 +299,7 @@ fun MmoNavHost(
                         }
                     },
                     onBack = { navController.popBackStack() },
+                    pdfDownloadViewModel = hiltViewModel(),
                 )
             }
             composable<SubmissionPendingSyncRoute> { backStackEntry ->

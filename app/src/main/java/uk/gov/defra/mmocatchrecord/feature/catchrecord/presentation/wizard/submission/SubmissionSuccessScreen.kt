@@ -29,6 +29,8 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.CatchRecordWizardScaffold
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardErrorState
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardLoadingState
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.submission.pdf.PdfDownloadSection
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.submission.pdf.PdfDownloadViewModel
 
 object SubmissionSuccessScreenTestTags {
     const val SCREEN = "submission_success_screen"
@@ -53,6 +55,7 @@ fun SubmissionSuccessScreen(
     onViewRecords: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    pdfDownloadViewModel: PdfDownloadViewModel? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     SubmissionSuccessScreen(
@@ -61,8 +64,12 @@ fun SubmissionSuccessScreen(
         onViewRecords = onViewRecords,
         onBack = onBack,
         modifier = modifier,
+        pdfDownload = pdfDownloadViewModel?.let { pdfViewModel -> pdfDownloadSlot(pdfViewModel) },
     )
 }
+
+private fun pdfDownloadSlot(viewModel: PdfDownloadViewModel): @Composable (String?) -> Unit =
+    { reference -> PdfDownloadSection(viewModel = viewModel, reference = reference) }
 
 @Composable
 private fun SubmissionSuccessScreen(
@@ -71,6 +78,7 @@ private fun SubmissionSuccessScreen(
     onViewRecords: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    pdfDownload: (@Composable (reference: String?) -> Unit)? = null,
 ) {
     CatchRecordWizardScaffold(
         screenTestTag = SubmissionSuccessScreenTestTags.SCREEN,
@@ -88,7 +96,11 @@ private fun SubmissionSuccessScreen(
                     onRetry = onRetry,
                 )
             is UiStatus.Content ->
-                SubmissionSuccessScreenContent(draft = status.value, onViewRecords = onViewRecords)
+                SubmissionSuccessScreenContent(
+                    draft = status.value,
+                    onViewRecords = onViewRecords,
+                    pdfDownload = { pdfDownload?.invoke(status.value.catchRecordReference) },
+                )
         }
     }
 }
@@ -98,6 +110,7 @@ fun SubmissionSuccessScreenContent(
     draft: CatchRecordDraft,
     onViewRecords: () -> Unit,
     modifier: Modifier = Modifier,
+    pdfDownload: @Composable () -> Unit = {},
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.l)) {
         GdsResultBanner(
@@ -145,6 +158,7 @@ fun SubmissionSuccessScreenContent(
             onClick = onViewRecords,
             modifier = Modifier.testTag(SubmissionSuccessScreenTestTags.VIEW_RECORDS_ACTION),
         )
+        pdfDownload()
     }
 }
 
