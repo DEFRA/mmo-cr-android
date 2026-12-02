@@ -6,9 +6,12 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import uk.gov.defra.mmocatchrecord.core.config.AppConfiguration
+import uk.gov.defra.mmocatchrecord.core.di.IoDispatcher
 import uk.gov.defra.mmocatchrecord.core.network.CatchRecordServiceConfig
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.pdf.CatchRecordPdfApi
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.pdf.ContentResolverPdfSaver
@@ -27,6 +30,11 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object CatchRecordPdfModule {
     private const val PDF_READ_TIMEOUT_SECONDS = 60L
+
+    @Provides
+    @Singleton
+    @IoDispatcher
+    fun provideIoDispatcher(): CoroutineDispatcher = Dispatchers.IO
 
     @Provides
     @Singleton

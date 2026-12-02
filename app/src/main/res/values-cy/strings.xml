@@ -376,7 +376,7 @@
     <string name="pdf_download_saved">Cadwyd y PDF</string>
     <string name="pdf_open_action">Agor y PDF</string>
     <string name="pdf_error_offline">Rydych all-lein. Cysylltwch â\'r rhyngrwyd a rhowch gynnig arall arni.</string>
-    <string name="pdf_error_session_expired">Mae eich sesiwn wedi dod i ben. Mewngofnodwch eto, yna rhowch gynnig arall ar lawrlwytho\'r PDF.</string>
+    <string name="pdf_error_session_expired">Mae eich sesiwn wedi dod i ben. Caewch ac ailagorwch yr ap i fewngofnodi eto, yna lawrlwythwch y PDF.</string>
     <string name="pdf_error_forbidden">Nid oes gennych ganiatâd i lawrlwytho\'r cofnod dalfa hwn.</string>
     <string name="pdf_error_not_found">Ni ellid dod o hyd i\'r PDF ar gyfer y cofnod dalfa hwn.</string>
     <string name="pdf_error_transient">Ni ellid lawrlwytho\'r PDF. Rhowch gynnig arall arni.</string>

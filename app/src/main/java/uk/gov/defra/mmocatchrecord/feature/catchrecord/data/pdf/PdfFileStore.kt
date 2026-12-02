@@ -1,5 +1,7 @@
 package uk.gov.defra.mmocatchrecord.feature.catchrecord.data.pdf
 
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import okhttp3.ResponseBody
 import okio.Buffer
 import okio.buffer
@@ -26,7 +28,7 @@ class PdfFileStore(
 
     /** Replaces any earlier files, then writes [body] to a `.part` file and renames it on success. */
     @Throws(IOException::class, PdfDownloadError::class)
-    fun save(
+    suspend fun save(
         reference: String,
         body: ResponseBody,
     ): PdfFile {
@@ -66,7 +68,7 @@ class PdfFileStore(
         if (!partial.renameTo(target)) throw IOException("Cannot finalise PDF file")
     }
 
-    private fun writeValidated(
+    private suspend fun writeValidated(
         body: ResponseBody,
         destination: File,
     ) {
@@ -79,6 +81,7 @@ class PdfFileStore(
             val chunk = Buffer()
             var total = 0L
             while (source.read(chunk, CHUNK_BYTES) != -1L) {
+                currentCoroutineContext().ensureActive()
                 total += chunk.size
                 if (total > maxBytes) throw PdfDownloadError.Invalid
                 sink.write(chunk, chunk.size)

@@ -56,18 +56,17 @@ fun PdfDownloadSection(
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PDF_MIME_TYPE)) { uri ->
             viewModel.dispatch(PdfDownloadEvent.SaveLocationChosen(uri))
         }
-    // Survives rotation so the picker is not relaunched; reset once the state leaves ReadyToSave.
+    // Survives rotation so the picker is not relaunched; reset in an effect once ReadyToSave is left.
     var pickerLaunched by rememberSaveable { mutableStateOf(false) }
     val state = viewState.state
-    if (state is PdfDownloadState.ReadyToSave) {
-        LaunchedEffect(state.pdf) {
-            if (!pickerLaunched) {
-                pickerLaunched = true
-                picker.launch(state.pdf.fileName)
-            }
+    val readyPdf = (state as? PdfDownloadState.ReadyToSave)?.pdf
+    LaunchedEffect(readyPdf) {
+        if (readyPdf == null) {
+            pickerLaunched = false
+        } else if (!pickerLaunched) {
+            pickerLaunched = true
+            picker.launch(readyPdf.fileName)
         }
-    } else if (pickerLaunched) {
-        pickerLaunched = false
     }
     if (viewState.isAvailable && reference != null) {
         PdfDownloadContent(

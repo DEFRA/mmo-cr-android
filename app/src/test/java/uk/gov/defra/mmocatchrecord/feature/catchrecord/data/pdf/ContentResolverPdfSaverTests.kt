@@ -2,9 +2,12 @@ package uk.gov.defra.mmocatchrecord.feature.catchrecord.data.pdf
 
 import android.content.ContentResolver
 import android.net.Uri
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -66,5 +69,41 @@ class ContentResolverPdfSaverTests {
 
         assertTrue(first.exceptionOrNull() is IOException)
         assertTrue(second.exceptionOrNull() is SecurityException)
+    }
+
+    @Test
+    fun `an unexpected runtime failure becomes a save error and deletes the partial document`() {
+        val failing =
+            object : OutputStream() {
+                override fun write(b: Int): Unit = throw IllegalStateException("provider bug")
+            }
+        whenever(resolver.openOutputStream(destination, "wt")).thenReturn(failing)
+        val deleted = mutableListOf<Uri>()
+        val saver = ContentResolverPdfSaver(resolver, Dispatchers.Unconfined) { _, uri -> deleted.add(uri) }
+
+        val result = runBlocking { saver.save(pdf(), destination) }
+
+        assertTrue(result.exceptionOrNull() is IllegalStateException)
+        assertEquals(listOf(destination), deleted)
+    }
+
+    @Test
+    fun `cancellation mid copy deletes the partial document and is rethrown`() {
+        val deleted = mutableListOf<Uri>()
+        val saver = ContentResolverPdfSaver(resolver, Dispatchers.Unconfined) { _, uri -> deleted.add(uri) }
+
+        assertThrows(CancellationException::class.java) {
+            runBlocking {
+                val job = coroutineContext.job
+                val cancelling =
+                    object : OutputStream() {
+                        override fun write(b: Int) = job.cancel()
+                    }
+                whenever(resolver.openOutputStream(destination, "wt")).thenReturn(cancelling)
+                saver.save(pdf(), destination)
+            }
+        }
+
+        assertEquals(listOf(destination), deleted)
     }
 }

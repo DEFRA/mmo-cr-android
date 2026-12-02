@@ -1,6 +1,9 @@
 package uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.submission.pdf
 
 import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -69,6 +72,7 @@ class PdfDownloadViewModelTests {
         cacheCleaner = cacheCleaner,
         availability = { available },
         defaultDispatcher = dispatcher,
+        ioDispatcher = dispatcher,
     )
 
     private fun PdfDownloadViewModel.current() = state.value.state
@@ -167,6 +171,7 @@ class PdfDownloadViewModelTests {
             advanceUntilIdle()
 
             vm.dispatch(PdfDownloadEvent.SaveLocationChosen(null))
+            advanceUntilIdle()
 
             assertEquals(PdfDownloadState.Idle, vm.current())
             assertFalse(pdf.file.exists())
@@ -327,7 +332,69 @@ class PdfDownloadViewModelTests {
                 .getDeclaredMethod("onCleared")
                 .apply { isAccessible = true }
                 .invoke(vm)
+            advanceUntilIdle()
 
             assertFalse(pdf.file.exists())
+        }
+
+    @Test
+    fun `clearing the view model while saving still deletes the cache file`() =
+        runTest(dispatcher) {
+            val pdf = cachedPdf()
+            val vm =
+                viewModel(
+                    FakeCatchRecordPdfRepository(Result.success(pdf)),
+                    saver = { _, _ ->
+                        CompletableDeferred<Unit>().await()
+                        Result.success(Unit)
+                    },
+                )
+            val store = ViewModelStore()
+            ViewModelProvider(
+                store,
+                object : ViewModelProvider.Factory {
+                    @Suppress("UNCHECKED_CAST")
+                    override fun <T : ViewModel> create(modelClass: Class<T>): T = vm as T
+                },
+            )[PdfDownloadViewModel::class.java]
+            vm.dispatch(PdfDownloadEvent.Download("R1"))
+            advanceUntilIdle()
+            vm.dispatch(PdfDownloadEvent.SaveLocationChosen(destination))
+            advanceUntilIdle()
+            assertEquals(PdfDownloadState.Saving, vm.current())
+
+            store.clear()
+            advanceUntilIdle()
+
+            assertFalse(pdf.file.exists())
+        }
+
+    @Test
+    fun `a download waits for the startup cache clear to finish`() =
+        runTest(dispatcher) {
+            val order = mutableListOf<String>()
+            val pdf = cachedPdf()
+            val vm =
+                PdfDownloadViewModel(
+                    downloadPdf =
+                        DownloadCatchRecordPdfUseCase(
+                            { _ ->
+                                order += "download"
+                                Result.success(pdf)
+                            },
+                            FakeNetworkConnectivityChecker(true),
+                        ),
+                    saver = { _, _ -> Result.success(Unit) },
+                    cacheCleaner = { order += "cleared" },
+                    availability = { true },
+                    defaultDispatcher = dispatcher,
+                    ioDispatcher = StandardTestDispatcher(testScheduler),
+                )
+
+            vm.dispatch(PdfDownloadEvent.Download("R1"))
+            advanceUntilIdle()
+
+            assertEquals(listOf("cleared", "download"), order)
+            assertTrue(vm.current() is PdfDownloadState.ReadyToSave)
         }
 }

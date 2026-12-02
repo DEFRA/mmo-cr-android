@@ -3,17 +3,24 @@ package uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.subm
 import android.net.Uri
 import androidx.annotation.StringRes
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import uk.gov.defra.mmocatchrecord.R
 import uk.gov.defra.mmocatchrecord.core.architecture.BaseViewModel
 import uk.gov.defra.mmocatchrecord.core.architecture.ViewState
+import uk.gov.defra.mmocatchrecord.core.di.IoDispatcher
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.CatchRecordPdfAvailability
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.DownloadCatchRecordPdfUseCase
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.PdfCacheCleaner
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.PdfDownloadError
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.PdfFile
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.PdfSaver
+import java.io.File
 import javax.inject.Inject
 
 /** Where the PDF download is up to; every state has an explicit UI (ADR 0028). */
@@ -70,12 +77,22 @@ class PdfDownloadViewModel
         cacheCleaner: PdfCacheCleaner,
         availability: CatchRecordPdfAvailability,
         defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+        @IoDispatcher private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     ) : BaseViewModel<PdfDownloadViewState, PdfDownloadEvent>(
             initialState = PdfDownloadViewState(isAvailable = availability.isAvailable()),
             defaultDispatcher = defaultDispatcher,
         ) {
+        // Stale-PII cleanup must finish before the first download writes a file.
+        private val staleCacheCleared = CompletableDeferred<Unit>()
+
         init {
-            launchInViewModelScope { cacheCleaner.clear() }
+            launchInViewModelScope {
+                try {
+                    withContext(ioDispatcher) { cacheCleaner.clear() }
+                } finally {
+                    staleCacheCleared.complete(Unit)
+                }
+            }
         }
 
         override fun dispatch(event: PdfDownloadEvent) {
@@ -97,6 +114,7 @@ class PdfDownloadViewModel
             if (!currentState.isAvailable || busy) return
             setState(PdfDownloadState.InProgress)
             launchInViewModelScope {
+                staleCacheCleared.await()
                 downloadPdf(reference).fold(
                     onSuccess = { setState(PdfDownloadState.ReadyToSave(it)) },
                     onFailure = { setState(errorStateFor(it)) },
@@ -107,14 +125,19 @@ class PdfDownloadViewModel
         private fun saveLocationChosen(uri: Uri?) {
             val ready = currentState.state as? PdfDownloadState.ReadyToSave ?: return
             if (uri == null) {
-                ready.pdf.file.delete()
                 setState(PdfDownloadState.Idle)
+                launchInViewModelScope { deleteQuietly(ready.pdf.file) }
                 return
             }
             setState(PdfDownloadState.Saving)
             launchInViewModelScope {
-                val result = saver.save(ready.pdf, uri)
-                ready.pdf.file.delete()
+                // The cache copy is removed even if the save is cancelled (view model cleared).
+                val result =
+                    try {
+                        saver.save(ready.pdf, uri)
+                    } finally {
+                        deleteQuietly(ready.pdf.file)
+                    }
                 setState(
                     result.fold(
                         onSuccess = { PdfDownloadState.Saved(uri) },
@@ -125,8 +148,13 @@ class PdfDownloadViewModel
         }
 
         override fun onCleared() {
-            (currentState.state as? PdfDownloadState.ReadyToSave)?.pdf?.file?.delete()
+            val ready = currentState.state as? PdfDownloadState.ReadyToSave
+            if (ready != null) CoroutineScope(ioDispatcher).launch { deleteQuietly(ready.pdf.file) }
             super.onCleared()
+        }
+
+        private suspend fun deleteQuietly(file: File) {
+            withContext(NonCancellable + ioDispatcher) { file.delete() }
         }
 
         private fun errorStateFor(error: Throwable): PdfDownloadState.Error {
