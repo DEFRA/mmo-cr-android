@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val PULLED_STATUSES = listOf("SUBMITTED")
+private val PULLED_STATUSES = listOf("SUBMITTED", "COMPLETE")
 private const val MAX_CONCURRENT_DETAIL_CALLS = 4
 
 /** Outcome of one [RemoteCatchRecordRefresher.refresh]; carries no personal data (ADR 0028). */

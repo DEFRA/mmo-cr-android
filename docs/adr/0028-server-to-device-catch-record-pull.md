@@ -20,8 +20,8 @@ The backend already exposes `GET /v1/catch-records?status=&limit=` and `GET /v1/
   the hash are never logged. Stub and fake sign-in use a fixed hashed stub user.
 - **Schema v14 (additive only).** `catch_record_draft.ownerKey` (nullable, indexed with `status`) and a new
   `catch_record_remote_summary` table for downloaded read-only rows. `MIGRATION_13_14` changes nothing else.
-- **Pull.** `RemoteCatchRecordRefresher` lists `SUBMITTED` records only (the list accepts just `DRAFT` and
-  `SUBMITTED`). List items carry the full record, so new or changed `(id, version)` pairs are stored straight from
+- **Pull.** `RemoteCatchRecordRefresher` lists `SUBMITTED` and `COMPLETE`
+  records (the list `status` filter accepts one of `DRAFT`, `SUBMITTED`, `COMPLETE`; default limit 20, max 100). List items carry the full record, so new or changed `(id, version)` pairs are stored straight from
   the list; a detail GET (max 4 concurrent) is a fallback only for items missing `ownerUserId`. A record is kept
   only if its `ownerUserId` hashes to the signed-in owner key. A `Mutex` makes concurrent refreshes share one run, and
   sign-out wipes the rows through the same `Mutex`, so an in-flight pull cannot re-add them. Stale rows are removed only when

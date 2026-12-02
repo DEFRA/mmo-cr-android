@@ -49,6 +49,7 @@ class RemoteCatchRecordRefresherTests {
     private val currentUser = FakeCurrentUserProvider(myKey)
 
     private var listItems = listOf<Pair<String, Int>>()
+    private var completeItems = listOf<Pair<String, Int>>()
     private var detailOwners = mutableMapOf<String, String>()
     private var failDetailWith = mutableMapOf<String, Int>()
     private var listCode = 200
@@ -102,13 +103,20 @@ class RemoteCatchRecordRefresherTests {
     private fun listResponse(status: String?): MockResponse {
         synchronized(requestedStatuses) { requestedStatuses += status }
         if (listCode != 200) return MockResponse(code = listCode, body = "{}")
-        val served = if (status == "SUBMITTED") listItems else emptyList()
+        val served =
+            when (status) {
+                "SUBMITTED" -> listItems
+                "COMPLETE" -> completeItems
+                else -> emptyList()
+            }
+        val statusName = status.orEmpty()
+        val display = statusName.lowercase().replaceFirstChar { it.uppercase() }
         val items =
             served.joinToString(",") { (id, version) ->
                 val owner = listOwners?.let { """"ownerUserId":"${it[id] ?: MY_RAW_ID}",""" }.orEmpty()
                 val vesselId = if (listOwners != null) """"id":"v-$id",""" else ""
-                """{"id":"$id","catchRecordReference":"$SECRET_REFERENCE-$id","status":"SUBMITTED",""" +
-                    """$owner"displayStatus":"Submitted","version":$version,""" +
+                """{"id":"$id","catchRecordReference":"$SECRET_REFERENCE-$id","status":"$statusName",""" +
+                    """$owner"displayStatus":"$display","version":$version,""" +
                     """"vessel":{$vesselId"nameSnapshot":"ACHILLES","rssSnapshot":"R"},""" +
                     """"trip":{"dateStarted":"2026-07-01","dateEnded":"2026-07-02"},""" +
                     """"createdAt":"2026-07-01T10:00:00Z","updatedAt":"2026-07-03T10:00:00Z",""" +
@@ -360,11 +368,27 @@ class RemoteCatchRecordRefresherTests {
         }
 
     @Test
-    fun `only the SUBMITTED status is queried`() =
+    fun `submitted and complete statuses are both queried`() =
         runBlocking {
             refresher().refresh()
 
-            assertEquals(listOf<String?>("SUBMITTED"), requestedStatuses)
+            assertEquals(listOf<String?>("COMPLETE", "SUBMITTED"), requestedStatuses.sortedBy { it })
+        }
+
+    @Test
+    fun `a pulled record that later becomes complete is kept and updated`() =
+        runBlocking {
+            listItems = listOf("a" to 1)
+            listOwners = emptyMap()
+            val refresher = refresher()
+            refresher.refresh()
+            listItems = emptyList()
+            completeItems = listOf("a" to 2)
+
+            assertEquals(PullResult.Success, refresher.refresh())
+
+            assertEquals(listOf("a"), storedIds())
+            assertEquals(2, runBlocking { dao.findVersions(myKey).single().version })
         }
 
     @Test
