@@ -34,7 +34,7 @@ private const val EXPECTED_REPLACE_JSON =
         """"dateStarted":"2026-07-27","dateEnded":"2026-07-28"},""" +
         """"pairFishing":{"enabled":false,"pairVessel":null,"pairSkipperName":null},""" +
         """"gears":[{"gear":{"id":"gear-1","codeSnapshot":"DRB","nameSnapshot":"Seine net"},""" +
-        """"statisticalArea":{"id":"rect-1","codeSnapshot":"38E95","nameSnapshot":"38E9"},""" +
+        """"statisticalArea":{"id":"38313","codeSnapshot":"38E95","nameSnapshot":"38E9"},""" +
         """"characteristics":[{"characteristicId":"char-1","nameSnapshot":"Mesh size","value":100.0,""" +
         """"unitSnapshot":"mm"}],""" +
         """"speciesCaught":[{"id":"species-1","faoCodeSnapshot":"MAC","nameSnapshot":"Atlantic mackerel",""" +
@@ -78,7 +78,7 @@ class CatchRecordSubmissionPayloadMapperTests {
     private val rectangles =
         listOf(
             StatisticalSubRectangle(
-                id = "rect-1",
+                id = "38313",
                 code = "38E95",
                 statisticalAreaId = "area-1",
                 icesRectangleName = "38E9",
