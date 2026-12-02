@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val PULLED_STATUSES = listOf("SUBMITTED", "COMPLETE")
+private val PULLED_STATUSES = listOf("SUBMITTED")
 private const val MAX_CONCURRENT_DETAIL_CALLS = 4
 
 /** Outcome of one [RemoteCatchRecordRefresher.refresh]; carries no personal data (ADR 0028). */
@@ -66,10 +66,7 @@ class StubRemoteCatchRecordRefresher(
     override suspend fun clearDownloaded() = clear()
 }
 
-/**
- * List + detail pull: only new or changed `(id, version)` pairs get a detail call (max 4 at once), every
- * record's owner is checked against the signed-in user, and stale rows are removed only when no list was cut off.
- */
+/** List pull: a detail GET only for items without `ownerUserId` (max 4 at once); every owner is checked. */
 @Singleton
 internal class DefaultRemoteCatchRecordRefresher
     @Inject
@@ -166,17 +163,32 @@ internal class DefaultRemoteCatchRecordRefresher
             ownerKey: String,
         ): DetailOutcome =
             try {
-                val detail = remoteDataSource.retrieve(item.id)
-                if (currentUserProvider.ownerKeyFor(detail.ownerUserId) == ownerKey) {
-                    DetailOutcome(entity = RemoteCatchRecordMapper.toEntity(item, detail, ownerKey, clock()))
+                val listOwner = item.ownerUserId
+                if (listOwner != null) {
+                    outcomeFor(item, listOwner, ownerKey) { RemoteCatchRecordMapper.toEntity(item, ownerKey, clock()) }
                 } else {
-                    foreignVersions[item.id] = item.version
-                    DetailOutcome(isOwnerMismatch = true)
+                    val detail = remoteDataSource.retrieve(item.id)
+                    outcomeFor(item, detail.ownerUserId, ownerKey) {
+                        RemoteCatchRecordMapper.toEntity(item, detail, ownerKey, clock())
+                    }
                 }
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (error: Exception) {
                 DetailOutcome(error = error)
+            }
+
+        private inline fun outcomeFor(
+            item: CatchRecordListingItemDto,
+            serverOwnerUserId: String,
+            ownerKey: String,
+            toEntity: () -> RemoteCatchRecordSummaryEntity,
+        ): DetailOutcome =
+            if (currentUserProvider.ownerKeyFor(serverOwnerUserId) == ownerKey) {
+                DetailOutcome(entity = toEntity())
+            } else {
+                foreignVersions[item.id] = item.version
+                DetailOutcome(isOwnerMismatch = true)
             }
 
         private fun toFailure(error: Throwable): PullResult {

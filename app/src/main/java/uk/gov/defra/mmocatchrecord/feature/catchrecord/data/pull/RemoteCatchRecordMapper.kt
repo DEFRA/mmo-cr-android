@@ -9,8 +9,30 @@ import java.time.format.DateTimeParseException
 
 private const val ISO_DATE_LENGTH = 10
 
-/** Maps a server list item plus its detail to a [RemoteCatchRecordSummaryEntity]; bad dates become `null`. */
+/** Maps a list item (plus its detail, if fetched) to a [RemoteCatchRecordSummaryEntity]; bad dates become `null`. */
 internal object RemoteCatchRecordMapper {
+    fun toEntity(
+        item: CatchRecordListingItemDto,
+        ownerKey: String,
+        nowMillis: Long,
+    ): RemoteCatchRecordSummaryEntity =
+        RemoteCatchRecordSummaryEntity(
+            serverId = item.id,
+            ownerKey = ownerKey,
+            catchRecordReference = item.catchRecordReference,
+            status = item.status,
+            displayStatus = item.displayStatus,
+            version = item.version,
+            vesselId = item.vessel.id?.takeIf { it.isNotBlank() },
+            vesselNameSnapshot = item.vessel.nameSnapshot,
+            dateStarted = parseDate(item.trip.dateStarted),
+            dateEnded = parseDate(item.trip.dateEnded),
+            submittedAtEpochMillis = parseInstantMillis(item.submittedAt),
+            completedAtEpochMillis = parseInstantMillis(item.completedAt),
+            updatedAtEpochMillis = parseInstantMillis(item.updatedAt) ?: 0L,
+            lastPulledAtEpochMillis = nowMillis,
+        )
+
     fun toEntity(
         item: CatchRecordListingItemDto,
         detail: RetrieveCatchRecordResponseDto,

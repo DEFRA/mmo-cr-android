@@ -20,9 +20,10 @@ The backend already exposes `GET /v1/catch-records?status=&limit=` and `GET /v1/
   the hash are never logged. Stub and fake sign-in use a fixed hashed stub user.
 - **Schema v14 (additive only).** `catch_record_draft.ownerKey` (nullable, indexed with `status`) and a new
   `catch_record_remote_summary` table for downloaded read-only rows. `MIGRATION_13_14` changes nothing else.
-- **Pull.** `RemoteCatchRecordRefresher` lists `SUBMITTED` and `COMPLETE` records, fetches detail only for new or
-  changed `(id, version)` pairs (max 4 concurrent), and keeps a record only if the detail's `ownerUserId` hashes to
-  the signed-in owner key. A `Mutex` makes concurrent refreshes share one run, and
+- **Pull.** `RemoteCatchRecordRefresher` lists `SUBMITTED` records only (the list accepts just `DRAFT` and
+  `SUBMITTED`). List items carry the full record, so new or changed `(id, version)` pairs are stored straight from
+  the list; a detail GET (max 4 concurrent) is a fallback only for items missing `ownerUserId`. A record is kept
+  only if its `ownerUserId` hashes to the signed-in owner key. A `Mutex` makes concurrent refreshes share one run, and
   sign-out wipes the rows through the same `Mutex`, so an in-flight pull cannot re-add them. Stale rows are removed only when
   the listing was complete (not possibly truncated) and no detail call failed. Results never carry PII.
 - **Merge.** `HomeRecordMerger` combines local drafts and remote rows. A local row wins unless it is Submitted, in
@@ -53,18 +54,20 @@ The backend already exposes `GET /v1/catch-records?status=&limit=` and `GET /v1/
 - Wiping all local data on sign-out: loses unsent work, which breaks the offline-first rule.
 - Expedited work: before API 31 it runs as a foreground service that needs a notification.
 
-- **Other users' records.** Ids whose detail shows another owner are skipped for the rest of the process, held in
+- **Other users' records.** Ids whose server record shows another owner are skipped for the rest of the process, held in
   memory only. Persisting them would amend the v14 schema, which dev devices may already have. The backend must
   reject `GET /{id}` for non-owners; the owner check is a second line of defence.
 
-## Backend questions still open
+## Backend answers (December 2026)
 
-- BQ1: is the detail `ownerUserId` the same token claim as the MSAL account id? If not, the owner check drops
-  every record, so this must be verified before enabling the flag.
-- BQ2: the list has no cursor or total count, so truncation is inferred from the page size.
-- BQ3: list items carry no vessel id, so the detail call is needed for the vessel.
-- BQ4: no "updated since" filter, so each pull lists everything.
-- BQ5: soft-deleted or withdrawn records are only detected by absence from a complete listing.
+- `ownerUserId` is the Entra `oid` claim, which is what MSAL's account id returns, so owner keys match.
+  This still needs confirming end to end once a submission succeeds.
+- The list returns only the caller's records, and `GET /{id}` rejects non-owners. The app's owner check stays as
+  a second line of defence.
+- The list has no pagination or "updated since" filter: one bounded page, with `limit` and `status` query
+  params. Truncation is still inferred from the page size, so a full page never deletes rows, and each pull
+  lists everything.
+- There is no deleted or voided marker, so withdrawn records are only detected by absence from a complete listing.
 
 ## Consequences
 

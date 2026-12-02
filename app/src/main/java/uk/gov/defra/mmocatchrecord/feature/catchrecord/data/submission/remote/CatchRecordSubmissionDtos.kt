@@ -220,6 +220,7 @@ internal data class RetrieveCatchRecordResponseDto(
 
 @Serializable
 internal data class CatchRecordListingVesselDto(
+    val id: String? = null,
     val nameSnapshot: String? = null,
     val rssSnapshot: String? = null,
 )
@@ -249,6 +250,8 @@ internal data class CatchRecordListingItemDto(
     val submittedAt: String?,
     val completedAt: String?,
     val progress: CatchRecordListingProgressDto,
+    // The list returns full records (backend, Dec 2026); null means fall back to a detail GET.
+    val ownerUserId: String? = null,
 )
 
 @Serializable

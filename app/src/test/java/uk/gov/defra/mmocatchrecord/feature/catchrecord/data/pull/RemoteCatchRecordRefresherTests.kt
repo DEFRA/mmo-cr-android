@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import mockwebserver3.Dispatcher
@@ -52,6 +53,8 @@ class RemoteCatchRecordRefresherTests {
     private var failDetailWith = mutableMapOf<String, Int>()
     private var listCode = 200
     private var listLimit = 100
+    private var listOwners: Map<String, String>? = null
+    private val requestedStatuses = mutableListOf<String?>()
     private val detailCalls = mutableListOf<String>()
     private val inFlight = AtomicInteger()
     private val maxInFlight = AtomicInteger()
@@ -97,13 +100,16 @@ class RemoteCatchRecordRefresherTests {
     }
 
     private fun listResponse(status: String?): MockResponse {
+        synchronized(requestedStatuses) { requestedStatuses += status }
         if (listCode != 200) return MockResponse(code = listCode, body = "{}")
         val served = if (status == "SUBMITTED") listItems else emptyList()
         val items =
             served.joinToString(",") { (id, version) ->
+                val owner = listOwners?.let { """"ownerUserId":"${it[id] ?: MY_RAW_ID}",""" }.orEmpty()
+                val vesselId = if (listOwners != null) """"id":"v-$id",""" else ""
                 """{"id":"$id","catchRecordReference":"$SECRET_REFERENCE-$id","status":"SUBMITTED",""" +
-                    """"displayStatus":"Submitted","version":$version,""" +
-                    """"vessel":{"nameSnapshot":"ACHILLES","rssSnapshot":"R"},""" +
+                    """$owner"displayStatus":"Submitted","version":$version,""" +
+                    """"vessel":{$vesselId"nameSnapshot":"ACHILLES","rssSnapshot":"R"},""" +
                     """"trip":{"dateStarted":"2026-07-01","dateEnded":"2026-07-02"},""" +
                     """"createdAt":"2026-07-01T10:00:00Z","updatedAt":"2026-07-03T10:00:00Z",""" +
                     """"submittedAt":"2026-07-03T10:00:00Z","completedAt":null,""" +
@@ -351,6 +357,40 @@ class RemoteCatchRecordRefresherTests {
             assertFalse(all.contains(MY_RAW_ID))
             assertFalse(all.contains(myKey))
             assertTrue(logged.isNotEmpty())
+        }
+
+    @Test
+    fun `only the SUBMITTED status is queried`() =
+        runBlocking {
+            refresher().refresh()
+
+            assertEquals(listOf<String?>("SUBMITTED"), requestedStatuses)
+        }
+
+    @Test
+    fun `list items carrying the full record are stored without detail calls`() =
+        runBlocking {
+            listItems = listOf("a" to 1, "b" to 1)
+            listOwners = emptyMap()
+
+            assertEquals(PullResult.Success, refresher().refresh())
+
+            assertEquals(listOf("a", "b"), storedIds())
+            assertTrue(detailCalls.isEmpty())
+            val stored = dao.observeForOwner(myKey).first()
+            assertEquals("v-a", stored.single { it.serverId == "a" }.vesselId)
+        }
+
+    @Test
+    fun `a list item owned by someone else is dropped without a detail call`() =
+        runBlocking {
+            listItems = listOf("a" to 1, "mine" to 1)
+            listOwners = mapOf("a" to "someone-else")
+
+            assertEquals(PullResult.Success, refresher().refresh())
+
+            assertEquals(listOf("mine"), storedIds())
+            assertTrue(detailCalls.isEmpty())
         }
 
     @Test
