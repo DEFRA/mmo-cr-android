@@ -231,7 +231,6 @@ fun NotificationsTabContent() {
 fun HomeScreenPreview() {
     val sampleSummary =
         HomeSummary(
-            signedInUserId = "stub-user",
             catchRecords =
                 listOf(
                     CatchRecordSummary(

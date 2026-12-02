@@ -225,3 +225,8 @@ fields so "Try again" restarts cleanly from create.
 `SubmissionFailed` draft now shows as **Draft** ("started but has not been successfully submitted"). Draft
 rows are resumable, and resuming one routes through `resolveSubmissionStep` to the "Could not send"
 screen, so "Try again" is now reachable from Home and not only in the session where the submission failed.
+
+## Amendment - the list and retrieve endpoints are now read by the app (2026-12-01)
+
+`CatchRecordRemoteDataSource.listAll` and `retrieve` feed the server-to-device pull, and the sync worker only submits
+drafts owned by the signed-in user. Submission itself is unchanged. See [ADR 0028](0028-server-to-device-catch-record-pull.md).

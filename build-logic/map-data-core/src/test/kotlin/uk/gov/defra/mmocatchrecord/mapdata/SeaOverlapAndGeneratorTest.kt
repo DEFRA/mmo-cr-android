@@ -51,10 +51,10 @@ class SeaOverlapAndGeneratorTest {
         val geoJson =
             """
             {"type":"FeatureCollection","features":[
-              {"type":"Feature","properties":{"sub_code":"A1","ICESNAME":"A","AREA_KM2":1,
+              {"type":"Feature","properties":{"sub_code":"A1","OBJECTID":1,"ICESNAME":"A","AREA_KM2":1,
                 "stat_x":0.0,"stat_y":0.0},
                "geometry":{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]]}},
-              {"type":"Feature","properties":{"sub_code":"A2","ICESNAME":"A","AREA_KM2":1,
+              {"type":"Feature","properties":{"sub_code":"A2","OBJECTID":2,"ICESNAME":"A","AREA_KM2":1,
                 "stat_x":0.0,"stat_y":0.0},
                "geometry":{"type":"Polygon","coordinates":[[[2,2],[3,2],[3,3],[2,3],[2,2]]]}}
             ]}
@@ -65,6 +65,8 @@ class SeaOverlapAndGeneratorTest {
         val a1 = result.dataset.subRectangles.first { it.code == "A1" }
         val a2 = result.dataset.subRectangles.first { it.code == "A2" }
         assertFalse(a1.centroid == a2.centroid)
+        assertEquals(1L, a1.objectId)
+        assertEquals(2L, a2.objectId)
         assertEquals(0.5, a1.centroid.lon, 0.0001)
         assertEquals(2.5, a2.centroid.lon, 0.0001)
     }
@@ -74,7 +76,7 @@ class SeaOverlapAndGeneratorTest {
         val land = "{\"type\":\"FeatureCollection\",\"features\":[{\"type\":\"Feature\",\"properties\":{}," +
             "\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[[[-10,-10],[10,-10],[10,10],[-10,10],[-10,-10]]]}}]}"
         val subRects = "{\"type\":\"FeatureCollection\",\"features\":[{\"type\":\"Feature\"," +
-            "\"properties\":{\"sub_code\":\"INLAND1\",\"ICESNAME\":\"I\",\"AREA_KM2\":1}," +
+            "\"properties\":{\"sub_code\":\"INLAND1\",\"OBJECTID\":3,\"ICESNAME\":\"I\",\"AREA_KM2\":1}," +
             "\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[[[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]]]}}]}"
         val ports = "{\"type\":\"FeatureCollection\",\"features\":[]}"
         val result = MapDataGenerator.generate(land, subRects, ports)
@@ -86,7 +88,7 @@ class SeaOverlapAndGeneratorTest {
     fun `dataset serialization round trips`() {
         val land = "{\"type\":\"FeatureCollection\",\"features\":[]}"
         val subRects = "{\"type\":\"FeatureCollection\",\"features\":[{\"type\":\"Feature\"," +
-            "\"properties\":{\"sub_code\":\"S1\",\"ICESNAME\":\"S\",\"AREA_KM2\":42}," +
+            "\"properties\":{\"sub_code\":\"S1\",\"OBJECTID\":4,\"ICESNAME\":\"S\",\"AREA_KM2\":42}," +
             "\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[[[0,0],[1,0],[1,1],[0,1],[0,0]]]}}]}"
         val ports = "{\"type\":\"FeatureCollection\",\"features\":[{\"type\":\"Feature\"," +
             "\"properties\":{\"port\":\"Test Port\",\"port_code\":\"7\"}," +

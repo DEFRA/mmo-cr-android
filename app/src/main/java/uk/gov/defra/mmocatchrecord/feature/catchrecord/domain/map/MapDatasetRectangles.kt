@@ -8,10 +8,10 @@ import uk.gov.defra.mmocatchrecord.mapdata.SerializableSubRectangle
 fun MapDataset.selectableStatisticalSubRectangles(): List<StatisticalSubRectangle> =
     subRectangles.filter { it.isSeaOverlapping }.map { it.toStatisticalSubRectangle() }
 
-// The dataset has no reference-data row id or statisticalAreaId grouping, so the code doubles as the id.
+// The id is the reference-data row id (GeoJSON OBJECTID) the backend requires; no statisticalAreaId grouping.
 fun SerializableSubRectangle.toStatisticalSubRectangle(): StatisticalSubRectangle =
     StatisticalSubRectangle(
-        id = code,
+        id = objectId.toString(),
         code = code,
         statisticalAreaId = "",
         centroidLatitude = centroid.lat,

@@ -221,7 +221,7 @@ private fun CatchRecordTableRow(
     horizontalScrollState: ScrollState,
     onClick: (String) -> Unit,
 ) {
-    val isResumable = record.status == RecordStatusTag.Draft
+    val isResumable = record.status == RecordStatusTag.Draft && !record.isRemoteOnly
     val minTouchTarget = LocalMinimumInteractiveComponentSize.current
     val tripEndDateText =
         record.tripEndDate?.let(::formatDmyDate) ?: stringResource(R.string.records_trip_end_date_not_set)

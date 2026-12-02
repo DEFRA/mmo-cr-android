@@ -89,25 +89,17 @@ private suspend fun toReplacePayload(
     ports = referenceDataRepository.getPorts().getOrThrow(),
     gearTypes = referenceDataRepository.getGearTypes().getOrThrow(),
     species = referenceDataRepository.getSpecies().getOrThrow(),
-    statisticalSubRectangles = submissionRectangles(referenceDataRepository, mapDataRepository),
+    statisticalSubRectangles = submissionRectangles(mapDataRepository),
 )
 
-/** The map's offline dataset is what the user picks from; reference data (still stub-only, ADR 0016 Q4)
- *  only fills codes the dataset lacks. See ADR 0026 OQ-2. */
-private suspend fun submissionRectangles(
-    referenceDataRepository: ReferenceDataRepository,
-    mapDataRepository: MapDataRepository,
-): List<StatisticalSubRectangle> {
-    val fromDataset =
-        mapDataRepository
-            .loadDataset()
-            .onFailure { Timber.w(it, "CatchRecord: map dataset unavailable, using reference-data rectangles") }
-            .getOrNull()
-            ?.selectableStatisticalSubRectangles()
-            .orEmpty()
-    // The mapper's associateBy keeps the last entry per code, so the dataset goes last to win.
-    return referenceDataRepository.getStatisticalSubRectangles().getOrThrow() + fromDataset
-}
+/** Only the offline map dataset carries the backend's numeric rectangle ids; stub reference data does not
+ *  (ADR 0016 Q4, ADR 0026 OQ-2). A dataset load failure fails the submission and is retried. */
+private suspend fun submissionRectangles(mapDataRepository: MapDataRepository): List<StatisticalSubRectangle> =
+    mapDataRepository
+        .loadDataset()
+        .onFailure { Timber.w(it, "CatchRecord: map dataset unavailable for submission") }
+        .getOrThrow()
+        .selectableStatisticalSubRectangles()
 
 /** Resumable create → replace → submit sequence; per-draft [Mutex] guards against double-submit. See ADR 0026. */
 @Singleton

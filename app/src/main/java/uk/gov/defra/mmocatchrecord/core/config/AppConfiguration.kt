@@ -30,6 +30,7 @@ private data class PackagedAppConfig(
     val apiBaseUrl: String,
     val useStubAuth: Boolean,
     val useFakeSignIn: Boolean,
+    val enableRecordPull: Boolean,
     val msalClientId: String,
     val msalAuthorityUrl: String,
     val msalRedirectUri: String,
@@ -53,6 +54,10 @@ class AppConfiguration
 
         val useFakeSignIn: Boolean?
             get() = config?.useFakeSignIn
+
+        /** Optional `ENABLE_RECORD_PULL` switch for the server record pull; off when absent (ADR 0028). */
+        val enableRecordPull: Boolean
+            get() = config?.enableRecordPull ?: false
 
         /** Reset-code lifetime shown in the hint and used to tell an expired code from a wrong one (ADR 0027). */
         fun passwordResetCodeLifetimeMinutes(): Int =
@@ -117,6 +122,7 @@ class AppConfiguration
                 apiBaseUrl = apiBaseUrl,
                 useStubAuth = useStubAuth,
                 useFakeSignIn = root.booleanOrFalse("USE_FAKE_SIGN_IN"),
+                enableRecordPull = root.booleanOrFalse("ENABLE_RECORD_PULL"),
                 msalClientId = root.optionalString("MSAL_CLIENT_ID"),
                 msalAuthorityUrl = root.optionalString("MSAL_AUTHORITY_URL"),
                 msalRedirectUri = root.optionalString("MSAL_REDIRECT_URI"),

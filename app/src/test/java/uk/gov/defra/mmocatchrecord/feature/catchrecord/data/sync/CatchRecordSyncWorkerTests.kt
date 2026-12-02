@@ -14,7 +14,11 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
+import uk.gov.defra.mmocatchrecord.core.session.FakeCurrentUserProvider
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.CatchRecordDraftDao
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.submission.remote.CatchRecordHttpException
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.submission.remote.CatchRecordUnauthorizedException
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraft
@@ -40,6 +44,8 @@ import java.io.IOException
 @RunWith(RobolectricTestRunner::class)
 class CatchRecordSyncWorkerTests {
     private val draftRepository = FakeCatchRecordDraftRepository()
+    private val draftDao = mock<CatchRecordDraftDao>()
+    private val currentUser = FakeCurrentUserProvider()
 
     /**
      * Starts a fresh draft for "vessel-1", forces it to [DraftStatus.PendingSync], and persists it —
@@ -79,6 +85,7 @@ class CatchRecordSyncWorkerTests {
                         ),
                     notLandedStraightAway = false,
                 )
+            whenever(draftDao.findOwnerKey(id)).thenReturn(FakeCurrentUserProvider.TEST_OWNER_KEY)
             draftRepository.saveDraft(pending).getOrThrow()
         }
 
@@ -101,7 +108,14 @@ class CatchRecordSyncWorkerTests {
                     workerClassName: String,
                     workerParameters: WorkerParameters,
                 ): ListenableWorker =
-                    CatchRecordSyncWorker(appContext, workerParameters, draftRepository, submissionRepository)
+                    CatchRecordSyncWorker(
+                        appContext,
+                        workerParameters,
+                        draftRepository,
+                        submissionRepository,
+                        draftDao,
+                        currentUser,
+                    )
             }
         return TestListenableWorkerBuilder<CatchRecordSyncWorker>(context, inputData = inputData)
             .setWorkerFactory(factory)
@@ -145,6 +159,78 @@ class CatchRecordSyncWorkerTests {
 
             assertEquals(ListenableWorker.Result.success(), result)
             assertEquals(0, submissionRepository.submittedDrafts.size)
+        }
+
+    @Test
+    fun `a draft owned by another user is not submitted and stays PendingSync`() =
+        runTest {
+            val draft = pendingDraft()
+            whenever(draftDao.findOwnerKey(draft.id)).thenReturn("owner-b")
+            val submissionRepository = FakeCatchRecordSubmissionRepository(shouldSucceed = true)
+
+            val result = buildWorker(submissionRepository, draftId = draft.id).doWork()
+
+            assertEquals(ListenableWorker.Result.success(), result)
+            assertEquals(0, submissionRepository.submittedDrafts.size)
+            assertEquals(DraftStatus.PendingSync, draftRepository.getDraftById(draft.id).getOrThrow()?.status)
+        }
+
+    @Test
+    fun `an ownerless draft is retried and never submitted before the legacy claim`() =
+        runTest {
+            val draft = pendingDraft()
+            whenever(draftDao.findOwnerKey(draft.id)).thenReturn(null)
+            val submissionRepository = FakeCatchRecordSubmissionRepository(shouldSucceed = true)
+
+            val result = buildWorker(submissionRepository, draftId = draft.id).doWork()
+
+            assertEquals(ListenableWorker.Result.retry(), result)
+            assertEquals(0, submissionRepository.submittedDrafts.size)
+        }
+
+    @Test
+    fun `an ownerless draft stops retrying at the attempt cap and is left for the sweep`() =
+        runTest {
+            val draft = pendingDraft()
+            whenever(draftDao.findOwnerKey(draft.id)).thenReturn(null)
+            val submissionRepository = FakeCatchRecordSubmissionRepository(shouldSucceed = true)
+
+            val result =
+                buildWorker(
+                    submissionRepository,
+                    draftId = draft.id,
+                    runAttemptCount = CatchRecordSyncWorker.MAX_ATTEMPTS,
+                ).doWork()
+
+            assertEquals(ListenableWorker.Result.success(), result)
+            assertEquals(0, submissionRepository.submittedDrafts.size)
+        }
+
+    @Test
+    fun `an owned draft retries without submitting while nobody is signed in`() =
+        runTest {
+            val draft = pendingDraft()
+            whenever(draftDao.findOwnerKey(draft.id)).thenReturn(FakeCurrentUserProvider.TEST_OWNER_KEY)
+            currentUser.ownerKey = null
+            val submissionRepository = FakeCatchRecordSubmissionRepository(shouldSucceed = true)
+
+            val result = buildWorker(submissionRepository, draftId = draft.id).doWork()
+
+            assertEquals(ListenableWorker.Result.retry(), result)
+            assertEquals(0, submissionRepository.submittedDrafts.size)
+        }
+
+    @Test
+    fun `a draft owned by the current user is submitted`() =
+        runTest {
+            val draft = pendingDraft()
+            whenever(draftDao.findOwnerKey(draft.id)).thenReturn(FakeCurrentUserProvider.TEST_OWNER_KEY)
+            val submissionRepository = FakeCatchRecordSubmissionRepository(shouldSucceed = true)
+
+            val result = buildWorker(submissionRepository, draftId = draft.id).doWork()
+
+            assertEquals(ListenableWorker.Result.success(), result)
+            assertEquals(1, submissionRepository.submittedDrafts.size)
         }
 
     @Test
@@ -290,7 +376,14 @@ class CatchRecordSyncWorkerTests {
                         workerClassName: String,
                         workerParameters: WorkerParameters,
                     ): ListenableWorker =
-                        CatchRecordSyncWorker(appContext, workerParameters, flakyRepository, submissionRepository)
+                        CatchRecordSyncWorker(
+                            appContext,
+                            workerParameters,
+                            flakyRepository,
+                            submissionRepository,
+                            draftDao,
+                            currentUser,
+                        )
                 }
             val worker =
                 TestListenableWorkerBuilder<CatchRecordSyncWorker>(context, inputData = inputData)
@@ -351,7 +444,14 @@ class CatchRecordSyncWorkerTests {
                         workerClassName: String,
                         workerParameters: WorkerParameters,
                     ): ListenableWorker =
-                        CatchRecordSyncWorker(appContext, workerParameters, flakyRepository, submissionRepository)
+                        CatchRecordSyncWorker(
+                            appContext,
+                            workerParameters,
+                            flakyRepository,
+                            submissionRepository,
+                            draftDao,
+                            currentUser,
+                        )
                 }
             val worker =
                 TestListenableWorkerBuilder<CatchRecordSyncWorker>(context, inputData = inputData)

@@ -46,6 +46,9 @@ import androidx.room.RoomDatabase
  * v12 -> v13 (ADR 0026 OQ-3): a nullable `apiMeasurementId` cache column carries the live gear-measurement
  * id through to `characteristicId` — see [ReferenceDataGearMeasurementEntity].
  *
+ * v13 -> v14 (ADR 0028): [DraftEntity] gained a nullable `ownerKey` column (plus index), and the new
+ * [RemoteCatchRecordSummaryEntity] table holds read-only server records; purely additive.
+ *
  * Every version bump above has a real [androidx.room.migration.Migration] registered in
  * [CatchRecordMigrations] (see `di/DatabaseModule.kt`) — a draft in progress must survive every schema
  * change, so `fallbackToDestructiveMigration` must never be reintroduced for this database (ADR 0010).
@@ -64,12 +67,15 @@ import androidx.room.RoomDatabase
         ReferenceDataGearEntity::class,
         ReferenceDataGearMeasurementEntity::class,
         ReferenceDataMetadataEntity::class,
+        RemoteCatchRecordSummaryEntity::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = true,
 )
 abstract class CatchRecordDatabase : RoomDatabase() {
     abstract fun catchRecordDraftDao(): CatchRecordDraftDao
 
     abstract fun referenceDataDao(): ReferenceDataDao
+
+    abstract fun remoteCatchRecordDao(): RemoteCatchRecordDao
 }

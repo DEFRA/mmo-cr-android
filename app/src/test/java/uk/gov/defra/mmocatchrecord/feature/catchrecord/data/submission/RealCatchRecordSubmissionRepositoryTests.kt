@@ -48,6 +48,7 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.PortSelectio
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.SpeciesWeightEntry
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.SubmissionMappingException
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.UnresolvedGearMeasurementException
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.map.MapDataRepository
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.GearMeasurementField
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.GearMeasurementFieldType
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.GearType
@@ -91,7 +92,14 @@ class RealCatchRecordSubmissionRepositoryTests {
     private val idFactory = { "key-${nextKey++}" }
 
     private fun repository() =
-        RealCatchRecordSubmissionRepository(remote, draftRepository, referenceDataRepository, idFactory) { 0L }
+        RealCatchRecordSubmissionRepository(
+            remote,
+            draftRepository,
+            referenceDataRepository,
+            idFactory,
+            mapDataRepository = datasetOf(datasetRectangle("38E95", "38E9")),
+            clock = { 0L },
+        )
 
     private fun fixtureDraft(
         status: String? = null,
@@ -211,8 +219,10 @@ class RealCatchRecordSubmissionRepositoryTests {
     private fun datasetRectangle(
         code: String,
         icesName: String,
+        objectId: Long = 38313L,
     ) = SerializableSubRectangle(
         code = code,
+        objectId = objectId,
         icesName = icesName,
         areaKm2 = 1.0,
         bbox = SerializableBBox(0.0, 50.0, 1.0, 51.0),
@@ -227,13 +237,16 @@ class RealCatchRecordSubmissionRepositoryTests {
             draftRepository,
             referenceDataRepository,
             idFactory,
-            mapDataRepository = {
-                Result.success(
-                    MapDataset(MapDataset.CURRENT_FORMAT_VERSION, emptyList(), rectangles.toList(), emptyList()),
-                )
-            },
+            mapDataRepository = datasetOf(*rectangles),
             clock = { 0L },
         )
+
+    private fun datasetOf(vararg rectangles: SerializableSubRectangle) =
+        MapDataRepository {
+            Result.success(
+                MapDataset(MapDataset.CURRENT_FORMAT_VERSION, emptyList(), rectangles.toList(), emptyList()),
+            )
+        }
 
     private suspend fun replacedStatisticalArea(repository: RealCatchRecordSubmissionRepository): StatisticalAreaDto {
         seed(fixtureDraft(status = "created", serverCatchRecordId = "cr-1", serverVersion = 1))
@@ -248,27 +261,40 @@ class RealCatchRecordSubmissionRepositoryTests {
     }
 
     @Test
-    fun `a sub-rectangle picked from the offline map dataset resolves even when reference data lacks it`() =
+    fun `the statistical area id is the dataset OBJECTID while the snapshot keeps the code`() =
         runTest {
-            val area = replacedStatisticalArea(repositoryWithDataset(datasetRectangle("38E95", "38E9")))
+            val area = replacedStatisticalArea(repositoryWithDataset(datasetRectangle("38E95", "38E9", 38313L)))
 
-            assertEquals(StatisticalAreaDto(id = "38E95", codeSnapshot = "38E95", nameSnapshot = "38E9"), area)
+            assertEquals(StatisticalAreaDto(id = "38313", codeSnapshot = "38E95", nameSnapshot = "38E9"), area)
         }
 
     @Test
-    fun `the offline map dataset wins over a reference-data rectangle with the same code`() =
+    fun `stub reference-data rectangle ids never reach the payload`() =
         runTest {
             val area = replacedStatisticalArea(repositoryWithDataset(datasetRectangle("38E95", "DATASET")))
 
+            assertEquals("38313", area.id)
             assertEquals("DATASET", area.nameSnapshot)
         }
 
     @Test
-    fun `an unavailable map dataset falls back to reference-data rectangles`() =
+    fun `an unavailable map dataset fails the submission before replace without a mapping error`() =
         runTest {
-            val area = replacedStatisticalArea(repository())
+            seed(fixtureDraft(status = "created", serverCatchRecordId = "cr-1", serverVersion = 1))
+            val repository =
+                RealCatchRecordSubmissionRepository(
+                    remote,
+                    draftRepository,
+                    referenceDataRepository,
+                    idFactory,
+                    mapDataRepository = { Result.failure(java.io.IOException("asset")) },
+                    clock = { 0L },
+                )
 
-            assertEquals(StatisticalAreaDto(id = "rect-1", codeSnapshot = "38E95", nameSnapshot = "38E9"), area)
+            val result = repository.submit(draftRepository.persistedDrafts.single())
+
+            assertTrue(result.exceptionOrNull() is java.io.IOException)
+            verify(remote, never()).replace(any(), any(), any())
         }
 
     @Test
@@ -617,7 +643,15 @@ class RealCatchRecordSubmissionRepositoryTests {
                     ports = listOf(Port(id = "port-1", name = "Hastings", statisticalAreaId = "area-1")),
                 )
             seed(fixtureDraft(status = "created", serverCatchRecordId = "cr-1", serverVersion = 1))
-            val repository = RealCatchRecordSubmissionRepository(remote, draftRepository, noCodePorts, idFactory) { 0L }
+            val repository =
+                RealCatchRecordSubmissionRepository(
+                    remote,
+                    draftRepository,
+                    noCodePorts,
+                    idFactory,
+                    mapDataRepository = datasetOf(datasetRectangle("38E95", "38E9")),
+                    clock = { 0L },
+                )
 
             val result = repository.submit(draftRepository.persistedDrafts.single())
 
@@ -674,7 +708,9 @@ class RealCatchRecordSubmissionRepositoryTests {
                     staleGearData,
                     idFactory,
                     scheduler,
-                ) { 0L }
+                    mapDataRepository = datasetOf(datasetRectangle("38E95", "38E9")),
+                    clock = { 0L },
+                )
 
             val result = repository.submit(draftRepository.persistedDrafts.single())
 
@@ -718,7 +754,15 @@ class RealCatchRecordSubmissionRepositoryTests {
             val blankPln =
                 FakeReferenceDataRepository(vessels = listOf(Vessel(id = "vessel-1", name = "Boat", pln = "--")))
             seed(fixtureDraft(reference = LEGACY_REFERENCE))
-            val repository = RealCatchRecordSubmissionRepository(remote, draftRepository, blankPln, idFactory) { 0L }
+            val repository =
+                RealCatchRecordSubmissionRepository(
+                    remote,
+                    draftRepository,
+                    blankPln,
+                    idFactory,
+                    mapDataRepository = datasetOf(datasetRectangle("38E95", "38E9")),
+                    clock = { 0L },
+                )
 
             val result = repository.submit(draftRepository.persistedDrafts.single())
 

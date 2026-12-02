@@ -10,6 +10,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import uk.gov.defra.mmocatchrecord.core.session.FakeCurrentUserProvider
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraft
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraftFactory
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.DraftStatus
@@ -33,7 +34,12 @@ class TripIdUniquenessTests {
                 ).allowMainThreadQueries()
                 .build()
         dao = database.catchRecordDraftDao()
-        repository = RoomCatchRecordDraftRepository(dao = dao, clock = { clockMillis })
+        repository =
+            RoomCatchRecordDraftRepository(
+                dao = dao,
+                clock = { clockMillis },
+                currentUserProvider = FakeCurrentUserProvider(),
+            )
     }
 
     @After

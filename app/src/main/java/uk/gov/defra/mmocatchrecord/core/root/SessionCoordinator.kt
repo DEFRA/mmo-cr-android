@@ -12,9 +12,15 @@ import uk.gov.defra.mmocatchrecord.core.security.BiometricReentryPolicy
 import uk.gov.defra.mmocatchrecord.core.security.BiometricRepository
 import uk.gov.defra.mmocatchrecord.core.security.ReentryDecision
 import uk.gov.defra.mmocatchrecord.core.security.SessionStore
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordPullScheduler
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.DownloadedRecordsCleaner
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.NoOpCatchRecordPullScheduler
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.PendingSyncReconciler
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.ReferenceDataRefreshScheduler
 import uk.gov.defra.mmocatchrecord.feature.signin.domain.SignOutRepository
 import javax.inject.Inject
+
+private const val PULL_RESUME_THROTTLE_MILLIS = 15 * 60 * 1000L
 
 /** Root navigation state — currently just the derived [RootPhase]. */
 data class RootUiState(
@@ -57,12 +63,17 @@ class SessionCoordinator
         private val biometricRepository: BiometricRepository,
         private val signOutRepository: SignOutRepository = SignOutRepository { true },
         private val referenceDataRefreshScheduler: ReferenceDataRefreshScheduler = ReferenceDataRefreshScheduler {},
+        private val pullScheduler: CatchRecordPullScheduler = NoOpCatchRecordPullScheduler,
+        private val downloadedRecordsCleaner: DownloadedRecordsCleaner = DownloadedRecordsCleaner {},
+        private val pendingSyncReconciler: PendingSyncReconciler = PendingSyncReconciler {},
         private val clock: () -> Long = System::currentTimeMillis,
         dispatcher: CoroutineDispatcher = Dispatchers.Default,
     ) : BaseViewModel<RootUiState, RootEvent>(
             initialState = RootUiState(phase = RootPhase.SPLASH),
             defaultDispatcher = dispatcher,
         ) {
+        private var lastPullScheduledAtMillis: Long? = null
+
         init {
             refreshPhase()
         }
@@ -75,6 +86,8 @@ class SessionCoordinator
                         // refresh the online-verification timestamp the offline grace period is judged on.
                         sessionStore.recordSignedInNow(clock())
                         scheduleReferenceDataRefreshSafely()
+                        schedulePullSafely(throttle = false)
+                        runSignOutStepSafely("reconcile pending sync") { pendingSyncReconciler.reconcile() }
                         refreshPhaseNow()
                     }
 
@@ -97,6 +110,7 @@ class SessionCoordinator
                         if (!signOutRepository.signOut()) {
                             Timber.w("SessionCoordinator: native-auth sign-out failed; clearing app session anyway")
                         }
+                        cancelPullAndClearDownloadedRecordsSafely()
                         sessionStore.clear()
                         updateState { it.copy(phase = RootPhase.SIGN_IN) }
                     }
@@ -122,6 +136,44 @@ class SessionCoordinator
             }
         }
 
+        // Deliberately broad: a pull-scheduling failure must never fail a sign-in or the Home route.
+        @Suppress("TooGenericExceptionCaught")
+        private fun schedulePullSafely(throttle: Boolean) {
+            val now = clock()
+            val last = lastPullScheduledAtMillis
+            if (throttle && last != null && now - last < PULL_RESUME_THROTTLE_MILLIS) return
+            try {
+                pullScheduler.scheduleNow()
+                pullScheduler.schedulePeriodic()
+                lastPullScheduledAtMillis = now
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                Timber.w("SessionCoordinator: could not schedule record pull (%s)", error::class.simpleName)
+            }
+        }
+
+        private suspend fun cancelPullAndClearDownloadedRecordsSafely() {
+            lastPullScheduledAtMillis = null
+            runSignOutStepSafely("cancel record pull") { pullScheduler.cancelAll() }
+            runSignOutStepSafely("clear downloaded records") { downloadedRecordsCleaner.clear() }
+        }
+
+        // Deliberately broad: a step failure is logged and never fails sign-in or sign-out.
+        @Suppress("TooGenericExceptionCaught")
+        private suspend fun runSignOutStepSafely(
+            step: String,
+            action: suspend () -> Unit,
+        ) {
+            try {
+                action()
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                Timber.w("SessionCoordinator: could not %s (%s)", step, error::class.simpleName)
+            }
+        }
+
         private suspend fun refreshPhaseNow() {
             val lastAuthenticatedAtMillis = sessionStore.getLastAuthenticatedAtMillis()
             val phase =
@@ -140,6 +192,7 @@ class SessionCoordinator
                         ReentryDecision.PASS_THROUGH -> RootPhase.HOME
                     }
                 }
+            if (phase == RootPhase.HOME) schedulePullSafely(throttle = true)
             updateState { it.copy(phase = phase) }
         }
     }

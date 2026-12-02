@@ -394,6 +394,36 @@ class CatchRecordMigrationsJvmTests {
     }
 
     @Test
+    fun `MIGRATION_13_14 adds a nullable ownerKey and the remote summary table keeping existing rows`() {
+        val db =
+            createDb(
+                13,
+                listOf(
+                    "CREATE TABLE catch_record_draft (id TEXT PRIMARY KEY NOT NULL, status TEXT NOT NULL)",
+                    "INSERT INTO catch_record_draft VALUES ('d1', 'Draft')",
+                ),
+            )
+
+        CatchRecordMigrations.MIGRATION_13_14.migrate(db)
+
+        db.query("SELECT status, ownerKey FROM catch_record_draft WHERE id = 'd1'").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("Draft", cursor.getString(0))
+            assertTrue(cursor.isNull(1))
+        }
+        db.execSQL(
+            "INSERT INTO catch_record_remote_summary (serverId, ownerKey, catchRecordReference, status, " +
+                "displayStatus, version, updatedAtEpochMillis, lastPulledAtEpochMillis) " +
+                "VALUES ('s1', 'o', 'R', 'SUBMITTED', 'Submitted', 1, 1, 1)",
+        )
+        db.query("SELECT COUNT(*) FROM catch_record_remote_summary").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(1, cursor.getInt(0))
+        }
+        db.close()
+    }
+
+    @Test
     fun `ALL contains every migration in ascending version order`() {
         val versions = CatchRecordMigrations.ALL.map { it.startVersion to it.endVersion }
 
@@ -411,6 +441,7 @@ class CatchRecordMigrationsJvmTests {
                 10 to 11,
                 11 to 12,
                 12 to 13,
+                13 to 14,
             ),
             versions,
         )
