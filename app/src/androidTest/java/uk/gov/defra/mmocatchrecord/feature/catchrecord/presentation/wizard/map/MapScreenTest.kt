@@ -105,6 +105,7 @@ class MapScreenTest {
             )
         val subRectangle =
             SerializableSubRectangle(
+                objectId = 1L,
                 code = "38E95",
                 icesName = "Test area",
                 areaKm2 = 1.0,

@@ -136,8 +136,20 @@ internal object CatchRecordSubmissionPayloadMapper {
         val nameSnapshot =
             rectangle.icesRectangleName?.takeIf { it.isNotBlank() }
                 ?: throw SubmissionMappingException("Sub-rectangle '${rectangle.code}' has no reference-data name")
-        return StatisticalAreaDto(id = rectangle.id, codeSnapshot = rectangle.code, nameSnapshot = nameSnapshot)
+        return StatisticalAreaDto(
+            id = numericId(rectangle, gearUse),
+            codeSnapshot = rectangle.code,
+            nameSnapshot = nameSnapshot,
+        )
     }
+
+    // The backend only accepts the numeric reference-data id; never send a code or stub id.
+    private fun numericId(
+        rectangle: StatisticalSubRectangle,
+        gearUse: GearUse,
+    ): String =
+        rectangle.id.takeIf { id -> id.all { it in '0'..'9' } }
+            ?: throw SubmissionMappingException("Sub-rectangle for gear '${gearUse.id}' has a non-numeric id")
 
     private fun toCharacteristic(
         key: String,

@@ -2,6 +2,7 @@ package uk.gov.defra.mmocatchrecord.mapdata
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -87,7 +88,7 @@ class MapDataParserTest {
         val geoJson =
             """
             {"type":"FeatureCollection","features":[
-              {"type":"Feature","properties":{"sub_code":"42E41","ICESNAME":"42E4","AREA_KM2":100,
+              {"type":"Feature","properties":{"sub_code":"42E41","OBJECTID":38313,"ICESNAME":"42E4","AREA_KM2":100,
                 "stat_x":-6.0,"stat_y":57.0},
                "geometry":{"type":"MultiPolygon","coordinates":
                  [[[[-668258.0,7379925.0],[-556597.0,7379925.0],[-556597.0,7514065.0],
@@ -99,4 +100,29 @@ class MapDataParserTest {
         assertEquals("42E41", result.values[0].code)
         assertTrue(result.diagnostics.reprojectedCoordinateCount > 0)
     }
+
+    @Test
+    fun `subrectangle objectId is read from OBJECTID as a number or numeric string`() {
+        val result =
+            MapDataParser.parseSubRectangleFeatures(subRectGeoJson("""{"sub_code":"38E95","OBJECTID":38313}"""))
+        assertEquals(38313L, result.values.single().objectId)
+        val asString = MapDataParser.parseSubRectangleFeatures(subRectGeoJson("""{"sub_code":"27D86","OBJECTID":"25719"}"""))
+        assertEquals(25719L, asString.values.single().objectId)
+    }
+
+    @Test
+    fun `subrectangle with missing or non-integer OBJECTID fails clearly`() {
+        listOf("""{"sub_code":"38E95"}""", """{"sub_code":"38E95","OBJECTID":"abc"}""", """{"sub_code":"38E95","OBJECTID":1.5}""")
+            .forEach { properties ->
+                val error =
+                    assertThrows(InvalidObjectIdException::class.java) {
+                        MapDataParser.parseSubRectangleFeatures(subRectGeoJson(properties))
+                    }
+                assertTrue(error.message.orEmpty().contains("38E95"))
+            }
+    }
+
+    private fun subRectGeoJson(properties: String) =
+        """{"type":"FeatureCollection","features":[{"type":"Feature","properties":$properties,""" +
+            """"geometry":{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]]}}]}"""
 }

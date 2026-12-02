@@ -38,6 +38,7 @@ data class SerializableBBox(val minLon: Double, val minLat: Double, val maxLon: 
 @Serializable
 data class SerializableSubRectangle(
     val code: String,
+    val objectId: Long,
     val icesName: String,
     val areaKm2: Double,
     val bbox: SerializableBBox,
