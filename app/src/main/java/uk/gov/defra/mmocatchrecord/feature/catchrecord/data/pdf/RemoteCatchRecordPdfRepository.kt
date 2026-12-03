@@ -22,10 +22,13 @@ internal class RemoteCatchRecordPdfRepository(
     private val store: PdfFileStore,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : CatchRecordPdfRepository {
-    override suspend fun download(reference: String): Result<PdfFile> =
+    override suspend fun download(
+        serverRecordId: String,
+        submissionNumber: Int,
+    ): Result<PdfFile> =
         withContext(ioDispatcher) {
             try {
-                Result.success(fetch(reference))
+                Result.success(fetch(serverRecordId, submissionNumber))
             } catch (error: PdfDownloadError) {
                 Result.failure(error)
             } catch (_: IllegalArgumentException) {
@@ -36,8 +39,11 @@ internal class RemoteCatchRecordPdfRepository(
             }
         }
 
-    private suspend fun fetch(reference: String): PdfFile {
-        val response = api.download(reference)
+    private suspend fun fetch(
+        serverRecordId: String,
+        submissionNumber: Int,
+    ): PdfFile {
+        val response = api.download(serverRecordId, submissionNumber)
         val body = response.body()
         if (!response.isSuccessful || body == null) {
             response.errorBody()?.close()
@@ -45,7 +51,7 @@ internal class RemoteCatchRecordPdfRepository(
         }
         body.use {
             if (response.code() != HTTP_OK || !it.isPdf()) throw PdfDownloadError.Invalid
-            return store.save(reference, it)
+            return store.save(suggestedFileName(response.headers()["Content-Disposition"], submissionNumber), it)
         }
     }
 
@@ -66,5 +72,8 @@ internal class RemoteCatchRecordPdfRepository(
 
 /** Used when no catch-record service URL is configured; the UI hides the button so this is a safety net. */
 internal class UnavailableCatchRecordPdfRepository : CatchRecordPdfRepository {
-    override suspend fun download(reference: String): Result<PdfFile> = Result.failure(PdfDownloadError.NotConfigured)
+    override suspend fun download(
+        serverRecordId: String,
+        submissionNumber: Int,
+    ): Result<PdfFile> = Result.failure(PdfDownloadError.NotConfigured)
 }

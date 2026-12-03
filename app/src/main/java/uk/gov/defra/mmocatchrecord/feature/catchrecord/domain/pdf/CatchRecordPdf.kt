@@ -39,9 +39,12 @@ sealed class PdfDownloadError(
     data object NotConfigured : PdfDownloadError(isRetryable = false)
 }
 
-/** Downloads the PDF for a submitted catch record. */
+/** Downloads the PDF for one submission of a submitted catch record. */
 fun interface CatchRecordPdfRepository {
-    suspend fun download(reference: String): Result<PdfFile>
+    suspend fun download(
+        serverRecordId: String,
+        submissionNumber: Int,
+    ): Result<PdfFile>
 }
 
 /** Whether the PDF download feature is configured for this build; hides the button when false. */
@@ -62,5 +65,15 @@ fun interface PdfSaver {
     ): Result<Unit>
 }
 
-/** The id the PDF route takes: the server record id once synced, else the catch record reference (ADR 0029). */
-fun CatchRecordDraft.pdfRecordId(): String? = serverCatchRecordId ?: catchRecordReference
+/** What the PDF route needs: the server record id and the PDF_RECEIPT submission number (ADR 0029). */
+data class PdfTarget(
+    val serverRecordId: String,
+    val submissionNumber: Int,
+)
+
+/** The PDF target, or null (button hidden) until the submit response gave both a server id and a number. */
+fun CatchRecordDraft.pdfTarget(): PdfTarget? {
+    val id = serverCatchRecordId ?: return null
+    val number = pdfSubmissionNumber ?: return null
+    return PdfTarget(id, number)
+}

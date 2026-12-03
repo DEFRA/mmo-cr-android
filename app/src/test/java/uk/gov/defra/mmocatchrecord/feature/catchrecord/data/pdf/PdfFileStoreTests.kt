@@ -34,33 +34,15 @@ class PdfFileStoreTests {
     ) = runBlocking { save(reference, body) }
 
     @Test
-    fun `saves a valid pdf under cache pdf with the sanitised name and no partial file`() {
+    fun `saves a valid pdf under cache pdf with the given name and no partial file`() {
         val store = PdfFileStore(tempFolder.root)
 
-        val saved = store.saveNow("B14974-27072026-150815", body("%PDF-1.7 content"))
+        val saved = store.saveNow("catch-record-1.pdf", body("%PDF-1.7 content"))
 
-        assertEquals("RecordYourCatch_B14974-27072026-150815.pdf", saved.fileName)
+        assertEquals("catch-record-1.pdf", saved.fileName)
         assertEquals("%PDF-1.7 content", saved.file.readText())
         assertEquals(pdfDir(), saved.file.parentFile)
         assertEquals(listOf(saved.file.name), pdfDir().list()!!.toList())
-    }
-
-    @Test
-    fun `file name replaces path traversal and unsafe characters`() {
-        assertEquals("RecordYourCatch_" + "______" + "etc_passwd.pdf", PdfFileStore.fileNameFor("../../etc/passwd"))
-        assertEquals("RecordYourCatch_a_b_c.pdf", PdfFileStore.fileNameFor("a b\\c"))
-        assertEquals("RecordYourCatch_record.pdf", PdfFileStore.fileNameFor(""))
-        assertEquals(
-            "RecordYourCatch_" + "a".repeat(64) + ".pdf",
-            PdfFileStore.fileNameFor("a".repeat(200)),
-        )
-    }
-
-    @Test
-    fun `a traversal reference still lands inside the pdf directory`() {
-        val saved = PdfFileStore(tempFolder.root).saveNow("../../evil", body("%PDF-1.4"))
-
-        assertEquals(pdfDir().canonicalFile, saved.file.canonicalFile.parentFile)
     }
 
     @Test

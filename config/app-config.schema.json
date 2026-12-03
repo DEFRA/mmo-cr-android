@@ -35,7 +35,7 @@
       "required": false,
       "log": true,
       "tracking": false,
-      "description": "Show the Download PDF button on the submission success screen (off when absent; the PDF route is unconfirmed, ADR 0029)."
+      "description": "Show the Download PDF button on the submission success screen (off when absent; also needs a server record id and PDF submission number, ADR 0029)."
     },
     "MSAL_CLIENT_ID": {
       "type": "string",

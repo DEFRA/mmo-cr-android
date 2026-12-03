@@ -424,6 +424,32 @@ class CatchRecordMigrationsJvmTests {
     }
 
     @Test
+    fun `MIGRATION_14_15 adds a nullable pdfSubmissionNumber keeping existing rows`() {
+        val db =
+            createDb(
+                14,
+                listOf(
+                    "CREATE TABLE catch_record_draft (id TEXT PRIMARY KEY NOT NULL, status TEXT NOT NULL)",
+                    "INSERT INTO catch_record_draft VALUES ('d1', 'Submitted')",
+                ),
+            )
+
+        CatchRecordMigrations.MIGRATION_14_15.migrate(db)
+
+        db.query("SELECT status, pdfSubmissionNumber FROM catch_record_draft WHERE id = 'd1'").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("Submitted", cursor.getString(0))
+            assertTrue(cursor.isNull(1))
+        }
+        db.execSQL("UPDATE catch_record_draft SET pdfSubmissionNumber = 3 WHERE id = 'd1'")
+        db.query("SELECT pdfSubmissionNumber FROM catch_record_draft").use {
+            assertTrue(it.moveToFirst())
+            assertEquals(3, it.getInt(0))
+        }
+        db.close()
+    }
+
+    @Test
     fun `ALL contains every migration in ascending version order`() {
         val versions = CatchRecordMigrations.ALL.map { it.startVersion to it.endVersion }
 
@@ -442,6 +468,7 @@ class CatchRecordMigrationsJvmTests {
                 11 to 12,
                 12 to 13,
                 13 to 14,
+                14 to 15,
             ),
             versions,
         )

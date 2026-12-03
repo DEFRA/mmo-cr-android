@@ -20,6 +20,7 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.PdfCacheCleane
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.PdfDownloadError
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.PdfFile
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.PdfSaver
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.PdfTarget
 import java.io.File
 import javax.inject.Inject
 
@@ -55,7 +56,7 @@ data class PdfDownloadViewState(
 
 sealed interface PdfDownloadEvent {
     data class Download(
-        val reference: String,
+        val target: PdfTarget,
     ) : PdfDownloadEvent
 
     /** The Save-as picker returned; a null [uri] means the user cancelled. */
@@ -97,7 +98,7 @@ class PdfDownloadViewModel
 
         override fun dispatch(event: PdfDownloadEvent) {
             when (event) {
-                is PdfDownloadEvent.Download -> download(event.reference)
+                is PdfDownloadEvent.Download -> download(event.target)
                 is PdfDownloadEvent.SaveLocationChosen -> saveLocationChosen(event.uri)
                 PdfDownloadEvent.NoAppToOpen -> setState(PdfDownloadState.Error(R.string.pdf_error_no_app, false))
             }
@@ -105,7 +106,7 @@ class PdfDownloadViewModel
 
         private fun setState(state: PdfDownloadState) = updateState { it.copy(state = state) }
 
-        private fun download(reference: String) {
+        private fun download(target: PdfTarget) {
             val current = currentState.state
             val busy =
                 current is PdfDownloadState.InProgress ||
@@ -115,7 +116,7 @@ class PdfDownloadViewModel
             setState(PdfDownloadState.InProgress)
             launchInViewModelScope {
                 staleCacheCleared.await()
-                downloadPdf(reference).fold(
+                downloadPdf(target.serverRecordId, target.submissionNumber).fold(
                     onSuccess = { setState(PdfDownloadState.ReadyToSave(it)) },
                     onFailure = { setState(errorStateFor(it)) },
                 )

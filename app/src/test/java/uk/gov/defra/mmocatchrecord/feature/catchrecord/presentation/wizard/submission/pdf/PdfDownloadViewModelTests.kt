@@ -29,6 +29,7 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.PdfCacheCleane
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.PdfDownloadError
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.PdfFile
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.PdfSaver
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.PdfTarget
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.FakeNetworkConnectivityChecker
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -51,13 +52,13 @@ class PdfDownloadViewModelTests {
     }
 
     private fun cachedPdf(): PdfFile {
-        val file = tempFolder.newFile("RecordYourCatch_R1.pdf").apply { writeText("%PDF-1") }
+        val file = tempFolder.newFile("catch-record-1.pdf").apply { writeText("%PDF-1") }
         return PdfFile(file, file.name)
     }
 
     private fun cachedPdf2(): PdfFile {
         val file = tempFolder.newFile().apply { writeText("%PDF-1") }
-        return PdfFile(file, "RecordYourCatch_R1.pdf")
+        return PdfFile(file, "catch-record-1.pdf")
     }
 
     private fun viewModel(
@@ -83,7 +84,7 @@ class PdfDownloadViewModelTests {
             val repository = FakeCatchRecordPdfRepository()
             val vm = viewModel(repository, available = false)
 
-            vm.dispatch(PdfDownloadEvent.Download("R1"))
+            vm.dispatch(PdfDownloadEvent.Download(PdfTarget("R1", 1)))
             advanceUntilIdle()
 
             assertFalse(vm.state.value.isAvailable)
@@ -99,15 +100,15 @@ class PdfDownloadViewModelTests {
             val repository = FakeCatchRecordPdfRepository(Result.success(pdf)).also { it.gate = gate }
             val vm = viewModel(repository)
 
-            vm.dispatch(PdfDownloadEvent.Download("R1"))
+            vm.dispatch(PdfDownloadEvent.Download(PdfTarget("R1", 1)))
             assertEquals(PdfDownloadState.InProgress, vm.current())
-            vm.dispatch(PdfDownloadEvent.Download("R1"))
+            vm.dispatch(PdfDownloadEvent.Download(PdfTarget("R1", 1)))
             gate.complete(Unit)
             advanceUntilIdle()
 
             assertEquals(PdfDownloadState.ReadyToSave(pdf), vm.current())
             assertEquals(1, repository.callCount)
-            vm.dispatch(PdfDownloadEvent.Download("R1"))
+            vm.dispatch(PdfDownloadEvent.Download(PdfTarget("R1", 1)))
             advanceUntilIdle()
             assertEquals(1, repository.callCount)
         }
@@ -118,7 +119,7 @@ class PdfDownloadViewModelTests {
             val repository = FakeCatchRecordPdfRepository()
             val vm = viewModel(repository, connected = false)
 
-            vm.dispatch(PdfDownloadEvent.Download("R1"))
+            vm.dispatch(PdfDownloadEvent.Download(PdfTarget("R1", 1)))
             advanceUntilIdle()
 
             assertEquals(PdfDownloadState.Error(R.string.pdf_error_offline, true), vm.current())
@@ -140,7 +141,7 @@ class PdfDownloadViewModelTests {
                 )
             expected.forEach { (error, state) ->
                 val vm = viewModel(FakeCatchRecordPdfRepository(Result.failure(error)))
-                vm.dispatch(PdfDownloadEvent.Download("R1"))
+                vm.dispatch(PdfDownloadEvent.Download(PdfTarget("R1", 1)))
                 advanceUntilIdle()
                 assertEquals(state, vm.current())
             }
@@ -151,11 +152,11 @@ class PdfDownloadViewModelTests {
         runTest(dispatcher) {
             val repository = FakeCatchRecordPdfRepository(Result.failure(PdfDownloadError.Transient()))
             val vm = viewModel(repository)
-            vm.dispatch(PdfDownloadEvent.Download("R1"))
+            vm.dispatch(PdfDownloadEvent.Download(PdfTarget("R1", 1)))
             advanceUntilIdle()
 
             repository.result = Result.success(cachedPdf())
-            vm.dispatch(PdfDownloadEvent.Download("R1"))
+            vm.dispatch(PdfDownloadEvent.Download(PdfTarget("R1", 1)))
             advanceUntilIdle()
 
             assertTrue(vm.current() is PdfDownloadState.ReadyToSave)
@@ -167,7 +168,7 @@ class PdfDownloadViewModelTests {
         runTest(dispatcher) {
             val pdf = cachedPdf()
             val vm = viewModel(FakeCatchRecordPdfRepository(Result.success(pdf)))
-            vm.dispatch(PdfDownloadEvent.Download("R1"))
+            vm.dispatch(PdfDownloadEvent.Download(PdfTarget("R1", 1)))
             advanceUntilIdle()
 
             vm.dispatch(PdfDownloadEvent.SaveLocationChosen(null))
@@ -190,7 +191,7 @@ class PdfDownloadViewModelTests {
                         Result.success(Unit)
                     },
                 )
-            vm.dispatch(PdfDownloadEvent.Download("R1"))
+            vm.dispatch(PdfDownloadEvent.Download(PdfTarget("R1", 1)))
             advanceUntilIdle()
 
             vm.dispatch(PdfDownloadEvent.SaveLocationChosen(destination))
@@ -210,7 +211,7 @@ class PdfDownloadViewModelTests {
                     FakeCatchRecordPdfRepository(Result.success(pdf)),
                     saver = { _, _ -> Result.failure(java.io.IOException("disk")) },
                 )
-            vm.dispatch(PdfDownloadEvent.Download("R1"))
+            vm.dispatch(PdfDownloadEvent.Download(PdfTarget("R1", 1)))
             advanceUntilIdle()
 
             vm.dispatch(PdfDownloadEvent.SaveLocationChosen(destination))
@@ -247,13 +248,13 @@ class PdfDownloadViewModelTests {
                         Result.success(Unit)
                     },
                 )
-            vm.dispatch(PdfDownloadEvent.Download("R1"))
+            vm.dispatch(PdfDownloadEvent.Download(PdfTarget("R1", 1)))
             advanceUntilIdle()
 
             vm.dispatch(PdfDownloadEvent.SaveLocationChosen(destination))
             assertEquals(PdfDownloadState.Saving, vm.current())
             vm.dispatch(PdfDownloadEvent.SaveLocationChosen(destination))
-            vm.dispatch(PdfDownloadEvent.Download("R1"))
+            vm.dispatch(PdfDownloadEvent.Download(PdfTarget("R1", 1)))
             gate.complete(Unit)
             advanceUntilIdle()
 
@@ -268,7 +269,7 @@ class PdfDownloadViewModelTests {
             val gate = CompletableDeferred<Unit>()
             val repository = FakeCatchRecordPdfRepository(Result.success(cachedPdf())).also { it.gate = gate }
             val vm = viewModel(repository)
-            vm.dispatch(PdfDownloadEvent.Download("R1"))
+            vm.dispatch(PdfDownloadEvent.Download(PdfTarget("R1", 1)))
 
             vm.dispatch(PdfDownloadEvent.SaveLocationChosen(destination))
             vm.dispatch(PdfDownloadEvent.SaveLocationChosen(null))
@@ -292,11 +293,11 @@ class PdfDownloadViewModelTests {
         runTest(dispatcher) {
             val repository = FakeCatchRecordPdfRepository(Result.success(cachedPdf()))
             val vm = viewModel(repository, saver = { _, _ -> Result.failure(java.io.IOException("x")) })
-            vm.dispatch(PdfDownloadEvent.Download("R1"))
+            vm.dispatch(PdfDownloadEvent.Download(PdfTarget("R1", 1)))
             advanceUntilIdle()
             vm.dispatch(PdfDownloadEvent.SaveLocationChosen(null))
             repository.result = Result.success(cachedPdf2())
-            vm.dispatch(PdfDownloadEvent.Download("R1"))
+            vm.dispatch(PdfDownloadEvent.Download(PdfTarget("R1", 1)))
             advanceUntilIdle()
             assertTrue(vm.current() is PdfDownloadState.ReadyToSave)
 
@@ -304,7 +305,7 @@ class PdfDownloadViewModelTests {
             advanceUntilIdle()
             assertEquals(PdfDownloadState.Error(R.string.pdf_error_save_failed, true), vm.current())
             repository.result = Result.success(cachedPdf2())
-            vm.dispatch(PdfDownloadEvent.Download("R1"))
+            vm.dispatch(PdfDownloadEvent.Download(PdfTarget("R1", 1)))
             advanceUntilIdle()
 
             assertTrue(vm.current() is PdfDownloadState.ReadyToSave)
@@ -325,7 +326,7 @@ class PdfDownloadViewModelTests {
         runTest(dispatcher) {
             val pdf = cachedPdf()
             val vm = viewModel(FakeCatchRecordPdfRepository(Result.success(pdf)))
-            vm.dispatch(PdfDownloadEvent.Download("R1"))
+            vm.dispatch(PdfDownloadEvent.Download(PdfTarget("R1", 1)))
             advanceUntilIdle()
 
             vm.javaClass
@@ -357,7 +358,7 @@ class PdfDownloadViewModelTests {
                     override fun <T : ViewModel> create(modelClass: Class<T>): T = vm as T
                 },
             )[PdfDownloadViewModel::class.java]
-            vm.dispatch(PdfDownloadEvent.Download("R1"))
+            vm.dispatch(PdfDownloadEvent.Download(PdfTarget("R1", 1)))
             advanceUntilIdle()
             vm.dispatch(PdfDownloadEvent.SaveLocationChosen(destination))
             advanceUntilIdle()
@@ -378,7 +379,7 @@ class PdfDownloadViewModelTests {
                 PdfDownloadViewModel(
                     downloadPdf =
                         DownloadCatchRecordPdfUseCase(
-                            { _ ->
+                            { _, _ ->
                                 order += "download"
                                 Result.success(pdf)
                             },
@@ -391,7 +392,7 @@ class PdfDownloadViewModelTests {
                     ioDispatcher = StandardTestDispatcher(testScheduler),
                 )
 
-            vm.dispatch(PdfDownloadEvent.Download("R1"))
+            vm.dispatch(PdfDownloadEvent.Download(PdfTarget("R1", 1)))
             advanceUntilIdle()
 
             assertEquals(listOf("cleared", "download"), order)

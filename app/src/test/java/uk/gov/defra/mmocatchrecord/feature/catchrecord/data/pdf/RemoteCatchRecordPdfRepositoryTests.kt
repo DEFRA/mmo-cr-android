@@ -46,28 +46,58 @@ class RemoteCatchRecordPdfRepositoryTests {
         body: String = "%PDF-1.7 hello",
         contentType: String = "application/pdf",
         code: Int = 200,
+        disposition: String? = null,
     ) = MockResponse
         .Builder()
         .code(code)
         .addHeader("Content-Type", contentType)
+        .apply { disposition?.let { addHeader("Content-Disposition", it) } }
         .body(body)
         .build()
 
-    private fun failureOf(reference: String = "B1-2-3"): Throwable =
-        runBlocking { repository().download(reference) }.exceptionOrNull()!!
+    private fun failureOf(serverRecordId: String = "B1-2-3"): Throwable =
+        runBlocking { repository().download(serverRecordId, 1) }.exceptionOrNull()!!
 
     @Test
-    fun `200 application pdf is stored and the request is an authenticated-client GET for the reference`() {
+    fun `200 application pdf is stored and the request is a GET for the record and submission number`() {
         serverRule.server.enqueue(pdfResponse())
 
-        val pdf = runBlocking { repository().download("B14974-27072026-150815") }.getOrThrow()
+        val pdf = runBlocking { repository().download("srv-1", 3) }.getOrThrow()
 
-        assertEquals("RecordYourCatch_B14974-27072026-150815.pdf", pdf.fileName)
+        assertEquals("catch-record-3.pdf", pdf.fileName)
         assertEquals("%PDF-1.7 hello", pdf.file.readText())
         val request = serverRule.server.takeRequest()
         assertEquals("GET", request.method)
-        assertEquals("/catch-recording-service/v1/catch-records/B14974-27072026-150815/pdf", request.url.encodedPath)
-        assertEquals("application/pdf", request.headers["Accept"])
+        assertEquals("/catch-recording-service/v1/catch-records/srv-1/submissions/3/pdf", request.url.encodedPath)
+        assertEquals(null, request.url.encodedQuery)
+        assertEquals("application/pdf, application/json", request.headers["Accept"])
+    }
+
+    @Test
+    fun `a valid Content-Disposition filename is used as the display name`() {
+        serverRule.server.enqueue(pdfResponse(disposition = "attachment; filename=\"GBR-B1-270726-150815.pdf\""))
+
+        val pdf = runBlocking { repository().download("srv-1", 1) }.getOrThrow()
+
+        assertEquals("GBR-B1-270726-150815.pdf", pdf.fileName)
+    }
+
+    @Test
+    fun `unsafe or missing Content-Disposition values fall back to the numbered name`() {
+        listOf(
+            "attachment; filename=\"../etc/passwd.pdf\"",
+            "attachment; filename=\"a\"b.pdf\"",
+            "attachment; filename=report.pdf",
+            "attachment; filename=\"report.exe\"",
+            "attachment; filename=\"report.json\"",
+            null,
+        ).forEach { header ->
+            serverRule.server.enqueue(pdfResponse(disposition = header))
+
+            val pdf = runBlocking { repository().download("srv-1", 12) }.getOrThrow()
+
+            assertEquals(header, "catch-record-12.pdf", pdf.fileName)
+        }
     }
 
     @Test
@@ -75,13 +105,14 @@ class RemoteCatchRecordPdfRepositoryTests {
         val api =
             object : CatchRecordPdfApi {
                 override suspend fun download(
-                    reference: String,
+                    id: String,
+                    submissionNumber: Int,
                     accept: String,
                 ): retrofit2.Response<okhttp3.ResponseBody> = throw IllegalArgumentException("bad path")
             }
         val repository = RemoteCatchRecordPdfRepository(api, PdfFileStore(tempFolder.root), Dispatchers.Unconfined)
 
-        val error = runBlocking { repository.download("..") }.exceptionOrNull()
+        val error = runBlocking { repository.download("..", 1) }.exceptionOrNull()
 
         assertEquals(PdfDownloadError.NotFound, error)
     }
@@ -90,11 +121,11 @@ class RemoteCatchRecordPdfRepositoryTests {
     fun `dot segments and percent sequences are sent as a single encoded segment`() {
         serverRule.server.enqueue(pdfResponse())
 
-        runBlocking { repository().download("%2e%2e") }
-        val traversal = runBlocking { repository().download("..") }.exceptionOrNull()
+        runBlocking { repository().download("%2e%2e", 1) }
+        val traversal = runBlocking { repository().download("..", 1) }.exceptionOrNull()
 
         assertEquals(
-            "/catch-recording-service/v1/catch-records/%252e%252e/pdf",
+            "/catch-recording-service/v1/catch-records/%252e%252e/submissions/1/pdf",
             serverRule.server
                 .takeRequest()
                 .url.encodedPath,
@@ -104,13 +135,13 @@ class RemoteCatchRecordPdfRepositoryTests {
     }
 
     @Test
-    fun `a reference containing slashes is encoded as one path segment`() {
+    fun `an id containing slashes is encoded as one path segment`() {
         serverRule.server.enqueue(pdfResponse())
 
-        runBlocking { repository().download("a/b") }
+        runBlocking { repository().download("a/b", 1) }
 
         assertEquals(
-            "/catch-recording-service/v1/catch-records/a%2Fb/pdf",
+            "/catch-recording-service/v1/catch-records/a%2Fb/submissions/1/pdf",
             serverRule.server
                 .takeRequest()
                 .url.encodedPath,
@@ -162,7 +193,7 @@ class RemoteCatchRecordPdfRepositoryTests {
                 .build(),
         )
 
-        val error = runBlocking { repository(readTimeoutMillis = 200).download("R1") }.exceptionOrNull()
+        val error = runBlocking { repository(readTimeoutMillis = 200).download("R1", 1) }.exceptionOrNull()
 
         assertTrue(error is PdfDownloadError.Transient)
     }
@@ -210,7 +241,7 @@ class RemoteCatchRecordPdfRepositoryTests {
 
     @Test
     fun `unavailable repository reports not configured`() {
-        val error = runBlocking { UnavailableCatchRecordPdfRepository().download("R1") }.exceptionOrNull()
+        val error = runBlocking { UnavailableCatchRecordPdfRepository().download("R1", 1) }.exceptionOrNull()
 
         assertEquals(PdfDownloadError.NotConfigured, error)
     }

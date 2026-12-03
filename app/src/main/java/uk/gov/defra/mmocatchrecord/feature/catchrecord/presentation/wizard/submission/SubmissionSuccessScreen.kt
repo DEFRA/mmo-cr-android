@@ -24,7 +24,8 @@ import uk.gov.defra.mmocatchrecord.common.design.PrimaryActionButton
 import uk.gov.defra.mmocatchrecord.common.design.Spacing
 import uk.gov.defra.mmocatchrecord.core.architecture.UiStatus
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraft
-import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.pdfRecordId
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.PdfTarget
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.pdfTarget
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.CatchRecordFlowEvent
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.CatchRecordFlowViewModel
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.CatchRecordWizardScaffold
@@ -69,8 +70,8 @@ fun SubmissionSuccessScreen(
     )
 }
 
-private fun pdfDownloadSlot(viewModel: PdfDownloadViewModel): @Composable (String?) -> Unit =
-    { reference -> PdfDownloadSection(viewModel = viewModel, reference = reference) }
+private fun pdfDownloadSlot(viewModel: PdfDownloadViewModel): @Composable (PdfTarget?) -> Unit =
+    { target -> PdfDownloadSection(viewModel = viewModel, target = target) }
 
 @Composable
 private fun SubmissionSuccessScreen(
@@ -79,7 +80,7 @@ private fun SubmissionSuccessScreen(
     onViewRecords: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    pdfDownload: (@Composable (reference: String?) -> Unit)? = null,
+    pdfDownload: (@Composable (target: PdfTarget?) -> Unit)? = null,
 ) {
     CatchRecordWizardScaffold(
         screenTestTag = SubmissionSuccessScreenTestTags.SCREEN,
@@ -100,7 +101,7 @@ private fun SubmissionSuccessScreen(
                 SubmissionSuccessScreenContent(
                     draft = status.value,
                     onViewRecords = onViewRecords,
-                    pdfDownload = { pdfDownload?.invoke(status.value.pdfRecordId()) },
+                    pdfDownload = { pdfDownload?.invoke(status.value.pdfTarget()) },
                 )
         }
     }

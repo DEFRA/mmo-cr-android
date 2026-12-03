@@ -220,4 +220,6 @@ data class CatchRecordDraft(
     val submitIdempotencyKey: String? = null,
     val submissionStep: String? = null,
     val submissionFailureReason: String? = null,
+    /** Latest PDF_RECEIPT submission number from the submit response (ADR 0029); `null` hides the PDF button. */
+    val pdfSubmissionNumber: Int? = null,
 )

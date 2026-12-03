@@ -82,6 +82,7 @@ private object DraftToEntityMapper {
             submitIdempotencyKey = draft.submitIdempotencyKey,
             submissionStep = draft.submissionStep,
             submissionFailureReason = draft.submissionFailureReason,
+            pdfSubmissionNumber = draft.pdfSubmissionNumber,
         )
 
     private fun toGearUseEntity(
@@ -182,6 +183,7 @@ private object EntityToDraftMapper {
             submitIdempotencyKey = draft.submitIdempotencyKey,
             submissionStep = draft.submissionStep,
             submissionFailureReason = draft.submissionFailureReason,
+            pdfSubmissionNumber = draft.pdfSubmissionNumber,
         )
     }
 

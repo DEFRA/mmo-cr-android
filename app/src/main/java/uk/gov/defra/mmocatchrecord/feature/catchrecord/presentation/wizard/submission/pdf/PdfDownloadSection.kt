@@ -30,6 +30,7 @@ import uk.gov.defra.mmocatchrecord.R
 import uk.gov.defra.mmocatchrecord.common.design.GdsWarningText
 import uk.gov.defra.mmocatchrecord.common.design.SecondaryActionButton
 import uk.gov.defra.mmocatchrecord.common.design.Spacing
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.PdfTarget
 
 object PdfDownloadTestTags {
     const val DOWNLOAD_ACTION = "pdf_download_action"
@@ -42,12 +43,12 @@ private const val PDF_MIME_TYPE = "application/pdf"
 
 /**
  * Download PDF control for the submission success screen (ADR 0029). Hidden when the feature is off
- * or there is no record id ([reference]); launches the Save-as picker once a file is ready.
+ * or there is no [target] (server record id + PDF submission number); launches the Save-as picker once a file is ready.
  */
 @Composable
 fun PdfDownloadSection(
     viewModel: PdfDownloadViewModel,
-    reference: String?,
+    target: PdfTarget?,
     modifier: Modifier = Modifier,
 ) {
     val viewState by viewModel.state.collectAsStateWithLifecycle()
@@ -68,10 +69,10 @@ fun PdfDownloadSection(
             picker.launch(readyPdf.fileName)
         }
     }
-    if (viewState.isAvailable && reference != null) {
+    if (viewState.isAvailable && target != null) {
         PdfDownloadContent(
             state = state,
-            onDownload = { viewModel.dispatch(PdfDownloadEvent.Download(reference)) },
+            onDownload = { viewModel.dispatch(PdfDownloadEvent.Download(target)) },
             onOpen = { uri -> openPdf(context, uri) { viewModel.dispatch(PdfDownloadEvent.NoAppToOpen) } },
             modifier = modifier,
         )

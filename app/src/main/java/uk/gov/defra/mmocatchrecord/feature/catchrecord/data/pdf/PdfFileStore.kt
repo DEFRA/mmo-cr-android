@@ -13,11 +13,8 @@ import java.io.IOException
 
 private const val DEFAULT_MAX_BYTES = 25L * 1024 * 1024
 private const val CHUNK_BYTES = 8L * 1024
-private const val FILE_PREFIX = "RecordYourCatch_"
 private const val PART_SUFFIX = ".part"
-private const val MAX_REFERENCE_LENGTH = 64
 private const val PDF_MAGIC = "%PDF-"
-private val UNSAFE_CHARACTERS = Regex("[^A-Za-z0-9_-]")
 
 /** Streams a response body into `cacheDir/pdf/` atomically and validates it is a PDF within [maxBytes]. */
 class PdfFileStore(
@@ -26,16 +23,15 @@ class PdfFileStore(
 ) {
     private val directory = File(cacheDir, "pdf")
 
-    /** Replaces any earlier files, then writes [body] to a `.part` file and renames it on success. */
+    /** Replaces earlier files, then writes [body] as an allow-listed [fileName] atomically via `.part`. */
     @Throws(IOException::class, PdfDownloadError::class)
     suspend fun save(
-        reference: String,
+        fileName: String,
         body: ResponseBody,
     ): PdfFile {
         clear()
         ensureDirectory()
         if (body.contentLength() > maxBytes) throw PdfDownloadError.Invalid
-        val fileName = fileNameFor(reference)
         val target = File(directory, fileName)
         val partial = File(directory, fileName + PART_SUFFIX)
         try {
@@ -86,14 +82,6 @@ class PdfFileStore(
                 if (total > maxBytes) throw PdfDownloadError.Invalid
                 sink.write(chunk, chunk.size)
             }
-        }
-    }
-
-    internal companion object {
-        /** `RecordYourCatch_<reference>.pdf` with every character outside `[A-Za-z0-9_-]` replaced. */
-        fun fileNameFor(reference: String): String {
-            val safe = reference.replace(UNSAFE_CHARACTERS, "_").take(MAX_REFERENCE_LENGTH).ifEmpty { "record" }
-            return "$FILE_PREFIX$safe.pdf"
         }
     }
 }

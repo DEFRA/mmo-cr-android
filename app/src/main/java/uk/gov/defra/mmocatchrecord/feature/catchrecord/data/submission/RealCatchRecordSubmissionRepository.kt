@@ -8,6 +8,7 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.CatchRecordRef
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.submission.remote.CatchRecordHttpException
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.submission.remote.CatchRecordRecoverySnapshotDto
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.submission.remote.CatchRecordRemoteDataSource
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.submission.remote.latestPdfSubmissionNumber
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraft
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraftRepository
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordSubmissionRepository
@@ -51,8 +52,13 @@ private suspend fun markSubmitted(
     server: CatchRecordRecoverySnapshotDto,
 ): CatchRecordDraft =
     draftRepository
-        .saveDraft(draft.copy(serverVersion = server.version, submissionStep = STEP_SUBMITTED))
-        .getOrThrow()
+        .saveDraft(
+            draft.copy(
+                serverVersion = server.version,
+                submissionStep = STEP_SUBMITTED,
+                pdfSubmissionNumber = latestPdfSubmissionNumber(server.artifacts),
+            ),
+        ).getOrThrow()
 
 /** A SUBMITTED/COMPLETE record with unsubmitted changes cannot be amended by this flow (B2) — a
  *  PUT there would silently amend a regulatory submission, so this is terminal, not a retry. */
@@ -76,6 +82,7 @@ private suspend fun resetAfterNotFound(
             submissionStep = null,
             createIdempotencyKey = null,
             submitIdempotencyKey = null,
+            pdfSubmissionNumber = null,
         ),
     )
 }
@@ -222,8 +229,13 @@ internal class RealCatchRecordSubmissionRepository
                     val payload = toReplacePayload(referenceDataRepository, mapDataRepository, current)
                     val response = remoteDataSource.replace(id, version.toString(), payload)
                     return draftRepository
-                        .saveDraft(current.copy(serverVersion = response.version, submissionStep = STEP_REPLACED))
-                        .getOrThrow()
+                        .saveDraft(
+                            current.copy(
+                                serverVersion = response.version,
+                                submissionStep = STEP_REPLACED,
+                                pdfSubmissionNumber = null,
+                            ),
+                        ).getOrThrow()
                 } catch (httpError: CatchRecordHttpException) {
                     val recovery =
                         recoverFromWriteFailure(httpError, "replace", id, current, refreshed) { stale, version ->
@@ -249,8 +261,13 @@ internal class RealCatchRecordSubmissionRepository
                 val withKey =
                     draftRepository.saveDraft(current.copy(submitIdempotencyKey = idempotencyKey)).getOrThrow()
                 try {
-                    remoteDataSource.submit(id, version.toString(), idempotencyKey)
-                    return draftRepository.saveDraft(withKey.copy(submissionStep = STEP_SUBMITTED)).getOrThrow()
+                    val response = remoteDataSource.submit(id, version.toString(), idempotencyKey)
+                    val submitted =
+                        withKey.copy(
+                            submissionStep = STEP_SUBMITTED,
+                            pdfSubmissionNumber = latestPdfSubmissionNumber(response.artifacts),
+                        )
+                    return draftRepository.saveDraft(submitted).getOrThrow()
                 } catch (httpError: CatchRecordHttpException) {
                     val recovery =
                         recoverFromWriteFailure(httpError, "submit", id, withKey, refreshed) { stale, serverVersion ->

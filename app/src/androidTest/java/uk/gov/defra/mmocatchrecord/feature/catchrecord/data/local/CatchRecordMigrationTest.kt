@@ -218,6 +218,23 @@ class CatchRecordMigrationTest {
         migrated.close()
     }
 
+    @Test
+    fun migrate14To15producesASchemaRoomItselfValidates() {
+        helper.createDatabase(databaseName, VERSION_14).apply {
+            seedV11Draft("d1", "v1", null)
+            close()
+        }
+
+        val migrated =
+            helper.runMigrationsAndValidate(databaseName, VERSION_15, true, CatchRecordMigrations.MIGRATION_14_15)
+
+        migrated.query("SELECT pdfSubmissionNumber FROM catch_record_draft WHERE id = 'd1'").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertTrue("existing drafts have no PDF number", cursor.isNull(0))
+        }
+        migrated.close()
+    }
+
     private fun SupportSQLiteDatabase.seedV12GearWithMeasurement(
         gearId: String,
         band: String,
@@ -466,6 +483,7 @@ class CatchRecordMigrationTest {
         const val VERSION_12 = 12
         const val VERSION_13 = 13
         const val VERSION_14 = 14
+        const val VERSION_15 = 15
         const val PARTIAL_UNIQUE_INDEX_SQL =
             "CREATE UNIQUE INDEX IF NOT EXISTS index_catch_record_draft_active_vessel " +
                 "ON catch_record_draft (vesselId) WHERE status IN ('Draft', 'ReadyToSubmit')"
