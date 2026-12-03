@@ -35,6 +35,7 @@ object MapDataGenerator {
                 if (!isSeaOverlapping) inlandCount++
                 SerializableSubRectangle(
                     code = raw.code,
+                    objectId = raw.objectId,
                     icesName = raw.icesName,
                     areaKm2 = raw.areaKm2,
                     bbox = bbox.toSerializable(),

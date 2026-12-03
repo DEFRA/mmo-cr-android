@@ -253,6 +253,12 @@ class WizardStepTests {
     }
 
     @Test
+    fun `submission-failed draft resumed from Home routes to the submission failed screen`() {
+        val theDraft = draft().copy(status = DraftStatus.SubmissionFailed)
+        assertEquals(WizardStep.SubmissionFailed, resolveSubmissionStep(theDraft))
+    }
+
+    @Test
     fun `late unacknowledged submission routes to the late-submission warning`() {
         val returnDate = DmyDate(1, 1, 2020)
         val theDraft = draft(returnDate = returnDate)

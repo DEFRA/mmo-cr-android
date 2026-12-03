@@ -4,7 +4,6 @@ package uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import app.cash.turbine.test
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -14,7 +13,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import uk.gov.defra.mmocatchrecord.common.design.RecordStatusTag
+import uk.gov.defra.mmocatchrecord.core.session.FakeCurrentUserProvider
+import uk.gov.defra.mmocatchrecord.core.session.NoSignedInUserException
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraft
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraftFactory
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.DmyDate
@@ -32,6 +32,7 @@ class RoomCatchRecordDraftRepositoryTests {
     private lateinit var database: CatchRecordDatabase
     private lateinit var dao: CatchRecordDraftDao
     private lateinit var repository: RoomCatchRecordDraftRepository
+    private val currentUser = FakeCurrentUserProvider()
     private var idCounter = 0
     private var clockMillis = 1_000L
 
@@ -46,7 +47,7 @@ class RoomCatchRecordDraftRepositoryTests {
                 .build()
         dao = database.catchRecordDraftDao()
         repository =
-            RoomCatchRecordDraftRepository(dao = dao, clock = { clockMillis })
+            RoomCatchRecordDraftRepository(dao = dao, clock = { clockMillis }, currentUserProvider = currentUser)
     }
 
     /**
@@ -568,7 +569,7 @@ class RoomCatchRecordDraftRepositoryTests {
             val started = repository.startDraft("vessel-achilles").getOrThrow()
             assertNotNull(started.catchRecordReference)
             // 1_700_000_000_000L is 2023-11-14T22:13:20Z (GMT, so UK local time is identical).
-            assertEquals("B14974-14112023-221320", started.catchRecordReference)
+            assertEquals("GBR-B14974-141123-221320", started.catchRecordReference)
 
             // Round-trips unchanged through a save/reload.
             val reloaded = repository.getDraftById(started.id).getOrThrow()
@@ -580,7 +581,7 @@ class RoomCatchRecordDraftRepositoryTests {
         runTest {
             clockMillis = 1_700_000_000_000L
             val first = repository.startDraft("vessel-achilles").getOrThrow()
-            assertEquals("B14974-14112023-221320", first.catchRecordReference)
+            assertEquals("GBR-B14974-141123-221320", first.catchRecordReference)
 
             // Same clock tick as "first" (different vessel, different id) collides on reference.
             val second =
@@ -593,7 +594,7 @@ class RoomCatchRecordDraftRepositoryTests {
                         ),
                     ).getOrThrow()
 
-            assertEquals("B14974-14112023-221321", second.catchRecordReference)
+            assertEquals("GBR-B14974-141123-221321", second.catchRecordReference)
         }
 
     @Test
@@ -690,57 +691,28 @@ class RoomCatchRecordDraftRepositoryTests {
         }
 
     @Test
-    fun `observeRecordSummaries excludes discarded drafts`() =
+    fun `startDraft stamps the current owner key`() =
         runTest {
-            val kept = repository.startDraft("vessel-achilles").getOrThrow()
-            val discarded = repository.startDraft("vessel-hercules").getOrThrow()
-            repository.saveDraft(discarded.copy(status = DraftStatus.Discarded)).getOrThrow()
-
-            repository.observeRecordSummaries().test {
-                val summaries = awaitItem()
-                assertEquals(listOf(kept.id), summaries.map { it.id })
-                assertEquals(RecordStatusTag.Draft, summaries.single().status)
-            }
+            currentUser.ownerKey = "owner-b"
+            val draft = repository.startDraft("vessel-achilles").getOrThrow()
+            assertEquals("owner-b", dao.findOwnerKey(draft.id))
         }
 
     @Test
-    fun `observeRecordSummaries sorts by modifiedAt desc then id desc as a tiebreak`() =
+    fun `startDraft fails with no signed-in owner and stores nothing`() =
         runTest {
-            clockMillis = 1_000L
-            val oldest = repository.startDraft("vessel-achilles").getOrThrow()
-            clockMillis = 2_000L
-            val newest = repository.startDraft("vessel-hercules").getOrThrow()
-            clockMillis = 2_000L
-            val tiebreak = repository.startDraft("vessel-icarus").getOrThrow()
-
-            repository.observeRecordSummaries().test {
-                val ids = awaitItem().map { it.id }
-                val tiedAtTopTwo = listOf(newest.id, tiebreak.id).sortedDescending()
-                assertEquals(tiedAtTopTwo + oldest.id, ids)
-            }
+            currentUser.ownerKey = null
+            val result = repository.startDraft("vessel-achilles")
+            assertTrue(result.exceptionOrNull() is NoSignedInUserException)
+            assertEquals(emptyList<String>(), dao.findPendingSyncDraftIds("owner-a"))
         }
 
     @Test
-    fun `observeRecordSummaries emits again when a draft is modified`() =
+    fun `saveDraft of an existing owned draft preserves the owner key`() =
         runTest {
             val started = repository.startDraft("vessel-achilles").getOrThrow()
-
-            repository.observeRecordSummaries().test {
-                assertEquals(RecordStatusTag.Draft, awaitItem().single().status)
-
-                clockMillis = 4_000L
-                repository.markReadyToSubmit(started.id).getOrThrow()
-                assertEquals(RecordStatusTag.Draft, awaitItem().single().status)
-            }
-        }
-
-    @Test
-    fun `observeRecordSummaries maps a draft with no return date to a null tripEndDate`() =
-        runTest {
-            repository.startDraft("vessel-achilles").getOrThrow()
-
-            repository.observeRecordSummaries().test {
-                assertNull(awaitItem().single().tripEndDate)
-            }
+            currentUser.ownerKey = "owner-b"
+            repository.saveDraft(started.copy(vesselId = "vessel-hercules")).getOrThrow()
+            assertEquals("owner-a", dao.findOwnerKey(started.id))
         }
 }

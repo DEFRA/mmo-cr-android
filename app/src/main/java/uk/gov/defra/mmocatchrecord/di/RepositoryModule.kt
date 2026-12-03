@@ -14,8 +14,11 @@ import uk.gov.defra.mmocatchrecord.core.connectivity.NetworkConnectivityChecker
 import uk.gov.defra.mmocatchrecord.core.di.ApplicationScope
 import uk.gov.defra.mmocatchrecord.core.language.AppLanguageRepository
 import uk.gov.defra.mmocatchrecord.core.language.DataStoreAppLanguageRepository
+import uk.gov.defra.mmocatchrecord.core.session.CurrentUserProvider
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.CatchRecordDraftDao
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.LegacyDraftClaimer
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.ReferenceDataDao
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.RemoteCatchRecordDao
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.RoomCatchRecordDraftRepository
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.map.AssetMapDataRepository
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.referencedata.CachingReferenceDataRepository
@@ -41,19 +44,25 @@ object RepositoryModule {
     @Provides
     @Singleton
     fun provideHomeRepository(
-        draftRepository: CatchRecordDraftRepository,
+        draftDao: CatchRecordDraftDao,
+        remoteDao: RemoteCatchRecordDao,
         referenceDataRepository: ReferenceDataRepository,
-    ): HomeRepository = RoomHomeRepository(draftRepository, referenceDataRepository)
+        currentUserProvider: CurrentUserProvider,
+        legacyDraftClaimer: LegacyDraftClaimer,
+    ): HomeRepository =
+        RoomHomeRepository(draftDao, remoteDao, referenceDataRepository, currentUserProvider, legacyDraftClaimer)
 
     @Provides
     @Singleton
     fun provideCatchRecordDraftRepository(
         dao: CatchRecordDraftDao,
         clock: () -> Long,
+        currentUserProvider: CurrentUserProvider,
     ): CatchRecordDraftRepository =
         RoomCatchRecordDraftRepository(
             dao = dao,
             clock = clock,
+            currentUserProvider = currentUserProvider,
         )
 
     @Provides
