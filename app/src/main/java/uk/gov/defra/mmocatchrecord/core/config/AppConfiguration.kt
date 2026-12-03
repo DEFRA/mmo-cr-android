@@ -16,7 +16,6 @@ import kotlinx.serialization.json.putJsonObject
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import timber.log.Timber
 import uk.gov.defra.mmocatchrecord.BuildConfig
-import uk.gov.defra.mmocatchrecord.core.network.CatchRecordServiceConfig
 import uk.gov.defra.mmocatchrecord.core.network.CatchRecordingServiceConfig
 import uk.gov.defra.mmocatchrecord.core.network.ReferenceDataServiceConfig
 import java.io.IOException
@@ -32,10 +31,10 @@ private data class PackagedAppConfig(
     val useStubAuth: Boolean,
     val useFakeSignIn: Boolean,
     val enableRecordPull: Boolean,
+    val enableRecordPdf: Boolean,
     val msalClientId: String,
     val msalAuthorityUrl: String,
     val msalRedirectUri: String,
-    val catchRecordServiceUrl: String = "",
     val passwordResetCodeLifetimeMinutes: Int = DEFAULT_RESET_CODE_LIFETIME_MINUTES,
 )
 
@@ -61,6 +60,10 @@ class AppConfiguration
         val enableRecordPull: Boolean
             get() = config?.enableRecordPull ?: false
 
+        /** Optional `ENABLE_RECORD_PDF` switch for the Download PDF button; off when absent (ADR 0029). */
+        val enableRecordPdf: Boolean
+            get() = config?.enableRecordPdf ?: false
+
         /** Reset-code lifetime shown in the hint and used to tell an expired code from a wrong one (ADR 0027). */
         fun passwordResetCodeLifetimeMinutes(): Int =
             config?.passwordResetCodeLifetimeMinutes ?: DEFAULT_RESET_CODE_LIFETIME_MINUTES
@@ -73,12 +76,6 @@ class AppConfiguration
 
         fun referenceDataServiceRootUrlOrNull(): String? =
             runCatching { requireReferenceDataServiceRootUrl() }.getOrNull()
-
-        /** Validated catch-record service URL, or null when unset/invalid, which keeps PDF download off (ADR 0028). */
-        fun catchRecordServiceUrlOrNull(): String? =
-            config?.catchRecordServiceUrl?.takeIf(String::isNotBlank)?.let {
-                runCatching { CatchRecordServiceConfig.requireServiceUrl(it) }.getOrNull()
-            }
 
         /** Catch-recording hangs off the same shared base URL (ADR 0026) — mirrors reference data. */
         fun requireCatchRecordingServiceRootUrl(): String =
@@ -131,10 +128,10 @@ class AppConfiguration
                 useStubAuth = useStubAuth,
                 useFakeSignIn = root.booleanOrFalse("USE_FAKE_SIGN_IN"),
                 enableRecordPull = root.booleanOrFalse("ENABLE_RECORD_PULL"),
+                enableRecordPdf = root.booleanOrFalse("ENABLE_RECORD_PDF"),
                 msalClientId = root.optionalString("MSAL_CLIENT_ID"),
                 msalAuthorityUrl = root.optionalString("MSAL_AUTHORITY_URL"),
                 msalRedirectUri = root.optionalString("MSAL_REDIRECT_URI"),
-                catchRecordServiceUrl = root.optionalString("CATCH_RECORD_SERVICE_URL"),
                 passwordResetCodeLifetimeMinutes = root.resetCodeLifetimeMinutes(),
             )
         }

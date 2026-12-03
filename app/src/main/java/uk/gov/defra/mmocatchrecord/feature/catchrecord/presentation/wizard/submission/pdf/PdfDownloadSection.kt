@@ -41,8 +41,8 @@ object PdfDownloadTestTags {
 private const val PDF_MIME_TYPE = "application/pdf"
 
 /**
- * Download PDF control for the submission success screen (ADR 0028). Hidden when the feature is not
- * configured or there is no [reference]; launches the Save-as picker once a file is ready.
+ * Download PDF control for the submission success screen (ADR 0029). Hidden when the feature is off
+ * or there is no record id ([reference]); launches the Save-as picker once a file is ready.
  */
 @Composable
 fun PdfDownloadSection(

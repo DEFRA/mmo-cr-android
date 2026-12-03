@@ -257,7 +257,7 @@ prevent self-review). Allow deployments only from `v*` tags in every one.
 | `CR_APP_CFG_MSAL_REDIRECT_URI` | Variable | optional | `msauth://<that app's package>/<app-signing SHA-1, base64, URL-encoded>` for the browser fallback |
 | `CR_APP_CFG_ENABLE_RECORD_PULL` | Variable | optional | `true` downloads the signed-in user's submitted records to the device (ADR 0028); default `false`. Set `true` in `dev` and `test` only; keep it off in production |
 | `CR_APP_CFG_RESET_CODE_LIFETIME_MINUTES` | Variable | optional | Minutes a password reset code stays valid (1-60, default 5); shown on the code screen and used to tell an expired code from a wrong one (ADR 0027) |
-| `CR_APP_CFG_CATCH_RECORD_SERVICE_URL` | Variable | optional | HTTPS catch-record service URL for the submitted-record PDF; when unset the Download PDF button is hidden (ADR 0028) |
+| `CR_APP_CFG_ENABLE_RECORD_PDF` | Variable | optional | `true` shows the Download PDF button on the submission success screen (ADR 0029); default `false`. The PDF route is unconfirmed, so keep it off until the backend contract is agreed |
 
 `production` needs only `PLAY_SERVICE_ACCOUNT_JSON`. Configuration values are variables, never secrets:
 anything in the app package can be read. To **add a config value**, set `CR_APP_CFG_<KEY>` on each

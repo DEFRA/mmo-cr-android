@@ -30,6 +30,13 @@
       "tracking": false,
       "description": "Download the signed-in user's submitted catch records from the server (off when absent; dev/test only until the backend confirms per-user filtering; ADR 0028)."
     },
+    "ENABLE_RECORD_PDF": {
+      "type": "bool",
+      "required": false,
+      "log": true,
+      "tracking": false,
+      "description": "Show the Download PDF button on the submission success screen (off when absent; the PDF route is unconfirmed, ADR 0029)."
+    },
     "MSAL_CLIENT_ID": {
       "type": "string",
       "required": false,
@@ -60,13 +67,6 @@
       "log": true,
       "tracking": false,
       "description": "Minutes a password reset code stays valid (1-60, default 5); shown to the user and used to tell an expired code from a wrong one (ADR 0027)."
-    },
-    "CATCH_RECORD_SERVICE_URL": {
-      "type": "url",
-      "required": false,
-      "log": true,
-      "tracking": false,
-      "description": "HTTPS catch-record service URL that serves the submitted-record PDF; when absent the Download PDF button is hidden (ADR 0028)."
     }
   }
 }

@@ -35,7 +35,7 @@ class RemoteCatchRecordPdfRepositoryTests {
         val api =
             Retrofit
                 .Builder()
-                .baseUrl(serverRule.server.url("/api/v1/catch-records/"))
+                .baseUrl(serverRule.server.url("/catch-recording-service/"))
                 .client(client)
                 .build()
                 .create(CatchRecordPdfApi::class.java)
@@ -66,7 +66,7 @@ class RemoteCatchRecordPdfRepositoryTests {
         assertEquals("%PDF-1.7 hello", pdf.file.readText())
         val request = serverRule.server.takeRequest()
         assertEquals("GET", request.method)
-        assertEquals("/api/v1/catch-records/B14974-27072026-150815/pdf", request.url.encodedPath)
+        assertEquals("/catch-recording-service/v1/catch-records/B14974-27072026-150815/pdf", request.url.encodedPath)
         assertEquals("application/pdf", request.headers["Accept"])
     }
 
@@ -94,7 +94,7 @@ class RemoteCatchRecordPdfRepositoryTests {
         val traversal = runBlocking { repository().download("..") }.exceptionOrNull()
 
         assertEquals(
-            "/api/v1/catch-records/%252e%252e/pdf",
+            "/catch-recording-service/v1/catch-records/%252e%252e/pdf",
             serverRule.server
                 .takeRequest()
                 .url.encodedPath,
@@ -110,7 +110,7 @@ class RemoteCatchRecordPdfRepositoryTests {
         runBlocking { repository().download("a/b") }
 
         assertEquals(
-            "/api/v1/catch-records/a%2Fb/pdf",
+            "/catch-recording-service/v1/catch-records/a%2Fb/pdf",
             serverRule.server
                 .takeRequest()
                 .url.encodedPath,

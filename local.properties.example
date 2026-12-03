@@ -16,6 +16,8 @@ crAppCfg.USE_STUB_AUTH=false
 crAppCfg.USE_FAKE_SIGN_IN=false
 # Optional: download your submitted catch records from the server (ADR 0028); leave off in prod-like builds.
 # crAppCfg.ENABLE_RECORD_PULL=true
+# Optional: show the Download PDF button after submission (ADR 0029); the PDF route is unconfirmed.
+# crAppCfg.ENABLE_RECORD_PDF=true
 
 # --- Entra External ID (DEV tenant); ask the team for these values ---
 crAppCfg.MSAL_CLIENT_ID=<entra-app-client-id>

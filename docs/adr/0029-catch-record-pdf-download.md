@@ -1,9 +1,9 @@
-# 0028 - Catch record PDF download
+# 0029 - Catch record PDF download
 
 ## Status
 
 Accepted (2026-12-02) for CRAR-441. The backend endpoint contract is **not yet confirmed**; the feature
-ships disabled by configuration until it is.
+ships off behind the `ENABLE_RECORD_PDF` switch until it is.
 
 ## Context
 
@@ -28,10 +28,16 @@ service" (CRAR-441). The app has no on-device PDF renderer and the web service a
    The button stays enabled offline so the user gets an explanation rather than a dead control.
 6. **Roles are enforced by the server.** A `403` shows a non-retryable permission message; the app does
    not duplicate role logic.
-7. **Identifier.** The PDF request uses the catch record reference (`draft.catchRecordReference`).
-8. **Configuration.** The optional app-config key `CATCH_RECORD_SERVICE_URL` (HTTPS only, fail-fast)
-   enables the feature; when absent or invalid the button is hidden. The route
-   `CatchRecordServiceConfig.PDF_PATH_PLACEHOLDER` is a placeholder pending the real contract.
+7. **Identifier.** The PDF request uses the stored server record id (`draft.serverCatchRecordId`, set by
+   submission, ADR 0026) and falls back to the catch record reference only when no server id exists. Ids are
+   validated as `[A-Za-z0-9_-]+` (UUIDs pass) before any request.
+8. **Configuration and route.** The base URL is the shared catch-recording root
+   (`requireCatchRecordingServiceRootUrl()`, `API_BASE_URL` + `catch-recording-service/`, ADR 0026), through
+   the same authenticated Retrofit/`OkHttpClient` setup as submission. The call is
+   `@Streaming @GET v1/catch-records/{id}/pdf`; this route is **unconfirmed** and mirrors the record
+   endpoints. The optional boolean `ENABLE_RECORD_PDF` (off when absent, like `ENABLE_RECORD_PULL`, ADR 0028)
+   shows the button; when off the button is hidden and the repository is the `NotConfigured` stub.
+   There is no separate PDF service URL.
 
 ## Scope
 
@@ -47,10 +53,10 @@ are a follow-up ticket.
 
 ## Open items
 
-- Real endpoint path, identifier, query and `Accept` contract (placeholder in use).
+- Confirm the endpoint path (`v1/catch-records/{id}/pdf`), identifier, query and `Accept` contract.
 - Token audience/scope for the catch-record service, and the roles allowed to download
   (ADR 0019 Q3 / Q3b / Q6).
 - Welsh copy review by the Welsh Language Unit (drafts in `values-cy`).
-- Release gate: the placeholder PDF route must not be enabled in any environment until the backend contract is confirmed.
-- Release gate: DEFRA security must sign off the token audience/host before `CATCH_RECORD_SERVICE_URL` is set in any environment.
+- Release gate: `ENABLE_RECORD_PDF` must not be set in any environment until the backend contract is confirmed.
+- Release gate: DEFRA security must sign off the token audience/host before `ENABLE_RECORD_PDF` is set in any environment.
 - Release gate: Welsh copy review by the Welsh Language Unit is pending; the drafts must not ship unreviewed.

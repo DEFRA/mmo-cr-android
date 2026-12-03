@@ -24,6 +24,7 @@ import uk.gov.defra.mmocatchrecord.common.design.PrimaryActionButton
 import uk.gov.defra.mmocatchrecord.common.design.Spacing
 import uk.gov.defra.mmocatchrecord.core.architecture.UiStatus
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraft
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.pdfRecordId
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.CatchRecordFlowEvent
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.CatchRecordFlowViewModel
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.CatchRecordWizardScaffold
@@ -99,7 +100,7 @@ private fun SubmissionSuccessScreen(
                 SubmissionSuccessScreenContent(
                     draft = status.value,
                     onViewRecords = onViewRecords,
-                    pdfDownload = { pdfDownload?.invoke(status.value.catchRecordReference) },
+                    pdfDownload = { pdfDownload?.invoke(status.value.pdfRecordId()) },
                 )
         }
     }

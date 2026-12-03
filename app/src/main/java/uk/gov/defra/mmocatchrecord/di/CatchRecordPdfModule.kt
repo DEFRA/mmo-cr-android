@@ -12,7 +12,6 @@ import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import uk.gov.defra.mmocatchrecord.core.config.AppConfiguration
 import uk.gov.defra.mmocatchrecord.core.di.IoDispatcher
-import uk.gov.defra.mmocatchrecord.core.network.CatchRecordServiceConfig
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.pdf.CatchRecordPdfApi
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.pdf.ContentResolverPdfSaver
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.pdf.PdfFileStore
@@ -23,9 +22,10 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.CatchRecordPdf
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.PdfCacheCleaner
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.PdfSaver
 import java.util.concurrent.TimeUnit
+import javax.inject.Provider
 import javax.inject.Singleton
 
-/** Wires catch-record PDF download (ADR 0028); falls back to an unavailable repository when unconfigured. */
+/** Wires catch-record PDF download (ADR 0029); off unless ENABLE_RECORD_PDF is set. */
 @Module
 @InstallIn(SingletonComponent::class)
 object CatchRecordPdfModule {
@@ -39,7 +39,7 @@ object CatchRecordPdfModule {
     @Provides
     @Singleton
     fun provideCatchRecordPdfAvailability(appConfiguration: AppConfiguration): CatchRecordPdfAvailability =
-        CatchRecordPdfAvailability { appConfiguration.catchRecordServiceUrlOrNull() != null }
+        CatchRecordPdfAvailability { appConfiguration.enableRecordPdf }
 
     @Provides
     @Singleton
@@ -62,16 +62,17 @@ object CatchRecordPdfModule {
     fun provideCatchRecordPdfRepository(
         appConfiguration: AppConfiguration,
         okHttpClient: OkHttpClient,
+        @CatchRecordingServiceRoot retrofit: Provider<Retrofit>,
         store: PdfFileStore,
     ): CatchRecordPdfRepository {
-        val serviceUrl = appConfiguration.catchRecordServiceUrlOrNull() ?: return UnavailableCatchRecordPdfRepository()
+        if (!appConfiguration.enableRecordPdf) return UnavailableCatchRecordPdfRepository()
         val client = okHttpClient.newBuilder().readTimeout(PDF_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS).build()
-        val retrofit =
-            Retrofit
-                .Builder()
-                .baseUrl(CatchRecordServiceConfig.pdfApiUrl(serviceUrl))
+        val pdfRetrofit =
+            retrofit
+                .get()
+                .newBuilder()
                 .client(client)
                 .build()
-        return RemoteCatchRecordPdfRepository(retrofit.create(CatchRecordPdfApi::class.java), store)
+        return RemoteCatchRecordPdfRepository(pdfRetrofit.create(CatchRecordPdfApi::class.java), store)
     }
 }

@@ -50,13 +50,14 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.FakeCatchRecor
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.PdfDownloadError
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.PdfFile
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.PdfSaver
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.pdfRecordId
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.FakeNetworkConnectivityChecker
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardTestTheme
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.submission.SubmissionSuccessScreenContent
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.submission.SubmissionSuccessScreenTestTags
 import java.io.File
 
-/** Compose coverage for the Download PDF control on the submission success screen (ADR 0028). */
+/** Compose coverage for the Download PDF control on the submission success screen (ADR 0029). */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w400dp-h1600dp")
@@ -94,19 +95,22 @@ class PdfDownloadSectionRobolectricTests {
     private fun showSuccessScreen(
         viewModel: PdfDownloadViewModel,
         reference: String? = "B14974-27072026-150815",
+        serverId: String? = null,
     ) {
+        val draft =
+            CatchRecordDraft(
+                id = "d1",
+                vesselId = "v1",
+                modifiedAtEpochMillis = 0L,
+                catchRecordReference = reference,
+                serverCatchRecordId = serverId,
+            )
         composeTestRule.setContent {
             WizardTestTheme {
                 SubmissionSuccessScreenContent(
-                    draft =
-                        CatchRecordDraft(
-                            id = "d1",
-                            vesselId = "v1",
-                            modifiedAtEpochMillis = 0L,
-                            catchRecordReference = reference,
-                        ),
+                    draft = draft,
                     onViewRecords = {},
-                    pdfDownload = { PdfDownloadSection(viewModel = viewModel, reference = reference) },
+                    pdfDownload = { PdfDownloadSection(viewModel = viewModel, reference = draft.pdfRecordId()) },
                 )
             }
         }
@@ -215,9 +219,25 @@ class PdfDownloadSectionRobolectricTests {
     }
 
     @Test
-    fun `button is hidden when the feature is not configured or there is no reference`() {
+    fun `button is hidden when the feature is switched off`() {
         showSuccessScreen(viewModel(available = false))
         composeTestRule.onNodeWithTag(PdfDownloadTestTags.DOWNLOAD_ACTION).assertDoesNotExist()
+    }
+
+    @Test
+    fun `download uses the server record id when known and the reference otherwise`() {
+        val withServerId = FakeCatchRecordPdfRepository()
+        showSuccessScreen(viewModel(withServerId), serverId = "3f2b8c1e-9d4a")
+        composeTestRule.onNodeWithTag(PdfDownloadTestTags.DOWNLOAD_ACTION).performClick()
+        assertEquals("3f2b8c1e-9d4a", withServerId.lastReference)
+    }
+
+    @Test
+    fun `download falls back to the reference when there is no server record id`() {
+        val repository = FakeCatchRecordPdfRepository()
+        showSuccessScreen(viewModel(repository))
+        composeTestRule.onNodeWithTag(PdfDownloadTestTags.DOWNLOAD_ACTION).performClick()
+        assertEquals("B14974-27072026-150815", repository.lastReference)
     }
 
     @Test

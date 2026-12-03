@@ -1,6 +1,7 @@
 package uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf
 
 import android.net.Uri
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraft
 import java.io.File
 
 /** A downloaded catch-record PDF held in app-private cache, with the file name to offer the user. */
@@ -9,7 +10,7 @@ data class PdfFile(
     val fileName: String,
 )
 
-/** Why a PDF download failed; [isRetryable] is true only when trying again could succeed (ADR 0028). */
+/** Why a PDF download failed; [isRetryable] is true only when trying again could succeed (ADR 0029). */
 sealed class PdfDownloadError(
     val isRetryable: Boolean,
     cause: Throwable? = null,
@@ -23,7 +24,7 @@ sealed class PdfDownloadError(
     /** HTTP 403: the server does not allow this user's role to download. */
     data object Forbidden : PdfDownloadError(isRetryable = false)
 
-    /** HTTP 404, or a blank reference. */
+    /** HTTP 404, or a malformed identifier. */
     data object NotFound : PdfDownloadError(isRetryable = false)
 
     /** I/O failure, timeout or HTTP 5xx. */
@@ -34,7 +35,7 @@ sealed class PdfDownloadError(
     /** The response was not an acceptable PDF (wrong type, missing %PDF- header, too large). */
     data object Invalid : PdfDownloadError(isRetryable = false)
 
-    /** The catch-record service URL is not configured. */
+    /** The PDF download switch (ENABLE_RECORD_PDF) is off. */
     data object NotConfigured : PdfDownloadError(isRetryable = false)
 }
 
@@ -60,3 +61,6 @@ fun interface PdfSaver {
         destination: Uri,
     ): Result<Unit>
 }
+
+/** The id the PDF route takes: the server record id once synced, else the catch record reference (ADR 0029). */
+fun CatchRecordDraft.pdfRecordId(): String? = serverCatchRecordId ?: catchRecordReference

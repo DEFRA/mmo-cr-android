@@ -206,16 +206,14 @@ class AppConfigurationTests {
         """{"API_BASE_URL":"https://example.test","USE_STUB_AUTH":true,"RESET_CODE_LIFETIME_MINUTES":"$value"}"""
 
     @Test
-    fun `catch record service url is normalised when HTTPS and null when absent or invalid`() {
-        fun urlFor(extra: String) =
-            configurationFor("{\"API_BASE_URL\":\"https://example.test\",\"USE_STUB_AUTH\":true$extra}")
-                .first
-                .catchRecordServiceUrlOrNull()
+    fun `record pdf is off when absent, false, mistyped or config unavailable and on only when true`() {
+        val base = "\"API_BASE_URL\":\"https://example.test\",\"USE_STUB_AUTH\":true"
 
-        assertEquals("https://pdf.example.test/", urlFor(",\"CATCH_RECORD_SERVICE_URL\":\"https://pdf.example.test\""))
-        assertNull(urlFor(""))
-        assertNull(urlFor(",\"CATCH_RECORD_SERVICE_URL\":\"  \""))
-        assertNull(urlFor(",\"CATCH_RECORD_SERVICE_URL\":\"http://pdf.example.test\""))
+        assertFalse(configurationFor("{$base}").first.enableRecordPdf)
+        assertFalse(configurationFor("{$base,\"ENABLE_RECORD_PDF\":false}").first.enableRecordPdf)
+        assertFalse(configurationFor("{$base,\"ENABLE_RECORD_PDF\":\"true\"}").first.enableRecordPdf)
+        assertFalse(configurationFor("{ invalid json").first.enableRecordPdf)
+        assertTrue(configurationFor("{$base,\"ENABLE_RECORD_PDF\":true}").first.enableRecordPdf)
     }
 
     private fun configurationFor(contents: String): Pair<AppConfiguration, AssetManager> {

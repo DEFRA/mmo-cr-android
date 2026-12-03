@@ -23,7 +23,7 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.PdfSaver
 import java.io.File
 import javax.inject.Inject
 
-/** Where the PDF download is up to; every state has an explicit UI (ADR 0028). */
+/** Where the PDF download is up to; every state has an explicit UI (ADR 0029). */
 sealed interface PdfDownloadState {
     data object Idle : PdfDownloadState
 

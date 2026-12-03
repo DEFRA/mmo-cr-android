@@ -5,7 +5,7 @@ import javax.inject.Inject
 
 private val VALID_REFERENCE = Regex("[A-Za-z0-9_-]+")
 
-/** Downloads a catch-record PDF, refusing malformed references and any request while offline (ADR 0028). */
+/** Downloads a catch-record PDF, refusing malformed record ids and any request while offline (ADR 0029). */
 class DownloadCatchRecordPdfUseCase
     @Inject
     constructor(
