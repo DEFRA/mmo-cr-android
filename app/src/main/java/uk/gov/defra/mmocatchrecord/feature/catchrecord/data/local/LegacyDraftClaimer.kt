@@ -1,6 +1,7 @@
 package uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local
 
 import android.content.Context
+import androidx.core.content.edit
 import dagger.Lazy
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -24,7 +25,7 @@ class SharedPreferencesLegacyDraftClaimStore
         override fun isClaimed(): Boolean = preferences.getBoolean(KEY_CLAIMED, false)
 
         override fun markClaimed() {
-            preferences.edit().putBoolean(KEY_CLAIMED, true).apply()
+            preferences.edit { putBoolean(KEY_CLAIMED, true) }
         }
 
         private companion object {
