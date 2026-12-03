@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 import uk.gov.defra.mmocatchrecord.R
 import uk.gov.defra.mmocatchrecord.core.architecture.BaseViewModel
 import uk.gov.defra.mmocatchrecord.core.architecture.ViewState
@@ -151,11 +152,12 @@ class PdfDownloadViewModel
         override fun onCleared() {
             val ready = currentState.state as? PdfDownloadState.ReadyToSave
             if (ready != null) CoroutineScope(ioDispatcher).launch { deleteQuietly(ready.pdf.file) }
-            super.onCleared()
         }
 
         private suspend fun deleteQuietly(file: File) {
-            withContext(NonCancellable + ioDispatcher) { file.delete() }
+            withContext(NonCancellable + ioDispatcher) {
+                if (file.exists() && !file.delete()) Timber.w("PDF cache file not deleted")
+            }
         }
 
         private fun errorStateFor(error: Throwable): PdfDownloadState.Error {

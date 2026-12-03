@@ -6,6 +6,7 @@ import okhttp3.ResponseBody
 import okio.Buffer
 import okio.buffer
 import okio.sink
+import timber.log.Timber
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.PdfDownloadError
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.PdfFile
 import java.io.File
@@ -38,19 +39,23 @@ class PdfFileStore(
             writeValidated(body, partial)
             publish(partial, target)
         } finally {
-            partial.delete()
+            deleteIfPresent(partial)
         }
         return PdfFile(file = target, fileName = fileName)
     }
 
     /** Removes a cached PDF once it is saved or abandoned. */
     fun delete(pdf: PdfFile) {
-        pdf.file.delete()
+        deleteIfPresent(pdf.file)
     }
 
     /** Removes every cached PDF and partial file. */
     fun clear() {
-        directory.listFiles()?.forEach { it.delete() }
+        directory.listFiles()?.forEach(::deleteIfPresent)
+    }
+
+    private fun deleteIfPresent(file: File) {
+        if (file.exists() && !file.delete()) Timber.w("PDF cache file not deleted")
     }
 
     private fun ensureDirectory() {
