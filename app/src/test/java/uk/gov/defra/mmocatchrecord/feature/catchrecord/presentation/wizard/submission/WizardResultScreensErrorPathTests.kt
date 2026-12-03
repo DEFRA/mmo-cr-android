@@ -8,8 +8,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performFirstLinkClick
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Rule
@@ -35,7 +33,6 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.CatchRecordFlowViewModel
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardStep
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardTestTheme
-import uk.gov.defra.mmocatchrecord.feature.home.domain.CatchRecordSummary
 import java.io.IOException
 
 /** Drives a real flow ViewModel to reach result-wrapper error branches absent from content-only tests.
@@ -55,8 +52,6 @@ class WizardResultScreensErrorPathTests {
         override suspend fun deleteDraft(draftId: String): Result<Unit> = failure()
 
         override suspend fun markReadyToSubmit(draftId: String): Result<CatchRecordDraft> = failure()
-
-        override fun observeRecordSummaries(): Flow<List<CatchRecordSummary>> = flowOf(emptyList())
 
         private fun <T> failure(): Result<T> = Result.failure(IOException("Simulated failure"))
     }
@@ -83,12 +78,10 @@ class WizardResultScreensErrorPathTests {
 
         override suspend fun markReadyToSubmit(draftId: String): Result<CatchRecordDraft> =
             Result.failure(UnsupportedOperationException("Not exercised by this test"))
-
-        override fun observeRecordSummaries(): Flow<List<CatchRecordSummary>> = flowOf(emptyList())
     }
 
     private class FakeSubmissionRepository : CatchRecordSubmissionRepository {
-        override suspend fun submit(draft: CatchRecordDraft): Result<Unit> = Result.success(Unit)
+        override suspend fun submit(draft: CatchRecordDraft): Result<CatchRecordDraft> = Result.success(draft)
     }
 
     private class FakeConnectivityChecker : NetworkConnectivityChecker {
@@ -136,7 +129,7 @@ class WizardResultScreensErrorPathTests {
             notLandedStraightAway = false,
             status = DraftStatus.Draft,
             modifiedAtEpochMillis = 0L,
-            catchRecordReference = "B14974-02012020-150815",
+            catchRecordReference = "GBR-B14974-020120-150815",
             lateSubmissionWarningAcknowledged = false,
         )
 

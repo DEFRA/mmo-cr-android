@@ -16,6 +16,8 @@ object DraftSummaryMappers {
             vesselId = row.vesselId,
             tripEndDate = toDate(row.returnDay, row.returnMonth, row.returnYear),
             status = status,
+            serverCatchRecordId = row.serverCatchRecordId,
+            sortTimeEpochMillis = row.modifiedAtEpochMillis,
         )
     }
 

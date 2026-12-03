@@ -4,10 +4,7 @@ import uk.gov.defra.mmocatchrecord.core.architecture.UiStatus
 import uk.gov.defra.mmocatchrecord.core.architecture.ViewState
 import uk.gov.defra.mmocatchrecord.feature.home.domain.HomeSummary
 
-/**
- * Immutable UI state for [HomeViewModel]. [syncConfirmationMessage] is a transient, self-dismissing
- * message confirming an automatic background sync (see ADR 0014 Phase E).
- */
+/** Immutable UI state for [HomeViewModel]. */
 data class HomeViewState(
     val status: UiStatus<HomeSummary> = UiStatus.Idle,
     val syncConfirmationMessage: String? = null,

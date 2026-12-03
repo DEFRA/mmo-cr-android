@@ -17,6 +17,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import timber.log.Timber
 import uk.gov.defra.mmocatchrecord.BuildConfig
 import uk.gov.defra.mmocatchrecord.core.network.CatchRecordServiceConfig
+import uk.gov.defra.mmocatchrecord.core.network.CatchRecordingServiceConfig
 import uk.gov.defra.mmocatchrecord.core.network.ReferenceDataServiceConfig
 import java.io.IOException
 import javax.inject.Inject
@@ -30,6 +31,7 @@ private data class PackagedAppConfig(
     val apiBaseUrl: String,
     val useStubAuth: Boolean,
     val useFakeSignIn: Boolean,
+    val enableRecordPull: Boolean,
     val msalClientId: String,
     val msalAuthorityUrl: String,
     val msalRedirectUri: String,
@@ -55,6 +57,10 @@ class AppConfiguration
         val useFakeSignIn: Boolean?
             get() = config?.useFakeSignIn
 
+        /** Optional `ENABLE_RECORD_PULL` switch for the server record pull; off when absent (ADR 0028). */
+        val enableRecordPull: Boolean
+            get() = config?.enableRecordPull ?: false
+
         /** Reset-code lifetime shown in the hint and used to tell an expired code from a wrong one (ADR 0027). */
         fun passwordResetCodeLifetimeMinutes(): Int =
             config?.passwordResetCodeLifetimeMinutes ?: DEFAULT_RESET_CODE_LIFETIME_MINUTES
@@ -73,6 +79,10 @@ class AppConfiguration
             config?.catchRecordServiceUrl?.takeIf(String::isNotBlank)?.let {
                 runCatching { CatchRecordServiceConfig.requireServiceUrl(it) }.getOrNull()
             }
+
+        /** Catch-recording hangs off the same shared base URL (ADR 0026) — mirrors reference data. */
+        fun requireCatchRecordingServiceRootUrl(): String =
+            CatchRecordingServiceConfig.serviceRootUrl(requireApiBaseUrl())
 
         /** MSAL native-auth config for this stage; unprovisioned values fail fast in MsalNativeAuthConfig. */
         fun msalNativeAuthConfigJson(): String = msalConfigJson(config, BuildConfig.DEBUG)
@@ -120,6 +130,7 @@ class AppConfiguration
                 apiBaseUrl = apiBaseUrl,
                 useStubAuth = useStubAuth,
                 useFakeSignIn = root.booleanOrFalse("USE_FAKE_SIGN_IN"),
+                enableRecordPull = root.booleanOrFalse("ENABLE_RECORD_PULL"),
                 msalClientId = root.optionalString("MSAL_CLIENT_ID"),
                 msalAuthorityUrl = root.optionalString("MSAL_AUTHORITY_URL"),
                 msalRedirectUri = root.optionalString("MSAL_REDIRECT_URI"),

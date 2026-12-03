@@ -42,7 +42,14 @@ object MapDataParser {
             val code = stringProperty(properties, "sub_code") ?: return@parseFeatureCollection null
             val icesName = stringProperty(properties, "ICESNAME").orEmpty()
             val areaKm2 = doubleProperty(properties, "AREA_KM2") ?: 0.0
-            RawSubRectangle(code = code, icesName = icesName, areaKm2 = areaKm2, geometry = multiPolygon)
+            val objectId = objectIdProperty(properties, code)
+            RawSubRectangle(
+                code = code,
+                objectId = objectId,
+                icesName = icesName,
+                areaKm2 = areaKm2,
+                geometry = multiPolygon,
+            )
         }
 
     /** Parses `ports.geojson` (Point/MultiPoint) into [RawPort]s. */
@@ -179,6 +186,11 @@ object MapDataParser {
         return primitive.content.takeIf { it.isNotBlank() }
     }
 
+    // OBJECTID is the reference-data row id the backend needs; a bad one must fail the build, not skip.
+    private fun objectIdProperty(container: JsonObject, code: String): Long =
+        stringProperty(container, "OBJECTID")?.trim()?.toLongOrNull()
+            ?: throw InvalidObjectIdException("Sub-rectangle '$code' has a missing or non-integer OBJECTID")
+
     private fun doubleProperty(container: JsonObject, key: String): Double? {
         val value = container[key] ?: return null
         if (value == JsonNull) return null
@@ -187,7 +199,16 @@ object MapDataParser {
 }
 
 /** A subrectangle feature straight out of GeoJSON, before centroid/bbox/sea-overlap have been computed. */
-data class RawSubRectangle(val code: String, val icesName: String, val areaKm2: Double, val geometry: MultiPolygon)
+data class RawSubRectangle(
+    val code: String,
+    val objectId: Long,
+    val icesName: String,
+    val areaKm2: Double,
+    val geometry: MultiPolygon,
+)
+
+/** Thrown (not skipped) when a sub-rectangle feature lacks an integer OBJECTID. */
+class InvalidObjectIdException(message: String) : RuntimeException(message)
 
 /** A port feature straight out of GeoJSON. */
 data class RawPort(val portCode: String, val name: String, val point: GeoPoint)

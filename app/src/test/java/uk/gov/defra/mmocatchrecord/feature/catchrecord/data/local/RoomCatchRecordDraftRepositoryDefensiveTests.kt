@@ -6,6 +6,7 @@ import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
+import uk.gov.defra.mmocatchrecord.core.session.FakeCurrentUserProvider
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraftFactory
 
 /**
@@ -23,7 +24,12 @@ class RoomCatchRecordDraftRepositoryDefensiveTests {
             val dao = mock<CatchRecordDraftDao>()
             whenever(dao.createDraft(any())).thenReturn(createdEntity)
             whenever(dao.getDraftWithChildren("draft-1")).thenReturn(null)
-            val repository = RoomCatchRecordDraftRepository(dao = dao, clock = { 0L })
+            val repository =
+                RoomCatchRecordDraftRepository(
+                    dao = dao,
+                    clock = { 0L },
+                    currentUserProvider = FakeCurrentUserProvider(),
+                )
 
             val result = repository.startDraft(candidate)
 

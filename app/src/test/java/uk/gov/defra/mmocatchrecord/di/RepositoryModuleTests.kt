@@ -17,15 +17,18 @@ import uk.gov.defra.mmocatchrecord.core.connectivity.AndroidNetworkConnectivityC
 import uk.gov.defra.mmocatchrecord.core.connectivity.NetworkConnectivityChecker
 import uk.gov.defra.mmocatchrecord.core.language.AppLanguageRepository
 import uk.gov.defra.mmocatchrecord.core.language.DataStoreAppLanguageRepository
+import uk.gov.defra.mmocatchrecord.core.session.FakeCurrentUserProvider
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.CatchRecordDraftDao
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.FakeLegacyDraftClaimStore
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.LegacyDraftClaimer
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.ReferenceDataDao
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.RemoteCatchRecordDao
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.RoomCatchRecordDraftRepository
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.map.AssetMapDataRepository
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.referencedata.CachingReferenceDataRepository
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.referencedata.remote.ReferenceDataApi
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.referencedata.remote.ReferenceDataRemoteDataSource
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.referencedata.sync.WorkManagerReferenceDataSyncScheduler
-import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraftRepository
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.ReferenceDataRepository
 import uk.gov.defra.mmocatchrecord.feature.home.data.RoomHomeRepository
 
@@ -49,7 +52,13 @@ class RepositoryModuleTests {
     @Test
     fun `provideHomeRepository wires up the Room-backed implementation`() {
         val repository =
-            RepositoryModule.provideHomeRepository(mock<CatchRecordDraftRepository>(), mock<ReferenceDataRepository>())
+            RepositoryModule.provideHomeRepository(
+                mock<CatchRecordDraftDao>(),
+                mock<RemoteCatchRecordDao>(),
+                mock<ReferenceDataRepository>(),
+                FakeCurrentUserProvider(),
+                LegacyDraftClaimer({ mock<CatchRecordDraftDao>() }, FakeLegacyDraftClaimStore()),
+            )
 
         assertNotNull(repository)
         assertTrue(repository is RoomHomeRepository)
@@ -58,7 +67,11 @@ class RepositoryModuleTests {
     @Test
     fun `provideCatchRecordDraftRepository wires up the Room-backed implementation`() {
         val repository =
-            RepositoryModule.provideCatchRecordDraftRepository(mock<CatchRecordDraftDao>()) { 0L }
+            RepositoryModule.provideCatchRecordDraftRepository(
+                mock<CatchRecordDraftDao>(),
+                { 0L },
+                FakeCurrentUserProvider(),
+            )
 
         assertTrue(repository is RoomCatchRecordDraftRepository)
     }

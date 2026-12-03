@@ -44,3 +44,8 @@ control. The options originally listed were:
 
 No persistence change, so ADR 0006 is unchanged. The rule is in ADR 0022, the README release section and
 the release setup guide. Residual risk if it is broken: one backend's drafts reaching another backend.
+
+## Amendment - per-user scoping inside one environment (2026-12-01)
+
+Within one backend, drafts now carry an `ownerKey` and downloaded server rows are wiped on sign-out, so users
+on a shared device do not see each other's data. See [ADR 0028](0028-server-to-device-catch-record-pull.md).

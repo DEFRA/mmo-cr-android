@@ -23,6 +23,13 @@
       "tracking": false,
       "description": "Use the Stage-1 fake sign-in instead of Entra (local stacks only; ADR 0019)."
     },
+    "ENABLE_RECORD_PULL": {
+      "type": "bool",
+      "required": false,
+      "log": true,
+      "tracking": false,
+      "description": "Download the signed-in user's submitted catch records from the server (off when absent; dev/test only until the backend confirms per-user filtering; ADR 0028)."
+    },
     "MSAL_CLIENT_ID": {
       "type": "string",
       "required": false,

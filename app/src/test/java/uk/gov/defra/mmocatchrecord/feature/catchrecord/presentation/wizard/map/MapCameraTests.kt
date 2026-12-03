@@ -28,6 +28,7 @@ class MapCameraTests {
         maxLon: Double,
         maxLat: Double,
     ) = SerializableSubRectangle(
+        objectId = 1L,
         code = code,
         icesName = "ICES $code",
         areaKm2 = 100.0,

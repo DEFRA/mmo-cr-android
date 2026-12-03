@@ -94,7 +94,7 @@ class HomeScreenRobolectricTests {
     ) {
         val state =
             HomeViewState(
-                status = UiStatus.Content(HomeSummary("alice", records)),
+                status = UiStatus.Content(HomeSummary(records)),
                 syncConfirmationMessage = syncConfirmationMessage,
             )
         composeTestRule.setContent {
@@ -245,7 +245,7 @@ class HomeScreenRobolectricTests {
         composeTestRule.setContent {
             MmoTheme {
                 HomeScreenContent(
-                    state = HomeViewState(status = UiStatus.Content(HomeSummary("alice", everyStatusRecords))),
+                    state = HomeViewState(status = UiStatus.Content(HomeSummary(everyStatusRecords))),
                     currentLanguage = "en",
                     onLanguageToggle = {},
                     isOffline = false,
@@ -265,7 +265,7 @@ class HomeScreenRobolectricTests {
         composeTestRule.setContent {
             MmoTheme {
                 HomeScreenContent(
-                    state = HomeViewState(status = UiStatus.Content(HomeSummary("alice", everyStatusRecords))),
+                    state = HomeViewState(status = UiStatus.Content(HomeSummary(everyStatusRecords))),
                     currentLanguage = "en",
                     onLanguageToggle = {},
                     isOffline = false,
@@ -296,7 +296,7 @@ class HomeScreenRobolectricTests {
         composeTestRule.setContent {
             MmoTheme {
                 HomeScreenContent(
-                    state = HomeViewState(status = UiStatus.Content(HomeSummary("alice", everyStatusRecords))),
+                    state = HomeViewState(status = UiStatus.Content(HomeSummary(everyStatusRecords))),
                     currentLanguage = "en",
                     onLanguageToggle = {},
                     isOffline = false,
@@ -520,10 +520,9 @@ class HomeScreenRobolectricTests {
     @Test
     fun `two drafts for the same vessel render as distinct, independently resumable rows`() {
         val sameVesselDrafts =
-            listOf(
-                CatchRecordSummary("draft-a", "B14974-14112023-221320", "v1", null, RecordStatusTag.Draft, "ACHILLES"),
-                CatchRecordSummary("draft-b", "B14974-14112023-221321", "v1", null, RecordStatusTag.Draft, "ACHILLES"),
-            )
+            listOf("draft-a" to "GBR-B14974-141123-221320", "draft-b" to "GBR-B14974-141123-221321").map { (id, ref) ->
+                CatchRecordSummary(id, ref, "v1", null, RecordStatusTag.Draft, "ACHILLES")
+            }
         val clicked = mutableListOf<String>()
         composeTestRule.setContent {
             MmoTheme {
@@ -536,7 +535,7 @@ class HomeScreenRobolectricTests {
         composeTestRule.onNodeWithTag(CatchRecordsListSectionTestTags.row("draft-a")).assertIsDisplayed()
         composeTestRule.onNodeWithTag(CatchRecordsListSectionTestTags.row("draft-b")).assertIsDisplayed()
 
-        composeTestRule.onNodeWithContentDescription(accessibleLabel("B14974-14112023-221321")).performClick()
+        composeTestRule.onNodeWithContentDescription(accessibleLabel("GBR-B14974-141123-221321")).performClick()
         assertEquals(listOf("draft-b"), clicked)
     }
 
@@ -629,7 +628,7 @@ class HomeScreenRobolectricTests {
     fun `home screen wrapper collects its real view models and wires the language toggle`() =
         runTest {
             val repository = FakeHomeRepository()
-            repository.emit(HomeSummary(signedInUserId = "alice", catchRecords = everyStatusRecords))
+            repository.emit(HomeSummary(catchRecords = everyStatusRecords))
             val homeViewModel = buildHomeViewModel(repository, dispatcher = StandardTestDispatcher(testScheduler))
             val languageViewModel = AppLanguageViewModel(FakeAppLanguageRepository())
             val connectivityViewModel = ConnectivityViewModel(FakeConnectivityObserver(initiallyOnline = true)) { true }
@@ -667,7 +666,7 @@ class HomeScreenRobolectricTests {
     fun `home screen wrapper switches tabs via bottom navigation and the back action returns to the home tab`() =
         runTest {
             val repository = FakeHomeRepository()
-            repository.emit(HomeSummary(signedInUserId = "alice", catchRecords = everyStatusRecords))
+            repository.emit(HomeSummary(catchRecords = everyStatusRecords))
             val homeViewModel = buildHomeViewModel(repository, dispatcher = StandardTestDispatcher(testScheduler))
             val languageViewModel = AppLanguageViewModel(FakeAppLanguageRepository())
             val connectivityViewModel = ConnectivityViewModel(FakeConnectivityObserver(initiallyOnline = true)) { true }
@@ -705,7 +704,7 @@ class HomeScreenRobolectricTests {
     fun `home screen wrapper honours its initialTab parameter`() =
         runTest {
             val repository = FakeHomeRepository()
-            repository.emit(HomeSummary(signedInUserId = "alice", catchRecords = everyStatusRecords))
+            repository.emit(HomeSummary(catchRecords = everyStatusRecords))
             val homeViewModel = buildHomeViewModel(repository, dispatcher = StandardTestDispatcher(testScheduler))
             val languageViewModel = AppLanguageViewModel(FakeAppLanguageRepository())
             val connectivityViewModel = ConnectivityViewModel(FakeConnectivityObserver(initiallyOnline = true)) { true }
