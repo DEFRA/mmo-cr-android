@@ -42,6 +42,25 @@ interface CatchRecordDraftDao {
     @Query("SELECT id FROM catch_record_draft WHERE status = 'PendingSync' AND ownerKey = :ownerKey")
     suspend fun findPendingSyncDraftIds(ownerKey: String): List<String>
 
+    /** Submitted drafts whose one-shot success notification is still owed (ADR 0030). */
+    @Query(
+        "SELECT id FROM catch_record_draft " +
+            "WHERE awaitingSuccessNotification = 1 AND status = 'Submitted' AND ownerKey = :ownerKey",
+    )
+    suspend fun findAwaitingSuccessNotificationIds(ownerKey: String): List<String>
+
+    @Query("UPDATE catch_record_draft SET awaitingSuccessNotification = 0 WHERE id IN (:ids)")
+    suspend fun clearAwaitingSuccessNotification(ids: List<String>)
+
+    @Query("UPDATE catch_record_draft SET awaitingSuccessNotification = 0 WHERE ownerKey = :ownerKey")
+    suspend fun clearAwaitingSuccessNotificationForOwner(ownerKey: String)
+
+    @Query("SELECT awaitingSuccessNotification FROM catch_record_draft WHERE id = :draftId")
+    suspend fun findAwaitingSuccessNotification(draftId: String): Boolean?
+
+    @Query("UPDATE catch_record_draft SET awaitingSuccessNotification = 1 WHERE id = :draftId")
+    suspend fun markAwaitingSuccessNotification(draftId: String)
+
     @Query("SELECT ownerKey FROM catch_record_draft WHERE id = :draftId")
     suspend fun findOwnerKey(draftId: String): String?
 
@@ -106,7 +125,10 @@ interface CatchRecordDraftDao {
             check(!referenceUsedByOtherDraft(reference, draft.id)) { "Catch record reference already in use" }
         }
         // The domain model carries no owner, so the stored one must survive the REPLACE upsert.
-        upsertDraft(if (draft.ownerKey == null) draft.copy(ownerKey = findOwnerKey(draft.id)) else draft)
+        val owner = draft.ownerKey ?: findOwnerKey(draft.id)
+        // The flag is never taken from the caller, so a stale copy cannot resurrect a cleared flag (ADR 0030).
+        val owed = findAwaitingSuccessNotification(draft.id) ?: false
+        upsertDraft(draft.copy(ownerKey = owner, awaitingSuccessNotification = owed))
         deleteGearUsesForDraft(draft.id)
         deleteLandingStorageForDraft(draft.id)
         deleteNotLandedSpeciesForDraft(draft.id)
@@ -115,6 +137,20 @@ interface CatchRecordDraftDao {
         if (speciesWeights.isNotEmpty()) insertSpeciesWeights(speciesWeights)
         if (landingStorage.isNotEmpty()) insertLandingStorage(landingStorage)
         if (notLandedSpecies.isNotEmpty()) insertNotLandedSpecies(notLandedSpecies)
+    }
+
+    /** Like [replaceDraftAggregate] but also sets the owed-notification flag, atomically (ADR 0030). */
+    @Transaction
+    suspend fun replaceDraftAggregateAwaitingNotification(
+        draft: DraftEntity,
+        gearUses: List<GearUseEntity>,
+        measurements: List<MeasurementEntity>,
+        speciesWeights: List<SpeciesWeightEntity>,
+        landingStorage: List<LandingStorageEntity>,
+        notLandedSpecies: List<NotLandedSpeciesEntity>,
+    ) {
+        replaceDraftAggregate(draft, gearUses, measurements, speciesWeights, landingStorage, notLandedSpecies)
+        markAwaitingSuccessNotification(draft.id)
     }
 
     @Query("SELECT EXISTS(SELECT 1 FROM catch_record_draft WHERE catchRecordReference = :reference)")

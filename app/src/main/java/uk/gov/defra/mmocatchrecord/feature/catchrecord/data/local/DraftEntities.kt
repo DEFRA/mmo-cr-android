@@ -67,6 +67,8 @@ data class DraftEntity(
     val ownerKey: String? = null,
     /** ADR 0029 (v14 -> v15): latest PDF_RECEIPT submission number; `null` until a submission returns one. */
     val pdfSubmissionNumber: Int? = null,
+    /** ADR 0030 (v15 -> v16): one-shot flag cleared once the submission notification is posted. */
+    @ColumnInfo(defaultValue = "0") val awaitingSuccessNotification: Boolean = false,
 )
 
 /** One gear deployment within a draft trip. Cascades from [DraftEntity] on delete (FR10 invalidation). */
