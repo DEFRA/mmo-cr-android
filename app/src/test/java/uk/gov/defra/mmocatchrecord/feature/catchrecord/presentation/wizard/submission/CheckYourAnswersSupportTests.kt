@@ -231,8 +231,8 @@ class CheckYourAnswersSupportTests {
         val sections = buildSections(draft(gearUses = listOf(gearOne, gearTwo)))
         val speciesSections = sections.filter { it.kind == CheckYourAnswersSectionKind.SpeciesCaught }
 
-        assertTrue(speciesSections.any { it.heading == "Seine nets â€“ Cod" })
-        assertTrue(speciesSections.any { it.heading == "Seine nets â€“ Plaice" })
+        assertTrue(speciesSections.any { it.heading == "Seine nets – Cod" })
+        assertTrue(speciesSections.any { it.heading == "Seine nets – Plaice" })
     }
 
     @Test

@@ -18,6 +18,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -46,6 +47,7 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.CheckYourAnswersRoute
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.DeparturePortRoute
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.GearSpeciesChecklistRoute
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.GearStatRectangleRoute
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.SubmissionPendingSyncRoute
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.SubmissionSuccessRoute
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardStep
@@ -220,6 +222,9 @@ class CheckYourAnswersNavigationTests {
                     composable<GearSpeciesChecklistRoute> {
                         Box(modifier = Modifier.testTag("placeholder_gear_species_checklist"))
                     }
+                    composable<GearStatRectangleRoute> {
+                        Box(modifier = Modifier.testTag("placeholder_gear_stat_rectangle"))
+                    }
                 }
             }
         }
@@ -388,6 +393,32 @@ class CheckYourAnswersNavigationTests {
 
         assertEquals(WizardStep.GearSpeciesChecklist, editObserved?.changeStep)
         assertEquals("gear-use-1", editObserved?.changeGearUseId)
+    }
+
+    @Test
+    fun tappingChangeOnStatisticalSubAreaNavigatesToMapWithGearUseEditContext() {
+        val viewModel =
+            buildViewModel(
+                draftRepository = FakeDraftRepository(completeDraft()),
+                submissionRepository = FakeSubmissionRepository(succeeds = true),
+                connectivityChecker = FakeConnectivityChecker(connected = true),
+                syncScheduler = RecordingSyncScheduler(),
+            )
+        val navController = launchHarnessAndReachCheckYourAnswers(viewModel)
+
+        composeTestRule
+            .onNodeWithTag(
+                "${CheckYourAnswersScreenTestTags.CHANGE_ACTION_PREFIX}_${CheckYourAnswersFieldKind.StatisticalSubArea}",
+            ).performScrollTo()
+            .performClick()
+
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            navController.currentDestination?.hasRoute<GearStatRectangleRoute>() == true
+        }
+        composeTestRule.waitForIdle()
+
+        val route = navController.currentBackStackEntry?.toRoute<GearStatRectangleRoute>()
+        assertEquals("gear-use-1", route?.editGearUseId)
     }
 
     @Test
