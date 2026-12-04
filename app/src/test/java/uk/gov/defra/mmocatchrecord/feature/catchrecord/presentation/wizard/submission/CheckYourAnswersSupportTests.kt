@@ -127,6 +127,7 @@ class CheckYourAnswersSupportTests {
 
         val statAreaRow = tripSection.rows.firstOrNull { it.kind == CheckYourAnswersFieldKind.StatisticalSubArea }
         assertEquals("38E9", statAreaRow?.value)
+        assertEquals("gear-use-1", statAreaRow?.changeGearUseId)
     }
 
     @Test
@@ -230,8 +231,8 @@ class CheckYourAnswersSupportTests {
         val sections = buildSections(draft(gearUses = listOf(gearOne, gearTwo)))
         val speciesSections = sections.filter { it.kind == CheckYourAnswersSectionKind.SpeciesCaught }
 
-        assertTrue(speciesSections.any { it.heading == "Seine nets – Cod" })
-        assertTrue(speciesSections.any { it.heading == "Seine nets – Plaice" })
+        assertTrue(speciesSections.any { it.heading == "Seine nets â€“ Cod" })
+        assertTrue(speciesSections.any { it.heading == "Seine nets â€“ Plaice" })
     }
 
     @Test

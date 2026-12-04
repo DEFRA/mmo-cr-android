@@ -14,7 +14,7 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.gear.GearMeasurementSupport
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.species.SpeciesSupport
 
-/** Which check-your-answers section a [CheckYourAnswersRow] belongs to — drives the section header shown. */
+/** Which check-your-answers section a [CheckYourAnswersRow] belongs to â€” drives the section header shown. */
 enum class CheckYourAnswersSectionKind {
     Trip,
     GearUsed,
@@ -54,9 +54,9 @@ enum class CheckYourAnswersFieldKind {
  * through Change and back flows via stable explicit edit context IDs typed nav route args") carried as a
  * typed nav route argument so the destination screen edits that exact gear use in place rather than
  * ambiguously resolving "whichever gear is next pending" (which would resolve to nothing for an
- * already-complete gear) — see [uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.editRouteFor].
+ * already-complete gear) â€” see [uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.editRouteFor].
  * [isChangeable] (default `true`) hides the "Change" link entirely for fields that must not be edited once
- * the draft exists — currently only [CheckYourAnswersFieldKind.Vessel], since the vessel is fixed for the
+ * the draft exists â€” currently only [CheckYourAnswersFieldKind.Vessel], since the vessel is fixed for the
  * lifetime of a trip's draft once selected (changing it would invalidate vessel-length-dependent gear/catch
  * rules already captured).
  */
@@ -72,7 +72,7 @@ data class CheckYourAnswersRow(
 /**
  * One section of the check-your-answers screen: a [kind] (drives the section header shown) plus an
  * optional [heading] sub-title for sections repeated per gear/species (e.g. the gear type name, or
- * "{gear} – {species}"), and its [rows].
+ * "{gear} â€“ {species}"), and its [rows].
  */
 data class CheckYourAnswersSection(
     val kind: CheckYourAnswersSectionKind,
@@ -82,7 +82,7 @@ data class CheckYourAnswersSection(
 
 /**
  * Pure (no Android/Compose dependency, directly unit-testable) builder for the Phase 8 check-your-answers
- * screen's section/row data — see `CheckYourAnswersScreen`.
+ * screen's section/row data â€” see `CheckYourAnswersScreen`.
  *
  * TODO(Phase 6/7): once landing-storage capture exists, add a `buildLandingStorageSections` here and splice
  * it into [buildSections] (after "Gear used", before "Species caught", to match the capture order) rather
@@ -158,6 +158,7 @@ object CheckYourAnswersSupport {
                     CheckYourAnswersFieldKind.StatisticalSubArea,
                     code,
                     WizardStep.GearStatRectangle,
+                    changeGearUseId = confirmedGearUses.first { it.statisticalSubRectangleCode == code }.id,
                 )
         }
         return CheckYourAnswersSection(CheckYourAnswersSectionKind.Trip, rows)
@@ -190,7 +191,7 @@ object CheckYourAnswersSupport {
                 )
         }
         // No `heading` here: the gear name is already shown by the GearType row above, so a heading
-        // would only ever duplicate it verbatim — the row (with its own "Change" link) is authoritative.
+        // would only ever duplicate it verbatim â€” the row (with its own "Change" link) is authoritative.
         return CheckYourAnswersSection(
             kind = CheckYourAnswersSectionKind.GearUsed,
             rows = rows,
@@ -241,7 +242,7 @@ object CheckYourAnswersSupport {
                     changeGearUseId = gearUseId,
                 )
         }
-        val heading = gearNamePrefix?.let { "$it – $speciesName" }
+        val heading = gearNamePrefix?.let { "$it â€“ $speciesName" }
         return CheckYourAnswersSection(CheckYourAnswersSectionKind.SpeciesCaught, rows, heading)
     }
 
@@ -252,7 +253,7 @@ object CheckYourAnswersSupport {
                 listOf(
                     CheckYourAnswersRow(
                         CheckYourAnswersFieldKind.NotLandedStraightAway,
-                        // Value intentionally left blank: this row's kind alone (always "Yes" — this
+                        // Value intentionally left blank: this row's kind alone (always "Yes" â€” this
                         // section only exists when notLandedStraightAway == true) is enough for the
                         // Compose layer to render the localized "Yes" text without hardcoding English here.
                         "",
@@ -285,7 +286,7 @@ object CheckYourAnswersSupport {
         }
         // No `heading` here (unlike buildSpeciesSection): this section never needs a gear-name-prefixed
         // sub-heading (not-landed species aren't captured per-gear), so a heading would only ever
-        // duplicate the "Species" row above verbatim — the row (with its own "Change" link) is
+        // duplicate the "Species" row above verbatim â€” the row (with its own "Change" link) is
         // authoritative.
         return CheckYourAnswersSection(CheckYourAnswersSectionKind.SpeciesNotLanded, rows)
     }
