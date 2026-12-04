@@ -1,6 +1,7 @@
 package uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.submission
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -31,15 +32,15 @@ import uk.gov.defra.mmocatchrecord.common.design.GdsInsetText
 import uk.gov.defra.mmocatchrecord.common.design.SecondaryActionButton
 import uk.gov.defra.mmocatchrecord.common.design.Spacing
 
+@SuppressLint("InlinedApi")
+private const val NOTIFICATION_PERMISSION = Manifest.permission.POST_NOTIFICATIONS
+
 object NotificationPermissionPromptTestTags {
     const val RATIONALE = "notification_permission_rationale"
     const val ACTION = "notification_permission_action"
 }
 
-/**
- * Asks once, in context, for POST_NOTIFICATIONS on API 33+; rationale only when Android requires it.
- * A denial is a no-op (ADR 0030); [sdkInt] and the permission lambdas are injectable for tests.
- */
+/** Asks once for POST_NOTIFICATIONS on API 33+, rationale only if required; denial is a no-op (ADR 0030). */
 @Suppress("FunctionNaming")
 @Composable
 fun NotificationPermissionPrompt(
@@ -66,12 +67,12 @@ fun NotificationPermissionPrompt(
     LaunchedEffect(Unit) {
         if (!requested && !showRationale) {
             requested = true
-            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            launcher.launch(NOTIFICATION_PERMISSION)
         }
     }
     if (showRationale) {
         NotificationPermissionPromptContent(
-            onTurnOn = { launcher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+            onTurnOn = { launcher.launch(NOTIFICATION_PERMISSION) },
             modifier = modifier,
         )
     }
@@ -99,16 +100,16 @@ fun NotificationPermissionPromptContent(
     }
 }
 
-private fun permissionGranted(context: Context): Boolean =
-    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+internal fun permissionGranted(context: Context): Boolean =
+    ContextCompat.checkSelfPermission(context, NOTIFICATION_PERMISSION) ==
         PackageManager.PERMISSION_GRANTED
 
-private fun rationaleRequired(context: Context): Boolean {
+internal fun rationaleRequired(context: Context): Boolean {
     val activity = context.findActivity() ?: return false
-    return ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.POST_NOTIFICATIONS)
+    return ActivityCompat.shouldShowRequestPermissionRationale(activity, NOTIFICATION_PERMISSION)
 }
 
-private tailrec fun Context.findActivity(): Activity? =
+internal tailrec fun Context.findActivity(): Activity? =
     when (this) {
         is Activity -> this
         is ContextWrapper -> baseContext.findActivity()

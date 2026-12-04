@@ -14,18 +14,16 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.Submi
 /** Binds the submission-success notification collaborators (ADR 0030). */
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class NotificationModule {
+interface NotificationModule {
     @Binds
-    abstract fun bindNotifier(impl: AndroidSubmissionNotifier): SubmissionNotifier
+    fun bindNotifier(impl: AndroidSubmissionNotifier): SubmissionNotifier
 
     @Binds
-    abstract fun bindCanceller(impl: AndroidSubmissionNotifier): SubmissionNotificationCanceller
+    fun bindCanceller(impl: AndroidSubmissionNotifier): SubmissionNotificationCanceller
 
     @Binds
-    abstract fun bindDispatcher(
-        impl: RoomSubmissionSuccessNotificationDispatcher,
-    ): SubmissionSuccessNotificationDispatcher
+    fun bindDispatcher(impl: RoomSubmissionSuccessNotificationDispatcher): SubmissionSuccessNotificationDispatcher
 
     @Binds
-    abstract fun bindOwedClearer(impl: RoomSubmissionSuccessNotificationDispatcher): OwedSubmissionNotificationClearer
+    fun bindOwedClearer(impl: RoomSubmissionSuccessNotificationDispatcher): OwedSubmissionNotificationClearer
 }

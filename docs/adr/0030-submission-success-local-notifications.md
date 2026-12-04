@@ -28,7 +28,9 @@ pending or after a failure, exactly once per record, and combined when several r
    duplicates; `setOnlyAlertOnce` suppresses a second alert. This is an at-least-once edge: if the post
    succeeds but the clear fails, the next dispatch reposts under the same tag and id. Sign-out cancels that
    tag and id via `SubmissionNotificationCanceller` and clears the signed-out owner's owed flags via
-   `OwedSubmissionNotificationClearer` (owner read before MSAL sign-out; failures never block it).
+   `OwedSubmissionNotificationClearer` (owner read before MSAL sign-out; failures never block it). Edge: a
+   worker finishing during sign-out can leave an owed flag that notifies the same owner at next sign-in or
+   cold start (owner-scoped, so no cross-user leak).
 4. **Never fails the work.** The dispatcher catches everything except cancellation and logs a redacted
    warning. `SecurityException` from `notify` is caught in the notifier.
 5. **Single id, combined text.** One fixed tag and id. `Multiple` is used when more than one record is owed

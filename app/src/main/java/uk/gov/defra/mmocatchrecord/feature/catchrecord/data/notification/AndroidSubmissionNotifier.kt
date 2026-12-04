@@ -1,7 +1,6 @@
 package uk.gov.defra.mmocatchrecord.feature.catchrecord.data.notification
 
 import android.Manifest
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -21,6 +20,7 @@ import uk.gov.defra.mmocatchrecord.core.root.MainActivity
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.SubmissionCount
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.SubmissionNotificationCanceller
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.SubmissionNotifier
+import java.io.IOException
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -40,8 +40,7 @@ class AndroidSubmissionNotifier
 
         override fun isSuccessNotificationShowing(): Boolean =
             try {
-                val system = context.getSystemService(NotificationManager::class.java)
-                system?.activeNotifications.orEmpty().any { it.id == NOTIFICATION_ID && it.tag == NOTIFICATION_TAG }
+                manager.activeNotifications.any { it.id == NOTIFICATION_ID && it.tag == NOTIFICATION_TAG }
             } catch (
                 @Suppress("TooGenericExceptionCaught") error: RuntimeException,
             ) {
@@ -56,7 +55,7 @@ class AndroidSubmissionNotifier
         override suspend fun showSubmitted(count: SubmissionCount) {
             try {
                 NotificationChannels.ensureCreated(context)
-                val localized = localizedContext(languageRepository.language.first())
+                val localized = languageContext()
                 manager.notify(NOTIFICATION_TAG, NOTIFICATION_ID, build(localized, count))
             } catch (error: SecurityException) {
                 Timber.w(error, "Notification permission revoked before posting")
@@ -98,6 +97,14 @@ class AndroidSubmissionNotifier
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
         }
+
+        private suspend fun languageContext(): Context =
+            try {
+                localizedContext(languageRepository.language.first())
+            } catch (error: IOException) {
+                Timber.w(error, "Could not read app language; using default strings")
+                context
+            }
 
         private fun localizedContext(language: String): Context {
             val config = Configuration(context.resources.configuration)

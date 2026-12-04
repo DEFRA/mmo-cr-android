@@ -5,10 +5,13 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,13 +19,18 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doThrow
+import org.mockito.kotlin.mock
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import uk.gov.defra.mmocatchrecord.core.language.AppLanguage
+import uk.gov.defra.mmocatchrecord.core.language.AppLanguageRepository
 import uk.gov.defra.mmocatchrecord.core.language.FakeAppLanguageRepository
 import uk.gov.defra.mmocatchrecord.core.notification.NotificationChannels
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.SubmissionCount
+import java.io.IOException
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [Build.VERSION_CODES.TIRAMISU])
@@ -147,5 +155,53 @@ class AndroidSubmissionNotifierTests {
     @Config(sdk = [Build.VERSION_CODES.R])
     fun `below API 33 no runtime permission is needed`() {
         assertTrue(notifier().canNotify())
+    }
+
+    private fun withManager(system: NotificationManager) =
+        object : ContextWrapper(context) {
+            override fun getSystemService(name: String): Any? =
+                if (name == Context.NOTIFICATION_SERVICE) system else super.getSystemService(name)
+        }
+
+    @Test
+    fun `a language read failure falls back to the default strings`() =
+        runTest {
+            grant()
+            val failing =
+                object : AppLanguageRepository {
+                    override val language: Flow<String> = flow { throw IOException("disk") }
+
+                    override suspend fun setLanguage(language: String) = Unit
+                }
+
+            AndroidSubmissionNotifier(context, failing).showSubmitted(SubmissionCount.Single)
+
+            assertEquals("Catch Records - Record Submitted", posted().extras.getString(Notification.EXTRA_TITLE))
+        }
+
+    @Test
+    fun `a revoked permission at post time is swallowed`() =
+        runTest {
+            val system =
+                mock<NotificationManager> {
+                    on { notify(any<String>(), any(), any()) } doThrow
+                        SecurityException("revoked")
+                }
+
+            AndroidSubmissionNotifier(
+                withManager(system),
+                FakeAppLanguageRepository(),
+            ).showSubmitted(SubmissionCount.Single)
+
+            assertTrue(shadowOf(manager).allNotifications.isEmpty())
+        }
+
+    @Test
+    fun `a failure reading active notifications reports not showing`() {
+        val system = mock<NotificationManager> { on { activeNotifications } doThrow IllegalStateException("boom") }
+
+        assertFalse(
+            AndroidSubmissionNotifier(withManager(system), FakeAppLanguageRepository()).isSuccessNotificationShowing(),
+        )
     }
 }

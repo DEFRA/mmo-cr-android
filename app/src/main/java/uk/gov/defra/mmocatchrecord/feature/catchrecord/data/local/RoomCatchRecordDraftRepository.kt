@@ -77,16 +77,25 @@ class RoomCatchRecordDraftRepository
             owesNotification: Boolean,
         ) {
             val entities = DraftMappers.toEntities(draft)
-            val write =
-                if (owesNotification) dao::replaceDraftAggregateAwaitingNotification else dao::replaceDraftAggregate
-            write(
-                entities.draft,
-                entities.gearUses,
-                entities.measurements,
-                entities.speciesWeights,
-                entities.landingStorage,
-                entities.notLandedSpecies,
-            )
+            if (owesNotification) {
+                dao.replaceDraftAggregateAwaitingNotification(
+                    draft = entities.draft,
+                    gearUses = entities.gearUses,
+                    measurements = entities.measurements,
+                    speciesWeights = entities.speciesWeights,
+                    landingStorage = entities.landingStorage,
+                    notLandedSpecies = entities.notLandedSpecies,
+                )
+            } else {
+                dao.replaceDraftAggregate(
+                    draft = entities.draft,
+                    gearUses = entities.gearUses,
+                    measurements = entities.measurements,
+                    speciesWeights = entities.speciesWeights,
+                    landingStorage = entities.landingStorage,
+                    notLandedSpecies = entities.notLandedSpecies,
+                )
+            }
         }
 
         override suspend fun getPreviouslyUsedPortIds(vesselId: String): Result<List<String>> =
