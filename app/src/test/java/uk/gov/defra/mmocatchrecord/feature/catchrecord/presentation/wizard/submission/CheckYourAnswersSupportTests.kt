@@ -127,6 +127,31 @@ class CheckYourAnswersSupportTests {
 
         val statAreaRow = tripSection.rows.firstOrNull { it.kind == CheckYourAnswersFieldKind.StatisticalSubArea }
         assertEquals("38E9", statAreaRow?.value)
+        assertEquals("gear-use-1", statAreaRow?.changeGearUseId)
+    }
+
+    @Test
+    fun `statistical sub area change targets the first confirmed gear that has a code`() {
+        val uncoded =
+            GearUse(
+                id = "gear-use-1",
+                gearTypeId = seineNet.id,
+                statisticalSubRectangleCode = null,
+                confirmedUsedOnTrip = true,
+            )
+        val coded =
+            GearUse(
+                id = "gear-use-2",
+                gearTypeId = seineNet.id,
+                statisticalSubRectangleCode = "38E9",
+                confirmedUsedOnTrip = true,
+            )
+        val sections = buildSections(draft(gearUses = listOf(uncoded, coded)))
+        val tripSection = sections.first { it.kind == CheckYourAnswersSectionKind.Trip }
+
+        val statAreaRow = tripSection.rows.firstOrNull { it.kind == CheckYourAnswersFieldKind.StatisticalSubArea }
+        assertEquals("38E9", statAreaRow?.value)
+        assertEquals("gear-use-2", statAreaRow?.changeGearUseId)
     }
 
     @Test
