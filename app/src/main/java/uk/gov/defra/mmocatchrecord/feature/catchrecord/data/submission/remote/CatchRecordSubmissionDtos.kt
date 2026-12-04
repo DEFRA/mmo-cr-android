@@ -113,9 +113,18 @@ internal data class ProgressDto(
 
 @Serializable
 internal data class ArtifactMetadataDto(
-    val submissionNumber: Int,
-    val type: String,
+    val submissionNumber: Int? = null,
+    val type: String? = null,
 )
+
+private const val PDF_RECEIPT_TYPE = "PDF_RECEIPT"
+
+/** The highest positive submissionNumber among PDF_RECEIPT artifacts, or null when there is none (ADR 0029). */
+internal fun latestPdfSubmissionNumber(artifacts: List<ArtifactMetadataDto>): Int? =
+    artifacts
+        .filter { it.type == PDF_RECEIPT_TYPE }
+        .mapNotNull { it.submissionNumber?.takeIf { number -> number > 0 } }
+        .maxOrNull()
 
 @Serializable
 internal data class StandardSaveResponseDto(
@@ -142,7 +151,7 @@ internal data class SubmissionResponseDto(
     val progress: ProgressDto,
     val submittedAt: String,
     val submittedBy: String,
-    val artifacts: List<ArtifactMetadataDto>,
+    val artifacts: List<ArtifactMetadataDto> = emptyList(),
 )
 
 /** Minimal recovery-GET shape (S4): only what conflict recovery needs, so a partial DRAFT record whose
@@ -154,6 +163,7 @@ internal data class CatchRecordRecoverySnapshotDto(
     val status: String,
     val version: Int,
     val hasUnsubmittedChanges: Boolean,
+    val artifacts: List<ArtifactMetadataDto> = emptyList(),
 )
 
 // Read-side (recovery GET, OQ-1) DTOs — the full Canonical Catch Record snapshot shape.

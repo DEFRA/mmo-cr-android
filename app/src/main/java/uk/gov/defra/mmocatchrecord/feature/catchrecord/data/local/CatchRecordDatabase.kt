@@ -49,6 +49,8 @@ import androidx.room.RoomDatabase
  * v13 -> v14 (ADR 0028): [DraftEntity] gained a nullable `ownerKey` column (plus index), and the new
  * [RemoteCatchRecordSummaryEntity] table holds read-only server records; purely additive.
  *
+ * v14 -> v15 (ADR 0029): [DraftEntity] gained a nullable `pdfSubmissionNumber` column; purely additive.
+ *
  * Every version bump above has a real [androidx.room.migration.Migration] registered in
  * [CatchRecordMigrations] (see `di/DatabaseModule.kt`) — a draft in progress must survive every schema
  * change, so `fallbackToDestructiveMigration` must never be reintroduced for this database (ADR 0010).
@@ -69,7 +71,7 @@ import androidx.room.RoomDatabase
         ReferenceDataMetadataEntity::class,
         RemoteCatchRecordSummaryEntity::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = true,
 )
 abstract class CatchRecordDatabase : RoomDatabase() {

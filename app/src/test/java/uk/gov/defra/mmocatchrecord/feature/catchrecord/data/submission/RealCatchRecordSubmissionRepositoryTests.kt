@@ -157,33 +157,99 @@ class RealCatchRecordSubmissionRepositoryTests {
             ),
     )
 
-    private fun submissionResponse() =
-        SubmissionResponseDto(
-            id = "cr-1",
-            catchRecordReference = REFERENCE,
-            status = "SUBMITTED",
-            displayStatus = "Submitted",
-            version = 2,
-            savedSection = null,
-            sectionCompletion = SectionCompletionDto(trip = true, pairFishing = true, gears = true),
-            progress = ProgressDto(false, 1, emptyList(), null, true),
-            submittedAt = "2026-07-27T15:08:15Z",
-            submittedBy = "user-1",
-            artifacts = listOf(ArtifactMetadataDto(1, "JSON_SNAPSHOT")),
-        )
+    private fun submissionResponse(
+        artifacts: List<ArtifactMetadataDto> = listOf(ArtifactMetadataDto(1, "JSON_SNAPSHOT")),
+    ) = SubmissionResponseDto(
+        id = "cr-1",
+        catchRecordReference = REFERENCE,
+        status = "SUBMITTED",
+        displayStatus = "Submitted",
+        version = 2,
+        savedSection = null,
+        sectionCompletion = SectionCompletionDto(trip = true, pairFishing = true, gears = true),
+        progress = ProgressDto(false, 1, emptyList(), null, true),
+        submittedAt = "2026-07-27T15:08:15Z",
+        submittedBy = "user-1",
+        artifacts = artifacts,
+    )
 
     private fun recoverResponse(
         id: String = "cr-1",
         version: Int = 2,
         status: String = "DRAFT",
         hasUnsubmittedChanges: Boolean = true,
+        artifacts: List<ArtifactMetadataDto> = emptyList(),
     ) = CatchRecordRecoverySnapshotDto(
         id = id,
         catchRecordReference = REFERENCE,
         status = status,
         version = version,
         hasUnsubmittedChanges = hasUnsubmittedChanges,
+        artifacts = artifacts,
     )
+
+    @Test
+    fun `submit stores the highest PDF_RECEIPT submission number from the response`() =
+        runTest {
+            seed(fixtureDraft(status = "replaced", serverCatchRecordId = "cr-1", serverVersion = 2))
+            val artifacts =
+                listOf(
+                    ArtifactMetadataDto(1, "PDF_RECEIPT"),
+                    ArtifactMetadataDto(5, "JSON_SNAPSHOT"),
+                    ArtifactMetadataDto(3, "PDF_RECEIPT"),
+                )
+            whenever(remote.submit(any(), any(), any())).thenReturn(submissionResponse(artifacts))
+
+            val saved = repository().submit(draftRepository.persistedDrafts.single()).getOrThrow()
+
+            assertEquals(3, saved.pdfSubmissionNumber)
+            assertEquals(3, draftRepository.persistedDrafts.single().pdfSubmissionNumber)
+        }
+
+    @Test
+    fun `submit leaves no PDF submission number when the response has no PDF_RECEIPT`() =
+        runTest {
+            seed(fixtureDraft(status = "replaced", serverCatchRecordId = "cr-1", serverVersion = 2))
+            whenever(remote.submit(any(), any(), any())).thenReturn(submissionResponse())
+
+            val saved = repository().submit(draftRepository.persistedDrafts.single()).getOrThrow()
+
+            assertNull(saved.pdfSubmissionNumber)
+        }
+
+    @Test
+    fun `a conflict recovered as already submitted takes the PDF number from the recovered artifacts`() =
+        runTest {
+            seed(fixtureDraft(status = "replaced", serverCatchRecordId = "cr-1", serverVersion = 2))
+            val conflict = CatchRecordHttpException("submit", 409, "VERSION_CONFLICT", null, retryable = false)
+            whenever(remote.submit(any(), any(), any())).thenAnswer { throw conflict }
+            whenever(remote.recover("cr-1")).thenReturn(
+                recoverResponse(
+                    status = "SUBMITTED",
+                    hasUnsubmittedChanges = false,
+                    artifacts = listOf(ArtifactMetadataDto(2, "PDF_RECEIPT")),
+                ),
+            )
+
+            val saved = repository().submit(draftRepository.persistedDrafts.single()).getOrThrow()
+
+            assertEquals(2, saved.pdfSubmissionNumber)
+        }
+
+    @Test
+    fun `replacing the record again clears a previously stored PDF submission number`() =
+        runTest {
+            seed(
+                fixtureDraft(status = "created", serverCatchRecordId = "cr-1", serverVersion = 1)
+                    .copy(pdfSubmissionNumber = 4),
+            )
+            whenever(remote.replace(any(), any(), any())).thenReturn(standardSaveResponse(version = 2))
+            whenever(remote.submit(any(), any(), any())).thenReturn(submissionResponse())
+
+            val saved = repository().submit(draftRepository.persistedDrafts.single()).getOrThrow()
+
+            assertNull(saved.pdfSubmissionNumber)
+        }
 
     @Test
     fun `a brand-new draft is created, replaced and submitted in order`() =
@@ -574,6 +640,7 @@ class RealCatchRecordSubmissionRepositoryTests {
             assertNull(saved.submissionStep)
             assertNull(saved.createIdempotencyKey)
             assertNull(saved.submitIdempotencyKey)
+            assertNull(saved.pdfSubmissionNumber)
         }
 
     @Test

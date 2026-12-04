@@ -65,6 +65,8 @@ data class DraftEntity(
     val submissionFailureReason: String? = null,
     /** ADR 0028 (v13 -> v14): SHA-256 owner key; `null` for a legacy draft not yet claimed by a user. */
     val ownerKey: String? = null,
+    /** ADR 0029 (v14 -> v15): latest PDF_RECEIPT submission number; `null` until a submission returns one. */
+    val pdfSubmissionNumber: Int? = null,
 )
 
 /** One gear deployment within a draft trip. Cascades from [DraftEntity] on delete (FR10 invalidation). */

@@ -30,6 +30,13 @@
       "tracking": false,
       "description": "Download the signed-in user's submitted catch records from the server (off when absent; dev/test only until the backend confirms per-user filtering; ADR 0028)."
     },
+    "ENABLE_RECORD_PDF": {
+      "type": "bool",
+      "required": false,
+      "log": true,
+      "tracking": false,
+      "description": "Show the Download PDF button on the submission success screen (off when absent; also needs a server record id and PDF submission number, ADR 0029)."
+    },
     "MSAL_CLIENT_ID": {
       "type": "string",
       "required": false,

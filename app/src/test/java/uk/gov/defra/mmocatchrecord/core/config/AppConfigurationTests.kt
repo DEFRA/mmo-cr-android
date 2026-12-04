@@ -205,6 +205,17 @@ class AppConfigurationTests {
     private fun lifetimeJson(value: String) =
         """{"API_BASE_URL":"https://example.test","USE_STUB_AUTH":true,"RESET_CODE_LIFETIME_MINUTES":"$value"}"""
 
+    @Test
+    fun `record pdf is off when absent, false, mistyped or config unavailable and on only when true`() {
+        val base = "\"API_BASE_URL\":\"https://example.test\",\"USE_STUB_AUTH\":true"
+
+        assertFalse(configurationFor("{$base}").first.enableRecordPdf)
+        assertFalse(configurationFor("{$base,\"ENABLE_RECORD_PDF\":false}").first.enableRecordPdf)
+        assertFalse(configurationFor("{$base,\"ENABLE_RECORD_PDF\":\"true\"}").first.enableRecordPdf)
+        assertFalse(configurationFor("{ invalid json").first.enableRecordPdf)
+        assertTrue(configurationFor("{$base,\"ENABLE_RECORD_PDF\":true}").first.enableRecordPdf)
+    }
+
     private fun configurationFor(contents: String): Pair<AppConfiguration, AssetManager> {
         val assets = mock<AssetManager>()
         whenever(assets.open(CONFIG_ASSET)).thenReturn(ByteArrayInputStream(contents.toByteArray()))
