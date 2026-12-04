@@ -18,9 +18,13 @@ import uk.gov.defra.mmocatchrecord.core.security.FakeBiometricRepository
 import uk.gov.defra.mmocatchrecord.core.security.InMemoryBiometricPreferenceStore
 import uk.gov.defra.mmocatchrecord.core.security.InMemorySessionStore
 import uk.gov.defra.mmocatchrecord.core.security.SessionStore
+import uk.gov.defra.mmocatchrecord.core.session.CurrentUserProvider
+import uk.gov.defra.mmocatchrecord.core.session.FakeCurrentUserProvider
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordPullScheduler
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.DownloadedRecordsCleaner
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.PendingSyncReconciler
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.OwedSubmissionNotificationClearer
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.SubmissionNotificationCanceller
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.ReferenceDataRefreshScheduler
 import uk.gov.defra.mmocatchrecord.feature.signin.domain.SignOutRepository
 
@@ -49,11 +53,14 @@ class SessionCoordinatorTests {
         biometricPreferenceStore: InMemoryBiometricPreferenceStore = InMemoryBiometricPreferenceStore(),
         reentryPolicy: BiometricReentryPolicy = BiometricReentryPolicy(reentryTimeoutMillis = 60_000L),
         biometricRepository: FakeBiometricRepository = FakeBiometricRepository(),
-        signOutRepository: FakeSignOutRepository = FakeSignOutRepository(),
+        signOutRepository: SignOutRepository = FakeSignOutRepository(),
         referenceDataRefreshScheduler: FakeReferenceDataRefreshScheduler = FakeReferenceDataRefreshScheduler(),
         pullScheduler: RecordingPullScheduler = RecordingPullScheduler(),
         cleaner: DownloadedRecordsCleaner = DownloadedRecordsCleaner {},
         reconciler: PendingSyncReconciler = PendingSyncReconciler {},
+        notificationCanceller: SubmissionNotificationCanceller = SubmissionNotificationCanceller {},
+        owedClearer: OwedSubmissionNotificationClearer = OwedSubmissionNotificationClearer {},
+        currentUserProvider: CurrentUserProvider = FakeCurrentUserProvider(),
         clock: () -> Long = { 0L },
         dispatcher: kotlinx.coroutines.CoroutineDispatcher = mainDispatcher,
     ) = SessionCoordinator(
@@ -66,6 +73,9 @@ class SessionCoordinatorTests {
         pullScheduler = pullScheduler,
         downloadedRecordsCleaner = cleaner,
         pendingSyncReconciler = reconciler,
+        notificationCanceller = notificationCanceller,
+        owedNotificationClearer = owedClearer,
+        currentUserProvider = currentUserProvider,
         clock = clock,
         dispatcher = dispatcher,
     )
@@ -568,6 +578,144 @@ class SessionCoordinatorTests {
             }
 
             assertEquals(listOf("cancel", "wipe", "clear-session"), order)
+        }
+
+    @Test
+    fun `signing out cancels the submission notification even if cancelling fails`() =
+        runTest {
+            var cancelled = 0
+            val coordinator =
+                buildCoordinator(
+                    notificationCanceller =
+                        SubmissionNotificationCanceller {
+                            cancelled++
+                            throw IllegalStateException("boom")
+                        },
+                    dispatcher = StandardTestDispatcher(testScheduler),
+                )
+
+            coordinator.state.test {
+                awaitItem()
+                awaitItem()
+                coordinator.dispatch(RootEvent.SignedIn)
+                assertEquals(RootPhase.HOME, awaitItem().phase)
+                coordinator.dispatch(RootEvent.SignedOut)
+                assertEquals(RootPhase.SIGN_IN, awaitItem().phase)
+            }
+
+            assertEquals(1, cancelled)
+        }
+
+    @Test
+    fun `signing out clears the owner's owed flags using the owner read before sign-out`() =
+        runTest {
+            val order = mutableListOf<String>()
+            val currentUser = FakeCurrentUserProvider()
+            val coordinator =
+                buildCoordinator(
+                    signOutRepository =
+                        SignOutRepository {
+                            currentUser.ownerKey = null
+                            order += "msal-sign-out"
+                            true
+                        },
+                    owedClearer = OwedSubmissionNotificationClearer { order += "clear-owed:$it" },
+                    currentUserProvider = currentUser,
+                    dispatcher = StandardTestDispatcher(testScheduler),
+                )
+
+            coordinator.state.test {
+                awaitItem()
+                awaitItem()
+                coordinator.dispatch(RootEvent.SignedIn)
+                assertEquals(RootPhase.HOME, awaitItem().phase)
+                coordinator.dispatch(RootEvent.SignedOut)
+                assertEquals(RootPhase.SIGN_IN, awaitItem().phase)
+            }
+
+            assertEquals(listOf("msal-sign-out", "clear-owed:${FakeCurrentUserProvider.TEST_OWNER_KEY}"), order)
+        }
+
+    @Test
+    fun `signing out with no owner skips clearing owed flags`() =
+        runTest {
+            var cleared = 0
+            val coordinator =
+                buildCoordinator(
+                    owedClearer = OwedSubmissionNotificationClearer { cleared++ },
+                    currentUserProvider = FakeCurrentUserProvider(ownerKey = null),
+                    dispatcher = StandardTestDispatcher(testScheduler),
+                )
+
+            coordinator.state.test {
+                awaitItem()
+                awaitItem()
+                coordinator.dispatch(RootEvent.SignedIn)
+                assertEquals(RootPhase.HOME, awaitItem().phase)
+                coordinator.dispatch(RootEvent.SignedOut)
+                assertEquals(RootPhase.SIGN_IN, awaitItem().phase)
+            }
+
+            assertEquals(0, cleared)
+        }
+
+    @Test
+    fun `signing out still completes when reading the owner throws`() =
+        runTest {
+            val sessionStore = InMemorySessionStore()
+            var cleared = 0
+            val throwingUser =
+                object : CurrentUserProvider {
+                    override suspend fun currentOwnerKey(): String? = throw IllegalStateException("boom")
+                }
+            val coordinator =
+                buildCoordinator(
+                    sessionStore = sessionStore,
+                    owedClearer = OwedSubmissionNotificationClearer { cleared++ },
+                    currentUserProvider = throwingUser,
+                    dispatcher = StandardTestDispatcher(testScheduler),
+                )
+
+            coordinator.state.test {
+                awaitItem()
+                awaitItem()
+                coordinator.dispatch(RootEvent.SignedIn)
+                assertEquals(RootPhase.HOME, awaitItem().phase)
+                coordinator.dispatch(RootEvent.SignedOut)
+                assertEquals(RootPhase.SIGN_IN, awaitItem().phase)
+            }
+
+            assertEquals(0, cleared)
+            assertNull(sessionStore.getLastAuthenticatedAtMillis())
+        }
+
+    @Test
+    fun `signing out still completes when clearing owed flags throws`() =
+        runTest {
+            val sessionStore = InMemorySessionStore()
+            var cleared = 0
+            val coordinator =
+                buildCoordinator(
+                    sessionStore = sessionStore,
+                    owedClearer =
+                        OwedSubmissionNotificationClearer {
+                            cleared++
+                            throw IllegalStateException("boom")
+                        },
+                    dispatcher = StandardTestDispatcher(testScheduler),
+                )
+
+            coordinator.state.test {
+                awaitItem()
+                awaitItem()
+                coordinator.dispatch(RootEvent.SignedIn)
+                assertEquals(RootPhase.HOME, awaitItem().phase)
+                coordinator.dispatch(RootEvent.SignedOut)
+                assertEquals(RootPhase.SIGN_IN, awaitItem().phase)
+            }
+
+            assertEquals(1, cleared)
+            assertNull(sessionStore.getLastAuthenticatedAtMillis())
         }
 
     @Test

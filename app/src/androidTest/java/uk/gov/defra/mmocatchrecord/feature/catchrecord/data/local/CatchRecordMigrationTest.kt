@@ -235,6 +235,23 @@ class CatchRecordMigrationTest {
         migrated.close()
     }
 
+    @Test
+    fun migrate15To16addsAwaitingSuccessNotificationDefaultingToZero() {
+        helper.createDatabase(databaseName, VERSION_15).apply {
+            seedV11Draft("d1", "v1", null)
+            close()
+        }
+
+        val migrated =
+            helper.runMigrationsAndValidate(databaseName, VERSION_16, true, CatchRecordMigrations.MIGRATION_15_16)
+
+        migrated.query("SELECT awaitingSuccessNotification FROM catch_record_draft WHERE id = 'd1'").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("existing drafts owe no notification", 0, cursor.getInt(0))
+        }
+        migrated.close()
+    }
+
     private fun SupportSQLiteDatabase.seedV12GearWithMeasurement(
         gearId: String,
         band: String,
@@ -484,6 +501,7 @@ class CatchRecordMigrationTest {
         const val VERSION_13 = 13
         const val VERSION_14 = 14
         const val VERSION_15 = 15
+        const val VERSION_16 = 16
         const val PARTIAL_UNIQUE_INDEX_SQL =
             "CREATE UNIQUE INDEX IF NOT EXISTS index_catch_record_draft_active_vessel " +
                 "ON catch_record_draft (vesselId) WHERE status IN ('Draft', 'ReadyToSubmit')"

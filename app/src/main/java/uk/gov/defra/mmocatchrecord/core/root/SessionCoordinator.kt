@@ -12,10 +12,14 @@ import uk.gov.defra.mmocatchrecord.core.security.BiometricReentryPolicy
 import uk.gov.defra.mmocatchrecord.core.security.BiometricRepository
 import uk.gov.defra.mmocatchrecord.core.security.ReentryDecision
 import uk.gov.defra.mmocatchrecord.core.security.SessionStore
+import uk.gov.defra.mmocatchrecord.core.session.CurrentUserProvider
+import uk.gov.defra.mmocatchrecord.core.session.StubCurrentUserProvider
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordPullScheduler
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.DownloadedRecordsCleaner
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.NoOpCatchRecordPullScheduler
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.PendingSyncReconciler
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.OwedSubmissionNotificationClearer
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.SubmissionNotificationCanceller
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.ReferenceDataRefreshScheduler
 import uk.gov.defra.mmocatchrecord.feature.signin.domain.SignOutRepository
 import javax.inject.Inject
@@ -66,6 +70,9 @@ class SessionCoordinator
         private val pullScheduler: CatchRecordPullScheduler = NoOpCatchRecordPullScheduler,
         private val downloadedRecordsCleaner: DownloadedRecordsCleaner = DownloadedRecordsCleaner {},
         private val pendingSyncReconciler: PendingSyncReconciler = PendingSyncReconciler {},
+        private val notificationCanceller: SubmissionNotificationCanceller = SubmissionNotificationCanceller {},
+        private val owedNotificationClearer: OwedSubmissionNotificationClearer = OwedSubmissionNotificationClearer {},
+        private val currentUserProvider: CurrentUserProvider = StubCurrentUserProvider(),
         private val clock: () -> Long = System::currentTimeMillis,
         dispatcher: CoroutineDispatcher = Dispatchers.Default,
     ) : BaseViewModel<RootUiState, RootEvent>(
@@ -105,12 +112,14 @@ class SessionCoordinator
 
                 RootEvent.SignedOut ->
                     launchInViewModelScope {
+                        // Read the owner before MSAL sign-out drops the cached account.
+                        val signedOutOwnerKey = currentOwnerKeySafely()
                         // User intent to sign out always wins locally — a failed MSAL clear is logged,
                         // never allowed to fail open (review fix 2.2).
                         if (!signOutRepository.signOut()) {
                             Timber.w("SessionCoordinator: native-auth sign-out failed; clearing app session anyway")
                         }
-                        cancelPullAndClearDownloadedRecordsSafely()
+                        runSignOutCleanupSafely(signedOutOwnerKey)
                         sessionStore.clear()
                         updateState { it.copy(phase = RootPhase.SIGN_IN) }
                     }
@@ -153,10 +162,26 @@ class SessionCoordinator
             }
         }
 
-        private suspend fun cancelPullAndClearDownloadedRecordsSafely() {
+        // Deliberately broad: failing to identify the owner must never block sign-out.
+        @Suppress("TooGenericExceptionCaught")
+        private suspend fun currentOwnerKeySafely(): String? =
+            try {
+                currentUserProvider.currentOwnerKey()
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                Timber.w("SessionCoordinator: could not read owner key (%s)", error::class.simpleName)
+                null
+            }
+
+        private suspend fun runSignOutCleanupSafely(ownerKey: String?) {
             lastPullScheduledAtMillis = null
             runSignOutStepSafely("cancel record pull") { pullScheduler.cancelAll() }
             runSignOutStepSafely("clear downloaded records") { downloadedRecordsCleaner.clear() }
+            runSignOutStepSafely("cancel submission notification") { notificationCanceller.cancelSuccessNotification() }
+            if (ownerKey != null) {
+                runSignOutStepSafely("clear owed flags") { owedNotificationClearer.clearOwedFor(ownerKey) }
+            }
         }
 
         // Deliberately broad: a step failure is logged and never fails sign-in or sign-out.
