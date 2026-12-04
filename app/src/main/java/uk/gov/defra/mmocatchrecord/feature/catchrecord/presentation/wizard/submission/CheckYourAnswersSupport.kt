@@ -151,14 +151,14 @@ object CheckYourAnswersSupport {
         // per-gear (Phase 4), not once per trip. Resolved conservatively: show this row only when every
         // confirmed gear use shares exactly one distinct code (a safe "they all agree" case); omit it
         // entirely rather than inventing a merge rule when gear uses disagree or none are confirmed yet.
-        val distinctCodes = confirmedGearUses.mapNotNull { it.statisticalSubRectangleCode }.distinct()
-        distinctCodes.singleOrNull()?.let { code ->
+        val codedGearUses = confirmedGearUses.filter { it.statisticalSubRectangleCode != null }
+        codedGearUses.map { it.statisticalSubRectangleCode }.distinct().singleOrNull()?.let { code ->
             rows +=
                 CheckYourAnswersRow(
                     CheckYourAnswersFieldKind.StatisticalSubArea,
                     code,
                     WizardStep.GearStatRectangle,
-                    changeGearUseId = confirmedGearUses.firstOrNull { it.statisticalSubRectangleCode == code }?.id,
+                    changeGearUseId = codedGearUses.first().id,
                 )
         }
         return CheckYourAnswersSection(CheckYourAnswersSectionKind.Trip, rows)
