@@ -73,6 +73,7 @@ class MapCanvasTests {
     private fun richDataset(): MapDataset {
         val rectA =
             SerializableSubRectangle(
+                objectId = 1L,
                 code = "AAA01",
                 icesName = "Rectangle A",
                 areaKm2 = 1.0,
@@ -83,6 +84,7 @@ class MapCanvasTests {
             )
         val rectB =
             SerializableSubRectangle(
+                objectId = 1L,
                 code = "BBB02",
                 icesName = "Rectangle B",
                 areaKm2 = 1.0,
@@ -93,6 +95,7 @@ class MapCanvasTests {
             )
         val rectOnLand =
             SerializableSubRectangle(
+                objectId = 1L,
                 code = "CCC03",
                 icesName = "Rectangle C",
                 areaKm2 = 1.0,
@@ -197,6 +200,7 @@ class MapCanvasTests {
             subRectangles =
                 listOf(
                     SerializableSubRectangle(
+                        objectId = 1L,
                         code = "LLL01",
                         icesName = "Rectangle L",
                         areaKm2 = 1.0,
@@ -302,6 +306,7 @@ class MapCanvasTests {
             subRectangles =
                 listOf(
                     SerializableSubRectangle(
+                        objectId = 1L,
                         code = "PPP01",
                         icesName = "Rectangle P",
                         areaKm2 = 1.0,

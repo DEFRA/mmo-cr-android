@@ -17,6 +17,10 @@ import uk.gov.defra.mmocatchrecord.core.security.BiometricReentryPolicy
 import uk.gov.defra.mmocatchrecord.core.security.FakeBiometricRepository
 import uk.gov.defra.mmocatchrecord.core.security.InMemoryBiometricPreferenceStore
 import uk.gov.defra.mmocatchrecord.core.security.InMemorySessionStore
+import uk.gov.defra.mmocatchrecord.core.security.SessionStore
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordPullScheduler
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.DownloadedRecordsCleaner
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.PendingSyncReconciler
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.ReferenceDataRefreshScheduler
 import uk.gov.defra.mmocatchrecord.feature.signin.domain.SignOutRepository
 
@@ -41,12 +45,15 @@ class SessionCoordinatorTests {
 
     @Suppress("LongParameterList")
     private fun buildCoordinator(
-        sessionStore: InMemorySessionStore = InMemorySessionStore(),
+        sessionStore: SessionStore = InMemorySessionStore(),
         biometricPreferenceStore: InMemoryBiometricPreferenceStore = InMemoryBiometricPreferenceStore(),
         reentryPolicy: BiometricReentryPolicy = BiometricReentryPolicy(reentryTimeoutMillis = 60_000L),
         biometricRepository: FakeBiometricRepository = FakeBiometricRepository(),
         signOutRepository: FakeSignOutRepository = FakeSignOutRepository(),
         referenceDataRefreshScheduler: FakeReferenceDataRefreshScheduler = FakeReferenceDataRefreshScheduler(),
+        pullScheduler: RecordingPullScheduler = RecordingPullScheduler(),
+        cleaner: DownloadedRecordsCleaner = DownloadedRecordsCleaner {},
+        reconciler: PendingSyncReconciler = PendingSyncReconciler {},
         clock: () -> Long = { 0L },
         dispatcher: kotlinx.coroutines.CoroutineDispatcher = mainDispatcher,
     ) = SessionCoordinator(
@@ -56,6 +63,9 @@ class SessionCoordinatorTests {
         biometricRepository = biometricRepository,
         signOutRepository = signOutRepository,
         referenceDataRefreshScheduler = referenceDataRefreshScheduler,
+        pullScheduler = pullScheduler,
+        downloadedRecordsCleaner = cleaner,
+        pendingSyncReconciler = reconciler,
         clock = clock,
         dispatcher = dispatcher,
     )
@@ -442,6 +452,171 @@ class SessionCoordinatorTests {
             assertNull(sessionStore.getLastAuthenticatedAtMillis())
             assertEquals(1, signOutRepository.signOutCallCount)
         }
+
+    @Test
+    fun `signing in schedules the record pull once, one-time and periodic`() =
+        runTest {
+            val pull = RecordingPullScheduler()
+            val coordinator = buildCoordinator(pullScheduler = pull, dispatcher = StandardTestDispatcher(testScheduler))
+
+            coordinator.state.test {
+                awaitItem()
+                awaitItem()
+                coordinator.dispatch(RootEvent.SignedIn)
+                assertEquals(RootPhase.HOME, awaitItem().phase)
+            }
+
+            assertEquals(1, pull.nowCount)
+            assertEquals(1, pull.periodicCount)
+        }
+
+    @Test
+    fun `signing in re-enqueues pending sync drafts once`() =
+        runTest {
+            var reconciled = 0
+            val coordinator =
+                buildCoordinator(
+                    reconciler = PendingSyncReconciler { reconciled++ },
+                    dispatcher = StandardTestDispatcher(testScheduler),
+                )
+
+            coordinator.state.test {
+                awaitItem()
+                awaitItem()
+                coordinator.dispatch(RootEvent.SignedIn)
+                assertEquals(RootPhase.HOME, awaitItem().phase)
+            }
+
+            assertEquals(1, reconciled)
+        }
+
+    @Test
+    fun `a failing pending-sync reconcile never blocks sign-in`() =
+        runTest {
+            val coordinator =
+                buildCoordinator(
+                    reconciler = PendingSyncReconciler { throw IllegalStateException("boom") },
+                    dispatcher = StandardTestDispatcher(testScheduler),
+                )
+
+            coordinator.state.test {
+                awaitItem()
+                awaitItem()
+                coordinator.dispatch(RootEvent.SignedIn)
+                assertEquals(RootPhase.HOME, awaitItem().phase)
+            }
+        }
+
+    @Test
+    fun `a resume inside the throttle window does not reschedule the pull`() =
+        runTest {
+            val pull = RecordingPullScheduler()
+            var now = 0L
+            val coordinator =
+                buildCoordinator(
+                    pullScheduler = pull,
+                    clock = { now },
+                    dispatcher = StandardTestDispatcher(testScheduler),
+                )
+
+            coordinator.state.test {
+                awaitItem()
+                awaitItem()
+                coordinator.dispatch(RootEvent.SignedIn)
+                assertEquals(RootPhase.HOME, awaitItem().phase)
+                now = 14 * 60_000L
+                coordinator.dispatch(RootEvent.AppResumed)
+                testScheduler.advanceUntilIdle()
+                assertEquals(1, pull.nowCount)
+
+                now = 16 * 60_000L
+                coordinator.dispatch(RootEvent.AppResumed)
+                testScheduler.advanceUntilIdle()
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            assertEquals(2, pull.nowCount)
+        }
+
+    @Test
+    fun `signing out cancels the pull and wipes downloaded records before clearing the session`() =
+        runTest {
+            val order = mutableListOf<String>()
+            val pull = RecordingPullScheduler(onCancel = { order += "cancel" })
+            val sessionStore =
+                object : InMemorySessionStoreProbe() {
+                    override suspend fun clear() {
+                        order += "clear-session"
+                        super.clear()
+                    }
+                }
+            val coordinator =
+                buildCoordinator(
+                    sessionStore = sessionStore,
+                    pullScheduler = pull,
+                    cleaner = DownloadedRecordsCleaner { order += "wipe" },
+                    dispatcher = StandardTestDispatcher(testScheduler),
+                )
+
+            coordinator.state.test {
+                awaitItem()
+                awaitItem()
+                coordinator.dispatch(RootEvent.SignedIn)
+                assertEquals(RootPhase.HOME, awaitItem().phase)
+                coordinator.dispatch(RootEvent.SignedOut)
+                assertEquals(RootPhase.SIGN_IN, awaitItem().phase)
+            }
+
+            assertEquals(listOf("cancel", "wipe", "clear-session"), order)
+        }
+
+    @Test
+    fun `pull scheduling and sign-out clean-up failures never block the session`() =
+        runTest {
+            val sessionStore = InMemorySessionStore()
+            val coordinator =
+                buildCoordinator(
+                    sessionStore = sessionStore,
+                    pullScheduler = RecordingPullScheduler(failWith = IllegalStateException("boom")),
+                    cleaner = DownloadedRecordsCleaner { throw IllegalStateException("boom") },
+                    dispatcher = StandardTestDispatcher(testScheduler),
+                )
+
+            coordinator.state.test {
+                awaitItem()
+                awaitItem()
+                coordinator.dispatch(RootEvent.SignedIn)
+                assertEquals(RootPhase.HOME, awaitItem().phase)
+                coordinator.dispatch(RootEvent.SignedOut)
+                assertEquals(RootPhase.SIGN_IN, awaitItem().phase)
+            }
+
+            assertNull(sessionStore.getLastAuthenticatedAtMillis())
+        }
+}
+
+private open class InMemorySessionStoreProbe(
+    private val delegate: InMemorySessionStore = InMemorySessionStore(),
+) : SessionStore by delegate
+
+/** Counts calls (and can throw) without touching WorkManager. */
+private class RecordingPullScheduler(
+    private val failWith: Throwable? = null,
+    private val onCancel: () -> Unit = {},
+) : CatchRecordPullScheduler {
+    var nowCount = 0
+    var periodicCount = 0
+
+    override fun scheduleNow() {
+        nowCount++
+        failWith?.let { throw it }
+    }
+
+    override fun schedulePeriodic() {
+        periodicCount++
+    }
+
+    override fun cancelAll() = onCancel()
 }
 
 /** Tracks invocations so sign-out tests can assert MSAL's cached account is actually cleared. */

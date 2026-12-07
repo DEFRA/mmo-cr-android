@@ -13,6 +13,7 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.CatchRecordDra
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.CatchRecordMigrations
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.CatchRecordPassphraseProvider
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.ReferenceDataDao
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.RemoteCatchRecordDao
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.SqlCipherLibraryLoader
 import javax.inject.Singleton
 
@@ -57,4 +58,9 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideReferenceDataDao(database: CatchRecordDatabase): ReferenceDataDao = database.referenceDataDao()
+
+    @Provides
+    @Singleton
+    fun provideRemoteCatchRecordDao(database: CatchRecordDatabase): RemoteCatchRecordDao =
+        database.remoteCatchRecordDao()
 }

@@ -1,8 +1,5 @@
 package uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft
 
-import kotlinx.coroutines.flow.Flow
-import uk.gov.defra.mmocatchrecord.feature.home.domain.CatchRecordSummary
-
 /**
  * Repository abstraction over catch-record draft persistence. Offline-first: every write is accepted
  * locally first (no network dependency for this feature — see ADR 0006), and every function returns a
@@ -30,9 +27,6 @@ interface CatchRecordDraftRepository {
 
     /** Transitions the draft to [DraftStatus.ReadyToSubmit]. Fails if no draft with [draftId] exists. */
     suspend fun markReadyToSubmit(draftId: String): Result<CatchRecordDraft>
-
-    /** Reactive list-projection summaries for the Home records list (CRAR-152 Phase B); excludes Discarded. */
-    fun observeRecordSummaries(): Flow<List<CatchRecordSummary>>
 
     /** Distinct port ids from the vessel's submitted trips, most recent first; empty if it has no history. */
     suspend fun getPreviouslyUsedPortIds(vesselId: String): Result<List<String>> = Result.success(emptyList())

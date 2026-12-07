@@ -13,6 +13,7 @@ class RecordStatusMappingTests {
         assertEquals(RecordStatusTag.Draft, DraftStatus.ReadyToSubmit.toRecordStatusTag())
         assertEquals(RecordStatusTag.CompletePending, DraftStatus.PendingSync.toRecordStatusTag())
         assertEquals(RecordStatusTag.Submitted, DraftStatus.Submitted.toRecordStatusTag())
+        assertEquals(RecordStatusTag.Draft, DraftStatus.SubmissionFailed.toRecordStatusTag())
         assertNull(DraftStatus.Discarded.toRecordStatusTag())
     }
 

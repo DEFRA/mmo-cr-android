@@ -285,6 +285,7 @@ class MapSupportTests {
         lat: Double,
         isSeaOverlapping: Boolean = true,
     ) = SerializableSubRectangle(
+        objectId = 1L,
         code = code,
         icesName = "ICES-$code",
         areaKm2 = 1.0,

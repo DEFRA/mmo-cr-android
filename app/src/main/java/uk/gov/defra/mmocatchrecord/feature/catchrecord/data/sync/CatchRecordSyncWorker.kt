@@ -7,11 +7,18 @@ import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import timber.log.Timber
+import uk.gov.defra.mmocatchrecord.core.error.CatchRecordErrorClassification
+import uk.gov.defra.mmocatchrecord.core.error.SafeErrorMapper
+import uk.gov.defra.mmocatchrecord.core.error.submissionFailureReasonFor
+import uk.gov.defra.mmocatchrecord.core.session.CurrentUserProvider
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.CatchRecordDraftDao
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraft
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraftRepository
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraftValidation
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordSubmissionRepository
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.DraftStatus
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.DraftSubmissionValidation
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.SubmissionFailureReason
 
 /**
  * Background retry of a queued (`PendingSync`) catch-record submission once connectivity returns — see
@@ -30,40 +37,121 @@ class CatchRecordSyncWorker
         @Assisted params: WorkerParameters,
         private val draftRepository: CatchRecordDraftRepository,
         private val submissionRepository: CatchRecordSubmissionRepository,
+        private val draftDao: CatchRecordDraftDao,
+        private val currentUserProvider: CurrentUserProvider,
     ) : CoroutineWorker(context, params) {
         override suspend fun doWork(): Result {
             val draftId = inputData.getString(KEY_DRAFT_ID)
             val draft = draftId?.let { draftRepository.getDraftById(it).getOrNull() } ?: return Result.failure()
 
-            // Already handled (e.g. a previous run of this same work succeeded before a process death, or
-            // the draft was discarded) — nothing left to do, and re-submitting would not be idempotent.
+            preSubmitResult(draftId, draft)?.let { return it }
+
+            return submissionRepository.submit(draft).fold(
+                onSuccess = { markSubmitted(it) },
+                onFailure = { handleFailure(draft, it) },
+            )
+        }
+
+        // A non-null result ends the work early: already handled, another user's draft, or invalid data.
+        private suspend fun preSubmitResult(
+            draftId: String,
+            draft: CatchRecordDraft,
+        ): Result? {
+            // Already handled (e.g. a previous run succeeded before a process death, or it was discarded).
             if (draft.status != DraftStatus.PendingSync) return Result.success()
 
-            // Defence-in-depth (finding: aggregate validation "even via corrupted/persisted... events"):
-            // re-validate completeness before every retry attempt, not just once at the original
-            // acceptDeclarationAndSubmit() call. An invalid draft is a terminal, non-retryable condition —
-            // retrying cannot fix bad data, so this fails rather than requesting Result.retry().
+            // ADR 0028: never submit under another user's token; the draft waits for its owner to sign in.
+            ownerGateResult(draftId)?.let { return it }
+
+            // Re-validate before every retry; invalid data is terminal and retrying cannot fix it.
             if (CatchRecordDraftValidation.validateForSubmission(draft) is DraftSubmissionValidation.Invalid) {
                 Timber.e("PendingSync draft %s failed submission validation; not retrying", draftId)
                 return Result.failure()
             }
+            return null
+        }
 
-            return submissionRepository
-                .submit(draft)
+        private suspend fun ownerGateResult(draftId: String): Result? {
+            val draftOwner = draftDao.findOwnerKey(draftId) ?: return waitForLegacyClaim()
+            val currentOwner = currentUserProvider.currentOwnerKey() ?: return Result.retry()
+            return if (draftOwner == currentOwner) null else Result.success()
+        }
+
+        // An ownerless draft is never submitted: it waits for the one-time claim, then the sweep re-queues it.
+        private fun waitForLegacyClaim(): Result =
+            if (runAttemptCount <
+                MAX_ATTEMPTS
+            ) {
+                Result.retry()
+            } else {
+                Result.success()
+            }
+
+        private suspend fun markSubmitted(draft: CatchRecordDraft): Result =
+            draftRepository.saveDraft(draft.copy(status = DraftStatus.Submitted)).fold(
+                onSuccess = { Result.success() },
+                onFailure = { Result.retry() },
+            )
+
+        /** 401 gets one same-attempt retry before giving up (ADR 0026); [draft] is reloaded first since
+         *  a failed/empty reload must never fall back to the stale pre-submit [draft] (B1 re-review). */
+        private suspend fun handleFailure(
+            draft: CatchRecordDraft,
+            error: Throwable,
+            isTokenRetry: Boolean = false,
+        ): Result =
+            draftRepository.getDraftById(draft.id).fold(
+                onSuccess = { it?.let { latest -> resolveFailure(latest, error, isTokenRetry) } ?: Result.failure() },
+                onFailure = { Result.retry() },
+            )
+
+        /** The classification/terminal-reason logic, once [draft.id]'s latest persisted row is known. */
+        private suspend fun resolveFailure(
+            latest: CatchRecordDraft,
+            error: Throwable,
+            isTokenRetry: Boolean,
+        ): Result {
+            val classification = SafeErrorMapper.classify(error)
+            Timber.w(error, "Background submission failed (%s)", classification)
+            if (classification == CatchRecordErrorClassification.NeedsAuthentication && !isTokenRetry) {
+                return submissionRepository.submit(latest).fold(
+                    onSuccess = { markSubmitted(it) },
+                    onFailure = { handleFailure(latest, it, isTokenRetry = true) },
+                )
+            }
+            if (classification == CatchRecordErrorClassification.Transient && runAttemptCount < MAX_ATTEMPTS) {
+                return Result.retry()
+            }
+            val reason =
+                if (classification == CatchRecordErrorClassification.Transient) {
+                    // S7: the retry cap, not the server, stopped this — a distinct reason from a genuine
+                    // server rejection so the failed screen's copy doesn't blame the data.
+                    SubmissionFailureReason.RetryLimitReached
+                } else {
+                    submissionFailureReasonFor(error)
+                }
+            return failTerminally(latest, reason)
+        }
+
+        /** S6: if persisting the terminal state itself fails, retry the whole work rather than losing the
+         *  failure reason to a dropped write — `Result.failure()` here would never be revisited. */
+        private suspend fun failTerminally(
+            draft: CatchRecordDraft,
+            reason: SubmissionFailureReason,
+        ): Result {
+            Timber.e("Draft %s submission terminal (%s); not retrying", draft.id, reason)
+            return draftRepository
+                .saveDraft(draft.copy(status = DraftStatus.SubmissionFailed, submissionFailureReason = reason.name))
                 .fold(
-                    onSuccess = {
-                        draftRepository
-                            .saveDraft(draft.copy(status = DraftStatus.Submitted))
-                            .fold(
-                                onSuccess = { Result.success() },
-                                onFailure = { Result.retry() },
-                            )
-                    },
+                    onSuccess = { Result.failure() },
                     onFailure = { Result.retry() },
                 )
         }
 
         companion object {
             const val KEY_DRAFT_ID = "draftId"
+
+            /** ADR 0009 amendment: caps indefinite exponential retry of a never-resolving transient failure. */
+            const val MAX_ATTEMPTS = 8
         }
     }

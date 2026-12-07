@@ -18,9 +18,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -48,6 +47,7 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.CheckYourAnswersRoute
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.DeparturePortRoute
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.GearSpeciesChecklistRoute
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.GearStatRectangleRoute
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.SubmissionPendingSyncRoute
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.SubmissionSuccessRoute
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardStep
@@ -55,7 +55,6 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.applySubmissionResultNavOptions
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.editRouteFor
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.routeFor
-import uk.gov.defra.mmocatchrecord.feature.home.domain.CatchRecordSummary
 
 /**
  * JVM/Robolectric port of the androidTest `SubmissionFlowNavigationTest` — see that file's doc comments for
@@ -94,8 +93,6 @@ class CheckYourAnswersNavigationTests {
         override suspend fun markReadyToSubmit(draftId: String): Result<CatchRecordDraft> =
             Result.failure(UnsupportedOperationException("Not exercised by this test"))
 
-        override fun observeRecordSummaries(): Flow<List<CatchRecordSummary>> = flowOf(emptyList())
-
         fun statusOf(draftId: String): DraftStatus? = drafts[draftId]?.status
     }
 
@@ -105,9 +102,9 @@ class CheckYourAnswersNavigationTests {
         var submitCallCount = 0
             private set
 
-        override suspend fun submit(draft: CatchRecordDraft): Result<Unit> {
+        override suspend fun submit(draft: CatchRecordDraft): Result<CatchRecordDraft> {
             submitCallCount++
-            return if (succeeds) Result.success(Unit) else Result.failure(IllegalStateException("Simulated failure"))
+            return if (succeeds) Result.success(draft) else Result.failure(java.io.IOException("Simulated offline"))
         }
     }
 
@@ -158,7 +155,7 @@ class CheckYourAnswersNavigationTests {
             notLandedStraightAway = false,
             status = DraftStatus.Draft,
             modifiedAtEpochMillis = 0L,
-            catchRecordReference = "B14974-27072026-150815",
+            catchRecordReference = "GBR-B14974-270726-150815",
             lateSubmissionWarningAcknowledged = true,
         )
 
@@ -225,6 +222,9 @@ class CheckYourAnswersNavigationTests {
                     composable<GearSpeciesChecklistRoute> {
                         Box(modifier = Modifier.testTag("placeholder_gear_species_checklist"))
                     }
+                    composable<GearStatRectangleRoute> {
+                        Box(modifier = Modifier.testTag("placeholder_gear_stat_rectangle"))
+                    }
                 }
             }
         }
@@ -252,8 +252,9 @@ class CheckYourAnswersNavigationTests {
 
     private inline fun <reified T : Any> assertRouteClearedFromBackStack(navController: NavHostController) {
         val stillOnBackStack = runCatching { navController.getBackStackEntry<T>() }.isSuccess
+        val routeName = T::class.simpleName
         assertTrue(
-            "Expected route '${T::class.simpleName}' to have been cleared from the back stack by applySubmissionResultNavOptions",
+            "Expected route '$routeName' to have been cleared from the back stack by applySubmissionResultNavOptions",
             !stillOnBackStack,
         )
     }
@@ -285,7 +286,7 @@ class CheckYourAnswersNavigationTests {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag(SubmissionSuccessScreenTestTags.SCREEN).assertIsDisplayed()
-        composeTestRule.onNodeWithText("Your catch record reference B14974-27072026-150815").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Your catch record reference GBR-B14974-270726-150815").assertIsDisplayed()
 
         assertEquals(1, submissionRepository.submitCallCount)
         assertEquals(DraftStatus.Submitted, draftRepository.statusOf(seedDraft.id))
@@ -321,7 +322,7 @@ class CheckYourAnswersNavigationTests {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag(SubmissionPendingSyncScreenTestTags.SCREEN).assertIsDisplayed()
-        composeTestRule.onNodeWithText("Your catch record reference B14974-27072026-150815").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Your catch record reference GBR-B14974-270726-150815").assertIsDisplayed()
 
         assertEquals(0, submissionRepository.submitCallCount)
         assertEquals(DraftStatus.PendingSync, draftRepository.statusOf(seedDraft.id))
@@ -392,6 +393,32 @@ class CheckYourAnswersNavigationTests {
 
         assertEquals(WizardStep.GearSpeciesChecklist, editObserved?.changeStep)
         assertEquals("gear-use-1", editObserved?.changeGearUseId)
+    }
+
+    @Test
+    fun tappingChangeOnStatisticalSubAreaNavigatesToMapWithGearUseEditContext() {
+        val viewModel =
+            buildViewModel(
+                draftRepository = FakeDraftRepository(completeDraft()),
+                submissionRepository = FakeSubmissionRepository(succeeds = true),
+                connectivityChecker = FakeConnectivityChecker(connected = true),
+                syncScheduler = RecordingSyncScheduler(),
+            )
+        val navController = launchHarnessAndReachCheckYourAnswers(viewModel)
+
+        composeTestRule
+            .onNodeWithTag(
+                "${CheckYourAnswersScreenTestTags.CHANGE_ACTION_PREFIX}_${CheckYourAnswersFieldKind.StatisticalSubArea}",
+            ).performScrollTo()
+            .performClick()
+
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            navController.currentDestination?.hasRoute<GearStatRectangleRoute>() == true
+        }
+        composeTestRule.waitForIdle()
+
+        val route = navController.currentBackStackEntry?.toRoute<GearStatRectangleRoute>()
+        assertEquals("gear-use-1", route?.editGearUseId)
     }
 
     @Test

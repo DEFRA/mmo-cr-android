@@ -629,3 +629,8 @@ Persisted `DraftStatus` values are unchanged, so no Room migration is needed.
   set when an online submission attempt fails; raise with content design.
 - Flagged governance exception to the Phase A/F/H decisions; raise with Delivery Architecture
   (`delivery.architecture@defra.gov.uk`) per DEFRA process.
+
+## Amendment - Home also shows server records (2026-12-01)
+
+Home now merges the owner-scoped local drafts with records pulled from the server, and `HomeSummary.signedInUserId`
+is gone. Server-only rows are not resumable. See [ADR 0028](0028-server-to-device-catch-record-pull.md).

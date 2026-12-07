@@ -15,6 +15,7 @@ git-ignored `crAppCfg.*` keys in the repo-root `local.properties` (never commit 
 Start from [`local.properties.example`](../../local.properties.example): copy it to `local.properties`.
 It lists every key with a working DEV setup (real Entra sign-in) and the switches for offline/UI work
 (`USE_STUB_AUTH` sends the stub API token; `USE_FAKE_SIGN_IN` swaps in the fake sign-in screen).
+`ENABLE_RECORD_PULL` (default `false`) turns on the server-to-device catch-record pull ([ADR 0028](../adr/0028-server-to-device-catch-record-pull.md)); it never runs with stub auth or fake sign-in.
 
 | Backend | `crAppCfg.API_BASE_URL` | When to use |
 | ------- | ----------------------- | ----------- |

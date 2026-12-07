@@ -1,11 +1,10 @@
 package uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local
 
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import uk.gov.defra.mmocatchrecord.core.session.CurrentUserProvider
+import uk.gov.defra.mmocatchrecord.core.session.NoSignedInUserException
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraft
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraftRepository
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.DraftStatus
-import uk.gov.defra.mmocatchrecord.feature.home.domain.CatchRecordSummary
 import javax.inject.Inject
 
 /**
@@ -17,6 +16,7 @@ class RoomCatchRecordDraftRepository
     constructor(
         private val dao: CatchRecordDraftDao,
         private val clock: () -> Long,
+        private val currentUserProvider: CurrentUserProvider,
     ) : CatchRecordDraftRepository {
         override suspend fun getDraftById(draftId: String): Result<CatchRecordDraft?> =
             runCatching { dao.getDraftWithChildren(draftId)?.let(DraftMappers::toDomain) }
@@ -29,7 +29,14 @@ class RoomCatchRecordDraftRepository
                         createdAtEpochMillis = candidate.createdAtEpochMillis ?: creationTime,
                         modifiedAtEpochMillis = creationTime,
                     )
-                val created = dao.createDraft(DraftMappers.toEntities(stamped).draft)
+                val ownerKey = currentUserProvider.currentOwnerKey() ?: throw NoSignedInUserException()
+                val owned =
+                    DraftMappers
+                        .toEntities(
+                            stamped,
+                        ).draft
+                        .copy(ownerKey = ownerKey)
+                val created = dao.createDraft(owned)
                 dao.getDraftWithChildren(created.id)?.let(DraftMappers::toDomain)
                     ?: error("Draft '${created.id}' vanished immediately after creation")
             }
@@ -72,9 +79,6 @@ class RoomCatchRecordDraftRepository
                 notLandedSpecies = entities.notLandedSpecies,
             )
         }
-
-        override fun observeRecordSummaries(): Flow<List<CatchRecordSummary>> =
-            dao.observeRecordSummaries().map { rows -> rows.mapNotNull(DraftSummaryMappers::toDomain) }
 
         override suspend fun getPreviouslyUsedPortIds(vesselId: String): Result<List<String>> =
             runCatching {

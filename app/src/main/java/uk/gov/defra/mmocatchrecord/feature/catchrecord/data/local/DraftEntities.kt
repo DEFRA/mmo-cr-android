@@ -20,6 +20,8 @@ import androidx.room.PrimaryKey
         Index(value = ["vesselId", "status"]),
         // Trip ID uniqueness (v10); SQLite unique indexes allow many NULLs, so unset references are fine.
         Index(value = ["catchRecordReference"], unique = true),
+        // Owner scoping (v14, ADR 0028): serves the per-user Home list and pending-sync queries.
+        Index(value = ["ownerKey", "status"]),
     ],
 )
 data class DraftEntity(
@@ -54,6 +56,17 @@ data class DraftEntity(
     val createdAtEpochMillis: Long? = null,
     val submittedAtEpochMillis: Long? = null,
     val syncedAtEpochMillis: Long? = null,
+    /** ADR 0026 (v11 -> v12): resumable submission state, all nullable/appended (append-only schema). */
+    val serverCatchRecordId: String? = null,
+    val serverVersion: Int? = null,
+    val createIdempotencyKey: String? = null,
+    val submitIdempotencyKey: String? = null,
+    val submissionStep: String? = null,
+    val submissionFailureReason: String? = null,
+    /** ADR 0028 (v13 -> v14): SHA-256 owner key; `null` for a legacy draft not yet claimed by a user. */
+    val ownerKey: String? = null,
+    /** ADR 0029 (v14 -> v15): latest PDF_RECEIPT submission number; `null` until a submission returns one. */
+    val pdfSubmissionNumber: Int? = null,
 )
 
 /** One gear deployment within a draft trip. Cascades from [DraftEntity] on delete (FR10 invalidation). */

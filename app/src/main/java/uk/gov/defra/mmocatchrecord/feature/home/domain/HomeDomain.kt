@@ -7,7 +7,6 @@ import javax.inject.Inject
 
 /** Domain summary shown on the Home screen; [pendingCatchRecordCount] is derived, see its getter. */
 data class HomeSummary(
-    val signedInUserId: String,
     val catchRecords: List<CatchRecordSummary> = emptyList(),
 ) {
     val pendingCatchRecordCount: Int
@@ -27,6 +26,12 @@ data class CatchRecordSummary(
     val tripEndDate: DmyDate?,
     val status: RecordStatusTag,
     val vesselName: String = vesselId,
+    /** Server id, when known; lets the merger match a local row to its downloaded copy (ADR 0028). */
+    val serverCatchRecordId: String? = null,
+    /** A server-only record with no local draft: shown read-only and not openable (ADR 0028). */
+    val isRemoteOnly: Boolean = false,
+    /** Sort key (epoch millis), newest first; `0` when unknown. */
+    val sortTimeEpochMillis: Long = 0L,
 )
 
 /** Reactive repository abstraction over Home-screen summary data — see ADR 0014 Phase B. */

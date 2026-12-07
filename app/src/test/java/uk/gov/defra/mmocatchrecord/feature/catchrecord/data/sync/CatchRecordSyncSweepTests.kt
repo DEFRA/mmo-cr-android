@@ -14,8 +14,11 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import uk.gov.defra.mmocatchrecord.core.session.FakeCurrentUserProvider
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.CatchRecordDatabase
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.CatchRecordDraftDao
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.FakeLegacyDraftClaimStore
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.LegacyDraftClaimer
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.RoomCatchRecordDraftRepository
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraftFactory
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.DraftStatus
@@ -33,6 +36,8 @@ class CatchRecordSyncSweepTests {
     private lateinit var dao: CatchRecordDraftDao
     private lateinit var repository: RoomCatchRecordDraftRepository
     private lateinit var scheduler: FakeCatchRecordSyncScheduler
+    private val currentUser = FakeCurrentUserProvider()
+    private val claimStore = FakeLegacyDraftClaimStore()
     private var idCounter = 0
 
     @Before
@@ -46,7 +51,7 @@ class CatchRecordSyncSweepTests {
                 .setTransactionExecutor(sameThreadExecutor)
                 .build()
         dao = database.catchRecordDraftDao()
-        repository = RoomCatchRecordDraftRepository(dao = dao, clock = { 1_000L })
+        repository = RoomCatchRecordDraftRepository(dao = dao, clock = { 1_000L }, currentUserProvider = currentUser)
         scheduler = FakeCatchRecordSyncScheduler()
     }
 
@@ -65,7 +70,15 @@ class CatchRecordSyncSweepTests {
 
     private fun sweepWith(testScope: TestScope): CatchRecordSyncSweep {
         val applicationScope: CoroutineScope = testScope
-        return CatchRecordSyncSweep(Lazy { dao }, scheduler, applicationScope)
+        return CatchRecordSyncSweep(
+            Lazy {
+                dao
+            },
+            scheduler,
+            currentUser,
+            LegacyDraftClaimer(Lazy { dao }, claimStore),
+            applicationScope,
+        )
     }
 
     @Test
@@ -94,6 +107,55 @@ class CatchRecordSyncSweepTests {
 
             assertEquals(setOf(first, second), scheduler.scheduledDraftIds.toSet())
             assertEquals(2, scheduler.scheduledDraftIds.size)
+        }
+
+    @Test
+    fun `another user's PendingSync drafts are not swept`() =
+        runTest {
+            seedDraft("vessel-a", DraftStatus.PendingSync)
+            currentUser.ownerKey = "owner-b"
+
+            sweepWith(this).sweep()
+            advanceUntilIdle()
+
+            assertTrue(scheduler.scheduledDraftIds.isEmpty())
+        }
+
+    @Test
+    fun `nothing is swept while nobody is signed in`() =
+        runTest {
+            seedDraft("vessel-a", DraftStatus.PendingSync)
+            currentUser.ownerKey = null
+
+            sweepWith(this).sweep()
+            advanceUntilIdle()
+
+            assertTrue(scheduler.scheduledDraftIds.isEmpty())
+        }
+
+    @Test
+    fun `a legacy ownerless PendingSync draft is claimed and swept`() =
+        runTest {
+            val id = seedDraft("vessel-legacy", DraftStatus.PendingSync)
+            database.openHelper.writableDatabase.execSQL("UPDATE catch_record_draft SET ownerKey = NULL")
+
+            sweepWith(this).sweep()
+            advanceUntilIdle()
+
+            assertEquals(listOf(id), scheduler.scheduledDraftIds)
+            assertEquals(FakeCurrentUserProvider.TEST_OWNER_KEY, dao.findOwnerKey(id))
+        }
+
+    @Test
+    fun `an ownerless draft is not swept once the one-time claim has already run`() =
+        runTest {
+            seedDraft("vessel-legacy", DraftStatus.PendingSync)
+            database.openHelper.writableDatabase.execSQL("UPDATE catch_record_draft SET ownerKey = NULL")
+            claimStore.claimed = true
+
+            sweepWith(this).reconcile()
+
+            assertTrue(scheduler.scheduledDraftIds.isEmpty())
         }
 
     @Test

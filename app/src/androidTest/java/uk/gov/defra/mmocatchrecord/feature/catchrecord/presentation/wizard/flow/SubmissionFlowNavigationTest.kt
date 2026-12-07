@@ -16,8 +16,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -44,7 +42,6 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.submi
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.submission.SubmissionPendingSyncScreenTestTags
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.submission.SubmissionSuccessScreen
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.submission.SubmissionSuccessScreenTestTags
-import uk.gov.defra.mmocatchrecord.feature.home.domain.CatchRecordSummary
 
 /**
  * Exercises the **real production navigation wiring** for Phase 8's "Accept and submit trip details"
@@ -92,8 +89,6 @@ class SubmissionFlowNavigationTest {
         override suspend fun markReadyToSubmit(draftId: String): Result<CatchRecordDraft> =
             Result.failure(UnsupportedOperationException("Not exercised by this test"))
 
-        override fun observeRecordSummaries(): Flow<List<CatchRecordSummary>> = flowOf(emptyList())
-
         fun statusOf(draftId: String): DraftStatus? = drafts[draftId]?.status
     }
 
@@ -103,9 +98,9 @@ class SubmissionFlowNavigationTest {
         var submitCallCount = 0
             private set
 
-        override suspend fun submit(draft: CatchRecordDraft): Result<Unit> {
+        override suspend fun submit(draft: CatchRecordDraft): Result<CatchRecordDraft> {
             submitCallCount++
-            return if (succeeds) Result.success(Unit) else Result.failure(IllegalStateException("Simulated failure"))
+            return if (succeeds) Result.success(draft) else Result.failure(java.io.IOException("Simulated offline"))
         }
     }
 
@@ -165,7 +160,7 @@ class SubmissionFlowNavigationTest {
             notLandedStraightAway = false,
             status = DraftStatus.Draft,
             modifiedAtEpochMillis = 0L,
-            catchRecordReference = "B14974-27072026-150815",
+            catchRecordReference = "GBR-B14974-270726-150815",
             lateSubmissionWarningAcknowledged = true,
         )
 
@@ -277,7 +272,7 @@ class SubmissionFlowNavigationTest {
 
         // Real navigation to the real screen, not just a state change.
         composeTestRule.onNodeWithTag(SubmissionSuccessScreenTestTags.SCREEN).assertIsDisplayed()
-        composeTestRule.onNodeWithText("Your catch record reference B14974-27072026-150815").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Your catch record reference GBR-B14974-270726-150815").assertIsDisplayed()
 
         // Real submission call chain reached (not skipped) and the draft's persisted status flipped.
         assertEquals(1, submissionRepository.submitCallCount)
@@ -315,7 +310,7 @@ class SubmissionFlowNavigationTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag(SubmissionPendingSyncScreenTestTags.SCREEN).assertIsDisplayed()
-        composeTestRule.onNodeWithText("Your catch record reference B14974-27072026-150815").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Your catch record reference GBR-B14974-270726-150815").assertIsDisplayed()
 
         // Offline path never attempts the network submission call.
         assertEquals(0, submissionRepository.submitCallCount)
