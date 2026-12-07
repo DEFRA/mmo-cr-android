@@ -450,6 +450,27 @@ class CatchRecordMigrationsJvmTests {
     }
 
     @Test
+    fun `MIGRATION_15_16 adds awaitingSuccessNotification defaulting to zero keeping rows`() {
+        val db =
+            createDb(
+                15,
+                listOf(
+                    "CREATE TABLE catch_record_draft (id TEXT PRIMARY KEY NOT NULL, status TEXT NOT NULL)",
+                    "INSERT INTO catch_record_draft VALUES ('d1', 'Submitted')",
+                ),
+            )
+
+        CatchRecordMigrations.MIGRATION_15_16.migrate(db)
+
+        db.query("SELECT status, awaitingSuccessNotification FROM catch_record_draft WHERE id = 'd1'").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("Submitted", cursor.getString(0))
+            assertEquals(0, cursor.getInt(1))
+        }
+        db.close()
+    }
+
+    @Test
     fun `ALL contains every migration in ascending version order`() {
         val versions = CatchRecordMigrations.ALL.map { it.startVersion to it.endVersion }
 
@@ -469,6 +490,7 @@ class CatchRecordMigrationsJvmTests {
                 12 to 13,
                 13 to 14,
                 14 to 15,
+                15 to 16,
             ),
             versions,
         )

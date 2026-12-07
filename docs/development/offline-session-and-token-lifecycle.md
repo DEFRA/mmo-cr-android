@@ -231,7 +231,7 @@ This table states what is built. It does not claim anything has been tested or v
 | Platform | 14-day offline grace period | Notes |
 |---|---|---|
 | iOS | **Implemented** (14 days, per the iOS reference document) | Checked at launch and on return to the foreground only. Configuration key per section 8 not yet confirmed. Test and tenant verification status: not recorded here. |
-| Android | **Implemented, pending DEV-tenant parity checks** | Offline grace check (14 days default, inclusive boundary, clock-ahead guard), `OFFLINE_GRACE_PERIOD_DAYS` key, background silent refresh with classification, and session-write failure handling are built and unit-tested (ADR 0030). Checked at launch and on return to the foreground only. Not yet verified against the DEV tenant or compared step by step with iOS (section 10.3). |
+| Android | **Implemented, pending DEV-tenant parity checks** | Offline grace check (14 days default, inclusive boundary, clock-ahead guard), `OFFLINE_GRACE_PERIOD_DAYS` key, background silent refresh with classification, and session-write failure handling are built and unit-tested (ADR 0031). Checked at launch and on return to the foreground only. Not yet verified against the DEV tenant or compared step by step with iOS (section 10.3). |
 
 ## 12. Open decisions and TO CONFIRM
 

@@ -11,7 +11,7 @@ enum class OfflineGraceDecision {
 }
 
 /**
- * Pure rule for the app-owned offline grace period (ADR 0030), judged only on the last online
+ * Pure rule for the app-owned offline grace period (ADR 0031), judged only on the last online
  * verification time. Exactly [gracePeriodMillis] elapsed is still inside the window (elapsed <= grace).
  */
 class OfflineGracePolicy(

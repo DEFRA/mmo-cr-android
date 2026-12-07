@@ -4,7 +4,7 @@ import uk.gov.defra.mmocatchrecord.feature.signin.domain.SessionRefreshResult
 import uk.gov.defra.mmocatchrecord.feature.signin.domain.SessionRefresher
 
 /**
- * Forces a network refresh so a cached access token cannot mask a revoked session (ADR 0030). The token
+ * Forces a network refresh so a cached access token cannot mask a revoked session (ADR 0031). The token
  * itself is never returned or read here.
  */
 internal class MsalSessionRefresher(

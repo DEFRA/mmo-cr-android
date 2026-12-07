@@ -71,7 +71,7 @@ class AppConfiguration
         fun passwordResetCodeLifetimeMinutes(): Int =
             config?.passwordResetCodeLifetimeMinutes ?: DEFAULT_RESET_CODE_LIFETIME_MINUTES
 
-        /** Days a session may be used offline since the last online check (1-90, default 14; ADR 0030). */
+        /** Days a session may be used offline since the last online check (1-90, default 14; ADR 0031). */
         fun offlineGracePeriodDays(): Int = config?.offlineGracePeriodDays ?: DEFAULT_OFFLINE_GRACE_PERIOD_DAYS
 
         /** Base URL shared by every backend service; reference data hangs off it (see ReferenceDataServiceConfig). */

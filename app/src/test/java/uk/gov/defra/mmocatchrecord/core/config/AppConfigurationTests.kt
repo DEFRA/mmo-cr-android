@@ -257,6 +257,32 @@ class AppConfigurationTests {
         assertFalse(logs.single().contains("banana"))
     }
 
+    @Test
+    fun `a blank, whitespace or non-string offline grace period defaults silently without a warning`() {
+        val logs = mutableListOf<String>()
+        val tree =
+            object : Timber.Tree() {
+                override fun log(
+                    priority: Int,
+                    tag: String?,
+                    message: String,
+                    t: Throwable?,
+                ) {
+                    logs += message
+                }
+            }
+        Timber.plant(tree)
+        try {
+            listOf("\"\"", "\"   \"", "7").forEach { raw ->
+                assertEquals(raw, 14, configurationFor(graceJson(raw)).first.offlineGracePeriodDays())
+            }
+        } finally {
+            Timber.uproot(tree)
+        }
+
+        assertTrue(logs.toString(), logs.isEmpty())
+    }
+
     private fun graceJson(value: String) =
         """{"API_BASE_URL":"https://example.test","USE_STUB_AUTH":true,"OFFLINE_GRACE_PERIOD_DAYS":$value}"""
 

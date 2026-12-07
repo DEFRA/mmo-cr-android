@@ -17,7 +17,7 @@ annotation class ResetCodeLifetimeMinutes
 @Retention(AnnotationRetention.RUNTIME)
 annotation class PasswordResetStage
 
-/** Offline grace period in milliseconds, from the packaged app config (ADR 0024, ADR 0030). */
+/** Offline grace period in milliseconds, from the packaged app config (ADR 0024, ADR 0031). */
 @Qualifier
 @Retention(AnnotationRetention.RUNTIME)
 annotation class OfflineGracePeriodMillis

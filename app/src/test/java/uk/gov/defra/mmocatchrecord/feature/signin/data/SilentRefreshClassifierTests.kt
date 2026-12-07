@@ -9,7 +9,7 @@ import org.junit.Test
 import java.io.IOException
 import java.net.UnknownHostException
 
-/** The pure silent-refresh classification (ADR 0030) built from real, public-constructor MSAL exceptions. */
+/** The pure silent-refresh classification (ADR 0031) built from real, public-constructor MSAL exceptions. */
 class SilentRefreshClassifierTests {
     private fun classify(
         exception: Throwable?,

@@ -1,6 +1,6 @@
 package uk.gov.defra.mmocatchrecord.feature.signin.domain
 
-/** Result of a silent session refresh against the identity provider (ADR 0030). Carries no token. */
+/** Result of a silent session refresh against the identity provider (ADR 0031). Carries no token. */
 enum class SessionRefreshResult {
     /** The identity provider still accepts the session. */
     REFRESHED,

@@ -21,7 +21,7 @@ internal interface NativeAuthClient {
         forceRefresh: Boolean,
     ): String?
 
-    /** Re-verifies the session without UI; never returns or logs the token (ADR 0030). */
+    /** Re-verifies the session without UI; never returns or logs the token (ADR 0031). */
     suspend fun refreshSession(
         scopes: List<String>,
         forceRefresh: Boolean,

@@ -8,6 +8,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
 import uk.gov.defra.mmocatchrecord.core.architecture.BaseViewModel
 import uk.gov.defra.mmocatchrecord.core.architecture.ViewState
@@ -20,10 +22,14 @@ import uk.gov.defra.mmocatchrecord.core.security.OfflineGracePolicy
 import uk.gov.defra.mmocatchrecord.core.security.ReentryDecision
 import uk.gov.defra.mmocatchrecord.core.security.SessionStore
 import uk.gov.defra.mmocatchrecord.core.security.SessionWriteException
+import uk.gov.defra.mmocatchrecord.core.session.CurrentUserProvider
+import uk.gov.defra.mmocatchrecord.core.session.StubCurrentUserProvider
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordPullScheduler
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.DownloadedRecordsCleaner
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.NoOpCatchRecordPullScheduler
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.PendingSyncReconciler
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.OwedSubmissionNotificationClearer
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.SubmissionNotificationCanceller
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.ReferenceDataRefreshScheduler
 import uk.gov.defra.mmocatchrecord.feature.signin.domain.SessionRefreshResult
 import uk.gov.defra.mmocatchrecord.feature.signin.domain.SessionRefresher
@@ -38,7 +44,7 @@ private const val REFRESH_THROTTLE_MILLIS = 15 * 60 * 1000L
 
 /** Why Sign In is showing when the user did not ask for it; rendered by the Sign In screen. */
 enum class SignInNotice {
-    /** Sign-in succeeded but could not be saved on the device (ADR 0030). */
+    /** Sign-in succeeded but could not be saved on the device (ADR 0031). */
     SESSION_SAVE_FAILED,
 }
 
@@ -93,6 +99,9 @@ class SessionCoordinator
         private val pullScheduler: CatchRecordPullScheduler = NoOpCatchRecordPullScheduler,
         private val downloadedRecordsCleaner: DownloadedRecordsCleaner = DownloadedRecordsCleaner {},
         private val pendingSyncReconciler: PendingSyncReconciler = PendingSyncReconciler {},
+        private val notificationCanceller: SubmissionNotificationCanceller = SubmissionNotificationCanceller {},
+        private val owedNotificationClearer: OwedSubmissionNotificationClearer = OwedSubmissionNotificationClearer {},
+        private val currentUserProvider: CurrentUserProvider = StubCurrentUserProvider(),
         private val offlineGracePolicy: OfflineGracePolicy = OfflineGracePolicy(),
         private val connectivityObserver: ConnectivityObserver = NeverOnlineConnectivityObserver,
         private val sessionRefresher: SessionRefresher = SessionRefresher { SessionRefreshResult.TRANSIENT },
@@ -109,6 +118,9 @@ class SessionCoordinator
         private var writeFailureLatched = false
         private val refreshInFlight = AtomicBoolean(false)
         private val sessionGeneration = AtomicInteger(0)
+
+        // Serialises every step that changes the stored session, so a stale refresh cannot interleave with one.
+        private val sessionMutex = Mutex()
 
         @Volatile
         private var lastRefreshAttemptAtMillis: Long? = null
@@ -143,14 +155,7 @@ class SessionCoordinator
                     }
 
                 RootEvent.SignedOut ->
-                    launchInViewModelScope {
-                        // User intent to sign out always wins locally — a failed MSAL clear is logged,
-                        // never allowed to fail open (review fix 2.2).
-                        if (!signOutRepository.signOut()) {
-                            Timber.w("SessionCoordinator: native-auth sign-out failed; clearing app session anyway")
-                        }
-                        endSessionLocally()
-                    }
+                    launchInViewModelScope { sessionMutex.withLock { signOutAndEndSession() } }
 
                 RootEvent.AppResumed ->
                     launchInViewModelScope { refreshPhaseNow() }
@@ -190,10 +195,26 @@ class SessionCoordinator
             }
         }
 
-        private suspend fun cancelPullAndClearDownloadedRecordsSafely() {
+        // Deliberately broad: failing to identify the owner must never block sign-out.
+        @Suppress("TooGenericExceptionCaught")
+        private suspend fun currentOwnerKeySafely(): String? =
+            try {
+                currentUserProvider.currentOwnerKey()
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                Timber.w("SessionCoordinator: could not read owner key (%s)", error::class.simpleName)
+                null
+            }
+
+        private suspend fun runSignOutCleanupSafely(ownerKey: String?) {
             lastPullScheduledAtMillis = null
             runSignOutStepSafely("cancel record pull") { pullScheduler.cancelAll() }
             runSignOutStepSafely("clear downloaded records") { downloadedRecordsCleaner.clear() }
+            runSignOutStepSafely("cancel submission notification") { notificationCanceller.cancelSuccessNotification() }
+            if (ownerKey != null) {
+                runSignOutStepSafely("clear owed flags") { owedNotificationClearer.clearOwedFor(ownerKey) }
+            }
         }
 
         // Deliberately broad: a step failure is logged and never fails sign-in or sign-out.
@@ -212,7 +233,9 @@ class SessionCoordinator
         }
 
         /** Persists a sign-in; on a write failure signs out of MSAL and shows Sign In with a notice. */
-        private suspend fun recordSignedIn(): Boolean {
+        private suspend fun recordSignedIn(): Boolean = sessionMutex.withLock { recordSignedInLocked() }
+
+        private suspend fun recordSignedInLocked(): Boolean {
             // Sign-in is the only user-driven event that reaches the identity provider, so it alone may
             // refresh the online-verification timestamp the offline grace period is judged on.
             sessionGeneration.incrementAndGet()
@@ -238,10 +261,21 @@ class SessionCoordinator
             }
         }
 
+        /** Signs out of MSAL then ends the local session; the caller holds [sessionMutex]. */
+        private suspend fun signOutAndEndSession() {
+            // Read the owner before MSAL sign-out drops the cached account.
+            val ownerKey = currentOwnerKeySafely()
+            // User intent to sign out always wins locally; a failed MSAL clear is logged, never fails open.
+            if (!signOutRepository.signOut()) {
+                Timber.w("SessionCoordinator: native-auth sign-out failed; clearing app session anyway")
+            }
+            endSessionLocally(ownerKey)
+        }
+
         /** Ends the local session (sign-out or rejected refresh); drafts and queued submissions are untouched. */
-        private suspend fun endSessionLocally() {
+        private suspend fun endSessionLocally(ownerKey: String?) {
             sessionGeneration.incrementAndGet()
-            cancelPullAndClearDownloadedRecordsSafely()
+            runSignOutCleanupSafely(ownerKey)
             try {
                 sessionStore.clear()
             } catch (error: SessionWriteException) {
@@ -252,7 +286,7 @@ class SessionCoordinator
             updateState { it.copy(phase = RootPhase.SIGN_IN) }
         }
 
-        /** Decision table (ADR 0030): reads stored state only and never waits for the network. */
+        /** Decision table (ADR 0031): reads stored state only and never waits for the network. */
         private suspend fun refreshPhaseNow() {
             val lastAuthenticatedAtMillis = sessionStore.getLastAuthenticatedAtMillis()
             val graceDecision =
@@ -316,17 +350,11 @@ class SessionCoordinator
             result: SessionRefreshResult,
             generation: Int,
         ) {
-            // The session changed while the refresh was running (sign-out or new sign-in): drop the result.
-            if (generation != sessionGeneration.get()) return
-            when (result) {
-                SessionRefreshResult.REFRESHED -> recordVerifiedOnline()
-                SessionRefreshResult.REJECTED -> {
-                    if (!signOutRepository.signOut()) {
-                        Timber.w("SessionCoordinator: native-auth sign-out failed; clearing app session anyway")
-                    }
-                    endSessionLocally()
-                }
-                SessionRefreshResult.TRANSIENT -> Unit
+            if (result == SessionRefreshResult.TRANSIENT) return
+            // Re-checked under the lock so a sign-in or sign-out that finished meanwhile always wins.
+            sessionMutex.withLock {
+                if (generation != sessionGeneration.get()) return@withLock
+                if (result == SessionRefreshResult.REFRESHED) recordVerifiedOnline() else signOutAndEndSession()
             }
         }
 

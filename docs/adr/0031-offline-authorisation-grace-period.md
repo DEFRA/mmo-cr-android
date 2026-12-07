@@ -1,4 +1,4 @@
-# 0030 - Offline authorisation grace period
+# 0031 - Offline authorisation grace period
 
 ## Status
 
@@ -16,8 +16,9 @@ separate from the biometric app-lock timestamp so a local unlock can never exten
 ## Decision
 
 1. **Period.** 14 days by default, set per environment by `CR_APP_CFG_OFFLINE_GRACE_PERIOD_DAYS`, packaged
-   as `OFFLINE_GRACE_PERIOD_DAYS` (ADR 0024). Valid values are whole days from 1 to 90. A missing, blank,
-   non-numeric or out-of-range value uses 14 and logs one redacted warning naming only the key. The value is
+   as `OFFLINE_GRACE_PERIOD_DAYS` (ADR 0024). Valid values are whole days from 1 to 90. A missing key, a blank
+   value or a non-string JSON number silently uses 14. A present, non-empty value that is non-numeric or out of
+   range also uses 14 and logs one redacted warning naming only the key. The value is
    not checked at release time.
 2. **Boundary.** Exactly 14 days is still inside the window (`elapsed <= grace`); 14 days plus 1 ms is
    outside. This is an assumption to confirm identically with iOS.
@@ -74,3 +75,8 @@ separate from the biometric app-lock timestamp so a local unlock can never exten
 - The Welsh text for the "could not save your sign-in" notice is English pending human translation. A
   "session expired" notice is not built.
 - Parity checks against the DEV tenant and iOS (spec section 10.3) are outstanding.
+- The write-failure latch lives for the process only: after a restart the app can route to Home on stale
+  timestamps while offline. Online, the first refresh returns `NoAccount`, maps to `REJECTED` and corrects it.
+- Unverified: that MSAL `getCurrentAccount()` returns the account after the browser-fallback interactive
+  sign-in. If it does not, `NoAccount` maps to `REJECTED` and signs the user out; needs a DEV-tenant check of the
+  browser path.

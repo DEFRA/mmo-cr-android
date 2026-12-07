@@ -73,7 +73,7 @@
       "required": false,
       "log": true,
       "tracking": false,
-      "description": "Days a signed-in session may be used offline since the last online check (1-90, default 14; ADR 0030)."
+      "description": "Days a signed-in session may be used offline since the last online check (1-90, default 14; ADR 0031)."
     }
   }
 }

@@ -24,7 +24,7 @@ private val TRANSIENT_SERVICE_CODES =
     setOf(MsalServiceException.SERVICE_NOT_AVAILABLE, MsalServiceException.REQUEST_TIMEOUT)
 
 /**
- * Pure mapping of a silent-refresh failure onto [SilentRefreshOutcome] (ADR 0030), using exception types and
+ * Pure mapping of a silent-refresh failure onto [SilentRefreshOutcome] (ADR 0031), using exception types and
  * public error codes only. Never reads a message; unknown failures are transient so they never sign a user out.
  */
 internal fun classifyRefreshFailure(
