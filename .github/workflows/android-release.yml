@@ -1,4 +1,5 @@
 name: Android Release
+run-name: Android Release ${{ github.ref_name }} (dev ${{ inputs.dev }}, test ${{ inputs.test }}, prod ${{ inputs.prod }})
 
 on:
   # Run on a v* release tag (Use workflow from -> Tags). Each ticked app flows through its gated environments in order.
