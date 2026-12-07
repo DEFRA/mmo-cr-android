@@ -11,6 +11,7 @@ import com.microsoft.identity.nativeauth.INativeAuthPublicClientApplication
 import com.microsoft.identity.nativeauth.parameters.NativeAuthGetAccessTokenParameters
 import com.microsoft.identity.nativeauth.parameters.NativeAuthResetPasswordParameters
 import com.microsoft.identity.nativeauth.parameters.NativeAuthSignInParameters
+import com.microsoft.identity.nativeauth.statemachine.errors.GetAccessTokenError
 import com.microsoft.identity.nativeauth.statemachine.errors.ResetPasswordError
 import com.microsoft.identity.nativeauth.statemachine.errors.ResetPasswordSubmitPasswordError
 import com.microsoft.identity.nativeauth.statemachine.errors.SignInError
@@ -190,6 +191,39 @@ internal class MsalNativeAuthClient(
             }
         }
 
+    override suspend fun refreshSession(
+        scopes: List<String>,
+        forceRefresh: Boolean,
+    ): SilentRefreshOutcome =
+        withContext(ioDispatcher) {
+            try {
+                val account =
+                    (client().getCurrentAccount() as? GetAccountResult.AccountFound)?.resultValue
+                        ?: return@withContext SilentRefreshOutcome.NoAccount
+                val parameters =
+                    NativeAuthGetAccessTokenParameters().apply {
+                        this.scopes = scopes
+                        this.forceRefresh = forceRefresh
+                    }
+                // The token value is deliberately never read: only success or the failure class matters.
+                when (val result = account.getAccessToken(parameters)) {
+                    is GetAccessTokenResult.Complete -> SilentRefreshOutcome.Refreshed
+                    is GetAccessTokenError ->
+                        classifyRefreshFailure(result.exception, result.isBrowserRequired()).also(::logUnclassified)
+                    else -> SilentRefreshOutcome.Transient(UNMAPPED_REFRESH_RESULT)
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (thrown: Exception) {
+                Timber.w("refreshSession failed: %s", thrown.diagnosticTag())
+                classifyRefreshFailure(thrown, isBrowserRequired = false)
+            }
+        }
+
+    private fun logUnclassified(outcome: SilentRefreshOutcome) {
+        if (outcome is SilentRefreshOutcome.Transient) Timber.w("refreshSession transient: %s", outcome.safeDiagnostic)
+    }
+
     override suspend fun signOut(): Boolean =
         withContext(ioDispatcher) {
             try {
@@ -351,6 +385,7 @@ internal class MsalNativeAuthClient(
         const val INTERACTIVE_SIGN_IN_THREW = "native-auth client threw during interactive sign-in"
         const val NO_FOREGROUND_ACTIVITY = "no foreground activity for the interactive browser leg"
         const val MSAL_CONFIG_NOT_PROVISIONED = "MSAL config has no client_id/authorities for this stage"
+        const val UNMAPPED_REFRESH_RESULT = "unmapped native-auth refresh result"
         const val UNMAPPED_RESET_RESULT = "unmapped native-auth password reset result"
         const val UNEXPECTED_RESET_TOKEN = "password reset token did not belong to this step"
         const val RESET_START_THREW = "native-auth client threw starting password reset"

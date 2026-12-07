@@ -64,23 +64,32 @@ class DataStoreSessionStore(
     override suspend fun getLastAuthenticatedAtMillis(): Long? = read().lastAuthenticatedAtMillis
 
     override suspend fun recordAuthenticatedNow(nowMillis: Long) {
-        dataStore.updateData { it.copy(lastAuthenticatedAtMillis = nowMillis) }
+        write { it.copy(lastAuthenticatedAtMillis = nowMillis) }
     }
 
     override suspend fun getLastVerifiedOnlineAtMillis(): Long? = read().lastVerifiedOnlineAtMillis
 
     override suspend fun recordVerifiedOnlineNow(nowMillis: Long) {
-        dataStore.updateData { it.copy(lastVerifiedOnlineAtMillis = nowMillis) }
+        write { it.copy(lastVerifiedOnlineAtMillis = nowMillis) }
     }
 
     override suspend fun recordSignedInNow(nowMillis: Long) {
-        dataStore.updateData {
+        write {
             it.copy(lastAuthenticatedAtMillis = nowMillis, lastVerifiedOnlineAtMillis = nowMillis)
         }
     }
 
     override suspend fun clear() {
-        dataStore.updateData { SessionMetadata() }
+        write { SessionMetadata() }
+    }
+
+    /** Surfaces a storage failure as a typed [SessionWriteException] rather than a bare [IOException]. */
+    private suspend fun write(transform: suspend (SessionMetadata) -> SessionMetadata) {
+        try {
+            dataStore.updateData(transform)
+        } catch (error: IOException) {
+            throw SessionWriteException(error)
+        }
     }
 
     /** An unreadable file reads as "never authenticated", routing to sign-in rather than crashing on launch. */

@@ -88,6 +88,8 @@
     <string name="signin_error_password_blank">Rhowch eich cyfrinair.</string>
     <string name="signin_error_network">Nid oeddem yn gallu cysylltu â\'r gwasanaeth mewngofnodi. Gwiriwch eich cysylltiad a rhowch gynnig arall arni.</string>
     <string name="signin_error_generic">Aeth rhywbeth o\'i le. Rhowch gynnig arall ar fewngofnodi.</string>
+    <!-- TODO(translation): English text pending human Welsh translation -->
+    <string name="signin_error_session_save_failed">We could not save your sign-in on this device. Check that your device has free storage space, then try again.</string>
     <!-- Not professionally translated; follows the machine-assisted convention already used nearby. -->
     <string name="signin_error_verification_not_supported">Mae angen cam gwirio ar y cyfrif hwn nad yw\'r ap yn ei gefnogi eto. Cysylltwch â chymorth i gael help i fewngofnodi.</string>
     <!-- Not professionally translated; follows the machine-assisted convention already used nearby. -->

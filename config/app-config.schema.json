@@ -67,6 +67,13 @@
       "log": true,
       "tracking": false,
       "description": "Minutes a password reset code stays valid (1-60, default 5); shown to the user and used to tell an expired code from a wrong one (ADR 0027)."
+    },
+    "OFFLINE_GRACE_PERIOD_DAYS": {
+      "type": "string",
+      "required": false,
+      "log": true,
+      "tracking": false,
+      "description": "Days a signed-in session may be used offline since the last online check (1-90, default 14; ADR 0030)."
     }
   }
 }

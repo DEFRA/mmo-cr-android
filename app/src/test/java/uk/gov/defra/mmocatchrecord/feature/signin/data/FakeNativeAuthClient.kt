@@ -16,6 +16,8 @@ internal class FakeNativeAuthClient
         var accessTokenThrown: Throwable? = null,
         var currentAccountUserIdResult: String? = null,
         var signOutResult: Boolean = true,
+        var refreshOutcome: SilentRefreshOutcome = SilentRefreshOutcome.Refreshed,
+        var refreshThrown: Throwable? = null,
     ) : NativeAuthClient,
         NativePasswordResetClient {
         var lastUsername: String? = null
@@ -79,6 +81,24 @@ internal class FakeNativeAuthClient
             lastForceRefresh = forceRefresh
             accessTokenThrown?.let { throw it }
             return accessTokenResult
+        }
+
+        var refreshCallCount: Int = 0
+            private set
+        var lastRefreshScopes: List<String>? = null
+            private set
+        var lastRefreshForce: Boolean? = null
+            private set
+
+        override suspend fun refreshSession(
+            scopes: List<String>,
+            forceRefresh: Boolean,
+        ): SilentRefreshOutcome {
+            refreshCallCount++
+            lastRefreshScopes = scopes
+            lastRefreshForce = forceRefresh
+            refreshThrown?.let { throw it }
+            return refreshOutcome
         }
 
         override suspend fun signOut(): Boolean {

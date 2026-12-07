@@ -1,5 +1,6 @@
 package uk.gov.defra.mmocatchrecord.feature.signin.presentation
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -74,6 +75,7 @@ object SignInScreenTestTags {
     const val PASSWORD_FIELD = "signin_password_field"
     const val SUBMIT_ACTION = "signin_submit_action"
     const val ERROR_MESSAGE = "signin_error_message"
+    const val SESSION_NOTICE = "signin_session_notice"
     const val ACTIONS_GROUP = "signin_actions_group"
     const val LANGUAGE_TOGGLE = "signin_language_toggle"
     const val FORGOTTEN_PASSWORD = "signin_forgotten_password"
@@ -93,6 +95,7 @@ fun SignInScreen(
     languageViewModel: AppLanguageViewModel = hiltViewModel(),
     connectivityViewModel: ConnectivityViewModel = hiltViewModel(),
     onForgottenPassword: () -> Unit = {},
+    @StringRes sessionNoticeRes: Int? = null,
 ) {
     val state by viewModel.state.collectAsState()
     val currentLanguage by languageViewModel.language.collectAsState()
@@ -120,6 +123,7 @@ fun SignInScreen(
             onRecheckConnection = connectivityViewModel::recheck,
             onForgottenPassword = onForgottenPassword,
             contentPadding = innerPadding,
+            sessionNoticeRes = sessionNoticeRes,
         )
     }
 }
@@ -139,6 +143,7 @@ fun SignInContent(
     onRecheckConnection: () -> Unit = {},
     onForgottenPassword: () -> Unit = {},
     contentPadding: PaddingValues = PaddingValues(),
+    @StringRes sessionNoticeRes: Int? = null,
 ) {
     val scrollState = rememberScrollState()
     Box(modifier = modifier.fillMaxSize()) {
@@ -152,6 +157,7 @@ fun SignInContent(
             onBrowserNoticeShown = onBrowserNoticeShown,
             submitEnabled = !isOffline,
             onForgottenPassword = onForgottenPassword,
+            sessionNoticeRes = sessionNoticeRes,
             scrollState = scrollState,
             modifier = Modifier.padding(contentPadding),
         )
@@ -176,6 +182,7 @@ private fun SignInFormContent(
     onBrowserNoticeShown: () -> Unit,
     submitEnabled: Boolean,
     onForgottenPassword: () -> Unit,
+    @StringRes sessionNoticeRes: Int?,
     scrollState: ScrollState,
     modifier: Modifier = Modifier,
 ) {
@@ -198,6 +205,8 @@ private fun SignInFormContent(
             onUsernameChanged = onUsernameChanged,
             onPasswordChanged = onPasswordChanged,
         )
+
+        if (sessionNoticeRes != null) SessionNotice(sessionNoticeRes)
 
         SignInActionsSection(
             state = state,
@@ -472,6 +481,28 @@ private fun SignInActionsSection(
                     .testTag(SignInScreenTestTags.SUBMIT_ACTION),
         )
     }
+}
+
+/** Sign-in-needed notice with the same polite, non-focus-stealing announcement as an error (SC 4.1.3). */
+@Composable
+private fun SessionNotice(
+    @StringRes messageRes: Int,
+) {
+    val errorPrefix = stringResource(R.string.signin_error_prefix)
+    val notice = stringResource(messageRes)
+    Text(
+        text = notice,
+        color = MaterialTheme.colorScheme.error,
+        style = MaterialTheme.typography.bodyMedium,
+        modifier =
+            Modifier
+                .padding(bottom = Spacing.s)
+                .testTag(SignInScreenTestTags.SESSION_NOTICE)
+                .semantics {
+                    liveRegion = LiveRegionMode.Polite
+                    contentDescription = "$errorPrefix $notice"
+                },
+    )
 }
 
 @Preview(showBackground = true, backgroundColor = 0xFFFFFFFF)

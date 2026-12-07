@@ -1,10 +1,13 @@
 package uk.gov.defra.mmocatchrecord.core.root
 
 import app.cash.turbine.test
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -13,21 +16,29 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
+import uk.gov.defra.mmocatchrecord.core.connectivity.ConnectivityObserver
+import uk.gov.defra.mmocatchrecord.core.connectivity.FakeConnectivityObserver
 import uk.gov.defra.mmocatchrecord.core.security.BiometricReentryPolicy
 import uk.gov.defra.mmocatchrecord.core.security.FakeBiometricRepository
 import uk.gov.defra.mmocatchrecord.core.security.InMemoryBiometricPreferenceStore
 import uk.gov.defra.mmocatchrecord.core.security.InMemorySessionStore
+import uk.gov.defra.mmocatchrecord.core.security.OfflineGracePolicy
 import uk.gov.defra.mmocatchrecord.core.security.SessionStore
+import uk.gov.defra.mmocatchrecord.core.security.SessionWriteException
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordPullScheduler
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.DownloadedRecordsCleaner
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.PendingSyncReconciler
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.ReferenceDataRefreshScheduler
+import uk.gov.defra.mmocatchrecord.feature.signin.domain.SessionRefreshResult
+import uk.gov.defra.mmocatchrecord.feature.signin.domain.SessionRefresher
 import uk.gov.defra.mmocatchrecord.feature.signin.domain.SignOutRepository
+import java.util.concurrent.TimeUnit
 
 /**
  * [SessionCoordinator] tests using fakes (no Android framework dependencies needed) + coroutines-test,
  * asserting [RootPhase] transitions emitted on its [kotlinx.coroutines.flow.StateFlow].
  */
+@Suppress("LargeClass")
 @OptIn(ExperimentalCoroutinesApi::class)
 class SessionCoordinatorTests {
     private lateinit var mainDispatcher: TestDispatcher
@@ -56,6 +67,9 @@ class SessionCoordinatorTests {
         reconciler: PendingSyncReconciler = PendingSyncReconciler {},
         clock: () -> Long = { 0L },
         dispatcher: kotlinx.coroutines.CoroutineDispatcher = mainDispatcher,
+        offlineGracePolicy: OfflineGracePolicy = OfflineGracePolicy(),
+        connectivityObserver: ConnectivityObserver = FakeConnectivityObserver(initiallyOnline = false),
+        sessionRefresher: SessionRefresher = SessionRefresher { SessionRefreshResult.TRANSIENT },
     ) = SessionCoordinator(
         sessionStore = sessionStore,
         biometricPreferenceStore = biometricPreferenceStore,
@@ -66,6 +80,9 @@ class SessionCoordinatorTests {
         pullScheduler = pullScheduler,
         downloadedRecordsCleaner = cleaner,
         pendingSyncReconciler = reconciler,
+        offlineGracePolicy = offlineGracePolicy,
+        connectivityObserver = connectivityObserver,
+        sessionRefresher = sessionRefresher,
         clock = clock,
         dispatcher = dispatcher,
     )
@@ -131,6 +148,7 @@ class SessionCoordinatorTests {
             val dispatcher = StandardTestDispatcher(testScheduler)
             val sessionStore = InMemorySessionStore()
             sessionStore.recordAuthenticatedNow(0L)
+            sessionStore.recordVerifiedOnlineNow(0L)
             val biometricPreferenceStore = InMemoryBiometricPreferenceStore(initiallyEnabled = true)
             val coordinator =
                 buildCoordinator(
@@ -153,6 +171,7 @@ class SessionCoordinatorTests {
             val dispatcher = StandardTestDispatcher(testScheduler)
             val sessionStore = InMemorySessionStore()
             sessionStore.recordAuthenticatedNow(0L)
+            sessionStore.recordVerifiedOnlineNow(0L)
             val biometricPreferenceStore = InMemoryBiometricPreferenceStore(initiallyEnabled = true)
             var now = 120_000L
             val coordinator =
@@ -180,6 +199,7 @@ class SessionCoordinatorTests {
             val dispatcher = StandardTestDispatcher(testScheduler)
             val sessionStore = InMemorySessionStore()
             sessionStore.recordAuthenticatedNow(0L)
+            sessionStore.recordVerifiedOnlineNow(0L)
             val biometricPreferenceStore = InMemoryBiometricPreferenceStore(initiallyEnabled = true)
             val failingBiometricRepository =
                 FakeBiometricRepository(
@@ -380,6 +400,7 @@ class SessionCoordinatorTests {
             val dispatcher = StandardTestDispatcher(testScheduler)
             val sessionStore = InMemorySessionStore()
             sessionStore.recordAuthenticatedNow(0L)
+            sessionStore.recordVerifiedOnlineNow(0L)
             val biometricPreferenceStore = InMemoryBiometricPreferenceStore(initiallyEnabled = true)
             val scheduler = FakeReferenceDataRefreshScheduler()
             val coordinator =
@@ -593,6 +614,499 @@ class SessionCoordinatorTests {
 
             assertNull(sessionStore.getLastAuthenticatedAtMillis())
         }
+
+    // region offline grace period (ADR 0030): decision-table rows
+
+    private fun TestScope.phaseFor(
+        verifiedAt: Long?,
+        biometricEnabled: Boolean = false,
+        lastAuthenticatedAt: Long = NOW,
+        policy: OfflineGracePolicy = OfflineGracePolicy(),
+    ): RootPhase {
+        val coordinator =
+            buildCoordinator(
+                sessionStore = InMemorySessionStore(lastAuthenticatedAt, verifiedAt),
+                biometricPreferenceStore = InMemoryBiometricPreferenceStore(initiallyEnabled = biometricEnabled),
+                reentryPolicy = BiometricReentryPolicy(reentryTimeoutMillis = 60_000L),
+                clock = { NOW },
+                dispatcher = StandardTestDispatcher(testScheduler),
+                offlineGracePolicy = policy,
+            )
+        advanceUntilIdle()
+        return coordinator.state.value.phase
+    }
+
+    @Test
+    fun `offline verified 13 days ago stays signed in`() =
+        runTest { assertEquals(RootPhase.HOME, phaseFor(NOW - days(13))) }
+
+    @Test
+    fun `offline verified exactly 14 days ago stays signed in`() =
+        runTest { assertEquals(RootPhase.HOME, phaseFor(NOW - days(14))) }
+
+    @Test
+    fun `offline verified 14 days and one second ago needs sign in`() =
+        runTest { assertEquals(RootPhase.SIGN_IN, phaseFor(NOW - days(14) - 1_000L)) }
+
+    @Test
+    fun `a session that was never verified online needs sign in`() =
+        runTest { assertEquals(RootPhase.SIGN_IN, phaseFor(null)) }
+
+    @Test
+    fun `a stored verification time in the future needs sign in`() =
+        runTest { assertEquals(RootPhase.SIGN_IN, phaseFor(NOW + 1L)) }
+
+    @Test
+    fun `biometric lock is offered only inside the grace period`() =
+        runTest {
+            val staleAuth = NOW - 120_000L
+            assertEquals(RootPhase.APP_LOCK, phaseFor(NOW - days(1), true, staleAuth))
+            assertEquals(RootPhase.SIGN_IN, phaseFor(NOW - days(15), true, staleAuth))
+        }
+
+    @Test
+    fun `a configured grace period of 7 days is applied`() =
+        runTest {
+            val seven = OfflineGracePolicy(days(7))
+            assertEquals(RootPhase.HOME, phaseFor(NOW - days(6), policy = seven))
+            assertEquals(RootPhase.SIGN_IN, phaseFor(NOW - days(8), policy = seven))
+        }
+
+    @Test
+    fun `expiry keeps the stored session so only a rejection or sign-out clears it`() =
+        runTest {
+            val store = InMemorySessionStore(NOW, NOW - days(20))
+            val signOut = FakeSignOutRepository()
+            buildCoordinator(
+                sessionStore = store,
+                signOutRepository = signOut,
+                clock = { NOW },
+                dispatcher = StandardTestDispatcher(testScheduler),
+            )
+            advanceUntilIdle()
+
+            assertEquals(NOW, store.getLastAuthenticatedAtMillis())
+            assertEquals(NOW - days(20), store.getLastVerifiedOnlineAtMillis())
+            assertEquals(0, signOut.signOutCallCount)
+        }
+
+    // endregion
+
+    // region background silent refresh
+
+    private class RefreshHarness(
+        val store: SessionStore,
+        val connectivity: FakeConnectivityObserver,
+        val refresher: ScriptedRefresher,
+        val signOut: FakeSignOutRepository,
+        val cleaner: CountingCleaner,
+        var now: Long,
+    )
+
+    private class ScriptedRefresher(
+        var result: SessionRefreshResult = SessionRefreshResult.REFRESHED,
+        var gate: CompletableDeferred<Unit>? = null,
+        var thrown: Throwable? = null,
+    ) : SessionRefresher {
+        var calls = 0
+
+        override suspend fun refresh(): SessionRefreshResult {
+            calls++
+            gate?.await()
+            thrown?.let { throw it }
+            return result
+        }
+    }
+
+    private class CountingCleaner : DownloadedRecordsCleaner {
+        var clears = 0
+
+        override suspend fun clear() {
+            clears++
+        }
+    }
+
+    private fun TestScope.refreshHarness(
+        verifiedAt: Long? = NOW - days(1),
+        online: Boolean = true,
+        refresher: ScriptedRefresher = ScriptedRefresher(),
+        store: SessionStore = InMemorySessionStore(NOW, verifiedAt),
+        pendingReconciler: PendingSyncReconciler = PendingSyncReconciler {},
+    ): Pair<SessionCoordinator, RefreshHarness> {
+        val harness =
+            RefreshHarness(
+                store,
+                FakeConnectivityObserver(online),
+                refresher,
+                FakeSignOutRepository(),
+                CountingCleaner(),
+                NOW,
+            )
+        val coordinator =
+            buildCoordinator(
+                sessionStore = store,
+                signOutRepository = harness.signOut,
+                cleaner = harness.cleaner,
+                reconciler = pendingReconciler,
+                clock = { harness.now },
+                dispatcher = StandardTestDispatcher(testScheduler),
+                connectivityObserver = harness.connectivity,
+                sessionRefresher = refresher,
+            )
+        advanceUntilIdle()
+        return coordinator to harness
+    }
+
+    @Test
+    fun `online refresh success resets the offline clock without changing the phase`() =
+        runTest {
+            val (coordinator, h) = refreshHarness()
+
+            assertEquals(1, h.refresher.calls)
+            assertEquals(NOW, h.store.getLastVerifiedOnlineAtMillis())
+            assertEquals(RootPhase.HOME, coordinator.state.value.phase)
+        }
+
+    @Test
+    fun `the refresh is forced through the refresher and never awaited by the phase decision`() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            val (coordinator, h) = refreshHarness(refresher = ScriptedRefresher(gate = gate))
+
+            // The refresh is still suspended, yet the decision has already been emitted.
+            assertEquals(RootPhase.HOME, coordinator.state.value.phase)
+            assertEquals(NOW - days(1), h.store.getLastVerifiedOnlineAtMillis())
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(NOW, h.store.getLastVerifiedOnlineAtMillis())
+        }
+
+    @Test
+    fun `a rejected refresh signs out locally and shows sign in`() =
+        runTest {
+            val reconcile = CountingReconciler()
+            val (coordinator, h) =
+                refreshHarness(
+                    refresher = ScriptedRefresher(SessionRefreshResult.REJECTED),
+                    pendingReconciler = reconcile,
+                )
+
+            assertEquals(RootPhase.SIGN_IN, coordinator.state.value.phase)
+            assertEquals(1, h.signOut.signOutCallCount)
+            assertNull(h.store.getLastAuthenticatedAtMillis())
+            assertNull(h.store.getLastVerifiedOnlineAtMillis())
+            // Only the server-copy downloads are cleared; drafts and the submission queue are never touched.
+            assertEquals(1, h.cleaner.clears)
+            assertEquals(0, reconcile.calls)
+        }
+
+    @Test
+    fun `a transient refresh failure changes neither the clock nor the phase`() =
+        runTest {
+            val (coordinator, h) = refreshHarness(refresher = ScriptedRefresher(SessionRefreshResult.TRANSIENT))
+
+            assertEquals(NOW - days(1), h.store.getLastVerifiedOnlineAtMillis())
+            assertEquals(RootPhase.HOME, coordinator.state.value.phase)
+            assertEquals(0, h.signOut.signOutCallCount)
+        }
+
+    @Test
+    fun `an unexpected refresher exception is transient and never ends the session`() =
+        runTest {
+            val (coordinator, h) = refreshHarness(refresher = ScriptedRefresher(thrown = IllegalStateException("boom")))
+
+            assertEquals(RootPhase.HOME, coordinator.state.value.phase)
+            assertEquals(NOW - days(1), h.store.getLastVerifiedOnlineAtMillis())
+            assertEquals(0, h.signOut.signOutCallCount)
+        }
+
+    @Test
+    fun `offline never calls the refresher`() =
+        runTest {
+            val (coordinator, h) = refreshHarness(online = false)
+
+            coordinator.dispatch(RootEvent.AppResumed)
+            advanceUntilIdle()
+
+            assertEquals(0, h.refresher.calls)
+            assertEquals(RootPhase.HOME, coordinator.state.value.phase)
+        }
+
+    @Test
+    fun `online but already past the window shows sign in without promoting through a refresh`() =
+        runTest {
+            val (coordinator, h) = refreshHarness(verifiedAt = NOW - days(15))
+
+            assertEquals(RootPhase.SIGN_IN, coordinator.state.value.phase)
+            assertEquals(0, h.refresher.calls)
+        }
+
+    @Test
+    fun `launch plus resume while a refresh is in flight makes a single call`() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            val (coordinator, h) = refreshHarness(refresher = ScriptedRefresher(gate = gate))
+
+            coordinator.dispatch(RootEvent.AppResumed)
+            advanceUntilIdle()
+            assertEquals(1, h.refresher.calls)
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(1, h.refresher.calls)
+        }
+
+    @Test
+    fun `refreshes are throttled to one per 15 minutes`() =
+        runTest {
+            val (coordinator, h) = refreshHarness()
+
+            h.now += TimeUnit.MINUTES.toMillis(14)
+            coordinator.dispatch(RootEvent.AppResumed)
+            advanceUntilIdle()
+            assertEquals(1, h.refresher.calls)
+
+            h.now += TimeUnit.MINUTES.toMillis(1)
+            coordinator.dispatch(RootEvent.AppResumed)
+            advanceUntilIdle()
+            assertEquals(2, h.refresher.calls)
+        }
+
+    @Test
+    fun `a refresh result that arrives after sign-out is discarded`() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            val (coordinator, h) = refreshHarness(refresher = ScriptedRefresher(gate = gate))
+
+            coordinator.dispatch(RootEvent.SignedOut)
+            advanceUntilIdle()
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(RootPhase.SIGN_IN, coordinator.state.value.phase)
+            assertNull(h.store.getLastVerifiedOnlineAtMillis())
+            assertEquals(1, h.signOut.signOutCallCount)
+        }
+
+    @Test
+    fun `biometric unlock never records an online verification`() =
+        runTest {
+            val store = CountingSessionStore(InMemorySessionStore(0L, NOW - days(1)))
+            val coordinator =
+                buildCoordinator(
+                    sessionStore = store,
+                    biometricPreferenceStore = InMemoryBiometricPreferenceStore(initiallyEnabled = true),
+                    reentryPolicy = BiometricReentryPolicy(reentryTimeoutMillis = 60_000L),
+                    clock = { NOW },
+                    dispatcher = StandardTestDispatcher(testScheduler),
+                    connectivityObserver = FakeConnectivityObserver(initiallyOnline = true),
+                )
+            advanceUntilIdle()
+            assertEquals(RootPhase.APP_LOCK, coordinator.state.value.phase)
+
+            coordinator.dispatch(RootEvent.BiometricUnlockRequested)
+            advanceUntilIdle()
+
+            assertEquals(RootPhase.HOME, coordinator.state.value.phase)
+            assertEquals(0, store.verifiedOnlineWrites)
+        }
+
+    // endregion
+
+    // region session-write failure (ADR 0030)
+
+    private fun TestScope.failingCoordinator(
+        store: FailingSessionStore,
+        signOut: FakeSignOutRepository = FakeSignOutRepository(),
+        refreshScheduler: FakeReferenceDataRefreshScheduler = FakeReferenceDataRefreshScheduler(),
+        pull: RecordingPullScheduler = RecordingPullScheduler(),
+        connectivity: ConnectivityObserver = FakeConnectivityObserver(initiallyOnline = false),
+        refresher: SessionRefresher = SessionRefresher { SessionRefreshResult.TRANSIENT },
+    ) = buildCoordinator(
+        sessionStore = store,
+        signOutRepository = signOut,
+        referenceDataRefreshScheduler = refreshScheduler,
+        pullScheduler = pull,
+        biometricPreferenceStore = InMemoryBiometricPreferenceStore(initiallyEnabled = true),
+        reentryPolicy = BiometricReentryPolicy(reentryTimeoutMillis = 60_000L),
+        clock = { NOW },
+        dispatcher = StandardTestDispatcher(testScheduler),
+        connectivityObserver = connectivity,
+        sessionRefresher = refresher,
+    )
+
+    @Test
+    fun `a sign-in write failure shows sign in with a notice and schedules nothing`() =
+        runTest {
+            val store = FailingSessionStore(failSignedIn = true)
+            val signOut = FakeSignOutRepository()
+            val refreshScheduler = FakeReferenceDataRefreshScheduler()
+            val pull = RecordingPullScheduler()
+            val coordinator = failingCoordinator(store, signOut, refreshScheduler, pull)
+            advanceUntilIdle()
+
+            coordinator.dispatch(RootEvent.SignedIn)
+            advanceUntilIdle()
+
+            assertEquals(RootPhase.SIGN_IN, coordinator.state.value.phase)
+            assertEquals(SignInNotice.SESSION_SAVE_FAILED, coordinator.state.value.signInNotice)
+            assertEquals(1, signOut.signOutCallCount)
+            assertEquals(0, refreshScheduler.scheduleCallCount)
+            assertEquals(0, pull.nowCount)
+        }
+
+    @Test
+    fun `the save-failed notice survives a resume and clears on the next successful sign-in`() =
+        runTest {
+            val store = FailingSessionStore(failSignedIn = true)
+            val coordinator = failingCoordinator(store)
+            advanceUntilIdle()
+            coordinator.dispatch(RootEvent.SignedIn)
+            advanceUntilIdle()
+
+            coordinator.dispatch(RootEvent.AppResumed)
+            advanceUntilIdle()
+            assertEquals(SignInNotice.SESSION_SAVE_FAILED, coordinator.state.value.signInNotice)
+
+            store.failSignedIn = false
+            coordinator.dispatch(RootEvent.SignedIn)
+            advanceUntilIdle()
+
+            assertEquals(RootPhase.HOME, coordinator.state.value.phase)
+            assertNull(coordinator.state.value.signInNotice)
+        }
+
+    @Test
+    fun `a failed clear on sign-out still shows sign in and stays there for the process`() =
+        runTest {
+            val store = FailingSessionStore(failClear = true)
+            store.delegate.recordSignedInNow(NOW)
+            val coordinator = failingCoordinator(store)
+            advanceUntilIdle()
+            assertEquals(RootPhase.HOME, coordinator.state.value.phase)
+
+            coordinator.dispatch(RootEvent.SignedOut)
+            advanceUntilIdle()
+            coordinator.dispatch(RootEvent.AppResumed)
+            advanceUntilIdle()
+
+            assertEquals(RootPhase.SIGN_IN, coordinator.state.value.phase)
+            assertEquals(NOW, store.delegate.getLastAuthenticatedAtMillis())
+        }
+
+    @Test
+    fun `a failed biometric write stays on the app lock`() =
+        runTest {
+            val store = FailingSessionStore(failAuthenticated = true)
+            store.delegate.recordSignedInNow(NOW - 120_000L)
+            val coordinator = failingCoordinator(store)
+            advanceUntilIdle()
+            assertEquals(RootPhase.APP_LOCK, coordinator.state.value.phase)
+
+            coordinator.dispatch(RootEvent.BiometricUnlockRequested)
+            advanceUntilIdle()
+
+            assertEquals(RootPhase.APP_LOCK, coordinator.state.value.phase)
+        }
+
+    @Test
+    fun `a failed online-verification write keeps the phase but is not trusted afterwards`() =
+        runTest {
+            val store = FailingSessionStore(failVerified = true)
+            store.delegate.recordSignedInNow(NOW - days(1))
+            store.delegate.recordAuthenticatedNow(NOW - 1_000L)
+            val coordinator =
+                failingCoordinator(
+                    store,
+                    connectivity = FakeConnectivityObserver(initiallyOnline = true),
+                    refresher = SessionRefresher { SessionRefreshResult.REFRESHED },
+                )
+            advanceUntilIdle()
+            assertEquals(RootPhase.HOME, coordinator.state.value.phase)
+
+            coordinator.dispatch(RootEvent.AppResumed)
+            advanceUntilIdle()
+
+            assertEquals(RootPhase.SIGN_IN, coordinator.state.value.phase)
+        }
+
+    @Test
+    fun `a rejected refresh whose clear fails still forces sign in`() =
+        runTest {
+            val store = FailingSessionStore(failClear = true)
+            store.delegate.recordSignedInNow(NOW - days(1))
+            val coordinator =
+                failingCoordinator(
+                    store,
+                    connectivity = FakeConnectivityObserver(initiallyOnline = true),
+                    refresher = SessionRefresher { SessionRefreshResult.REJECTED },
+                )
+            advanceUntilIdle()
+
+            assertEquals(RootPhase.SIGN_IN, coordinator.state.value.phase)
+            coordinator.dispatch(RootEvent.AppResumed)
+            advanceUntilIdle()
+            assertEquals(RootPhase.SIGN_IN, coordinator.state.value.phase)
+        }
+
+    // endregion
+
+    private fun days(count: Long) = TimeUnit.DAYS.toMillis(count)
+
+    private companion object {
+        const val NOW = 2_000_000_000_000L
+    }
+}
+
+private class CountingReconciler : PendingSyncReconciler {
+    var calls = 0
+
+    override suspend fun reconcile() {
+        calls++
+    }
+}
+
+private class CountingSessionStore(
+    private val delegate: InMemorySessionStore,
+) : SessionStore by delegate {
+    var verifiedOnlineWrites = 0
+
+    override suspend fun recordVerifiedOnlineNow(nowMillis: Long) {
+        verifiedOnlineWrites++
+        delegate.recordVerifiedOnlineNow(nowMillis)
+    }
+}
+
+/** Throws [SessionWriteException] from the chosen write methods, as a full or unwritable disk would. */
+private class FailingSessionStore(
+    var failSignedIn: Boolean = false,
+    var failClear: Boolean = false,
+    var failAuthenticated: Boolean = false,
+    var failVerified: Boolean = false,
+    val delegate: InMemorySessionStore = InMemorySessionStore(),
+) : SessionStore by delegate {
+    private fun fail(): Nothing = throw SessionWriteException(java.io.IOException("disk full"))
+
+    override suspend fun recordSignedInNow(nowMillis: Long) {
+        if (failSignedIn) fail()
+        delegate.recordSignedInNow(nowMillis)
+    }
+
+    override suspend fun clear() {
+        if (failClear) fail()
+        delegate.clear()
+    }
+
+    override suspend fun recordAuthenticatedNow(nowMillis: Long) {
+        if (failAuthenticated) fail()
+        delegate.recordAuthenticatedNow(nowMillis)
+    }
+
+    override suspend fun recordVerifiedOnlineNow(nowMillis: Long) {
+        if (failVerified) fail()
+        delegate.recordVerifiedOnlineNow(nowMillis)
+    }
 }
 
 private open class InMemorySessionStoreProbe(

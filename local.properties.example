@@ -26,6 +26,8 @@ crAppCfg.MSAL_AUTHORITY_URL=https://<tenant>.ciamlogin.com/<tenant>.onmicrosoft.
 crAppCfg.MSAL_REDIRECT_URI=msauth://mmo.catchrecording.android.debug/<url-encoded-signature-hash>
 # Optional: minutes a password-reset code stays valid (1-60, default 5); drives the expired-vs-incorrect message.
 # crAppCfg.RESET_CODE_LIFETIME_MINUTES=5
+# Optional: days a session may be used offline since the last online check (1-90, default 14).
+# crAppCfg.OFFLINE_GRACE_PERIOD_DAYS=14
 
 # --- Offline / UI work without Entra: use these instead of the auth and Entra values above ---
 # crAppCfg.USE_STUB_AUTH=true

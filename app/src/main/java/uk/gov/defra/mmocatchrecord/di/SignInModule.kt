@@ -10,10 +10,13 @@ import uk.gov.defra.mmocatchrecord.core.android.CurrentActivityProvider
 import uk.gov.defra.mmocatchrecord.core.config.AppConfiguration
 import uk.gov.defra.mmocatchrecord.feature.signin.data.FakeSignInRepository
 import uk.gov.defra.mmocatchrecord.feature.signin.data.MsalNativeAuthClient
+import uk.gov.defra.mmocatchrecord.feature.signin.data.MsalSessionRefresher
 import uk.gov.defra.mmocatchrecord.feature.signin.data.MsalSignInRepository
 import uk.gov.defra.mmocatchrecord.feature.signin.data.NativeAuthClient
 import uk.gov.defra.mmocatchrecord.feature.signin.data.NativePasswordResetClient
 import uk.gov.defra.mmocatchrecord.feature.signin.data.NoOpSignInStageObserver
+import uk.gov.defra.mmocatchrecord.feature.signin.domain.SessionRefreshResult
+import uk.gov.defra.mmocatchrecord.feature.signin.domain.SessionRefresher
 import uk.gov.defra.mmocatchrecord.feature.signin.domain.SignInRepository
 import uk.gov.defra.mmocatchrecord.feature.signin.domain.SignInStageObserver
 import uk.gov.defra.mmocatchrecord.feature.signin.domain.SignOutRepository
@@ -68,4 +71,28 @@ object SignInModule {
     @Singleton
     internal fun provideSignOutRepository(signInRepository: SignInRepository): SignOutRepository =
         signInRepository as? SignOutRepository ?: SignOutRepository { true }
+
+    /** Real MSAL only when sign-in is real; stub/fake builds have no session to verify, so stay transient. */
+    internal fun sessionRefresherFor(
+        useStubAuth: Boolean,
+        useFakeSignIn: Boolean,
+        nativeAuthClient: NativeAuthClient,
+    ): SessionRefresher =
+        if (useStubAuth || useFakeSignIn) {
+            SessionRefresher { SessionRefreshResult.TRANSIENT }
+        } else {
+            MsalSessionRefresher(nativeAuthClient)
+        }
+
+    @Provides
+    @Singleton
+    internal fun provideSessionRefresher(
+        appConfiguration: AppConfiguration,
+        nativeAuthClient: NativeAuthClient,
+    ): SessionRefresher =
+        sessionRefresherFor(
+            useStubAuth = appConfiguration.useStubAuth ?: false,
+            useFakeSignIn = appConfiguration.useFakeSignIn ?: false,
+            nativeAuthClient = nativeAuthClient,
+        )
 }

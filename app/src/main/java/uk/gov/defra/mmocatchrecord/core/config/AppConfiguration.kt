@@ -25,6 +25,8 @@ import javax.inject.Singleton
 private const val APP_CONFIG_ASSET = "mmocr_app_config.json"
 private const val DEFAULT_RESET_CODE_LIFETIME_MINUTES = 5
 private const val MAX_RESET_CODE_LIFETIME_MINUTES = 60
+private const val DEFAULT_OFFLINE_GRACE_PERIOD_DAYS = 14
+private const val MAX_OFFLINE_GRACE_PERIOD_DAYS = 90
 
 private data class PackagedAppConfig(
     val apiBaseUrl: String,
@@ -36,6 +38,7 @@ private data class PackagedAppConfig(
     val msalAuthorityUrl: String,
     val msalRedirectUri: String,
     val passwordResetCodeLifetimeMinutes: Int = DEFAULT_RESET_CODE_LIFETIME_MINUTES,
+    val offlineGracePeriodDays: Int = DEFAULT_OFFLINE_GRACE_PERIOD_DAYS,
 )
 
 /** Reads the packaged runtime configuration once and exposes validated reference-data settings. */
@@ -67,6 +70,9 @@ class AppConfiguration
         /** Reset-code lifetime shown in the hint and used to tell an expired code from a wrong one (ADR 0027). */
         fun passwordResetCodeLifetimeMinutes(): Int =
             config?.passwordResetCodeLifetimeMinutes ?: DEFAULT_RESET_CODE_LIFETIME_MINUTES
+
+        /** Days a session may be used offline since the last online check (1-90, default 14; ADR 0030). */
+        fun offlineGracePeriodDays(): Int = config?.offlineGracePeriodDays ?: DEFAULT_OFFLINE_GRACE_PERIOD_DAYS
 
         /** Base URL shared by every backend service; reference data hangs off it (see ReferenceDataServiceConfig). */
         fun requireApiBaseUrl(): String = ReferenceDataServiceConfig.requireApiBaseUrl(config?.apiBaseUrl.orEmpty())
@@ -133,6 +139,7 @@ class AppConfiguration
                 msalAuthorityUrl = root.optionalString("MSAL_AUTHORITY_URL"),
                 msalRedirectUri = root.optionalString("MSAL_REDIRECT_URI"),
                 passwordResetCodeLifetimeMinutes = root.resetCodeLifetimeMinutes(),
+                offlineGracePeriodDays = root.offlineGracePeriodDays(),
             )
         }
 
@@ -149,6 +156,16 @@ class AppConfiguration
                 .toIntOrNull()
                 ?.takeIf { it in 1..MAX_RESET_CODE_LIFETIME_MINUTES }
                 ?: DEFAULT_RESET_CODE_LIFETIME_MINUTES
+
+        /** Absent means the default; present but invalid also falls back, with one warning naming only the key. */
+        private fun JsonObject.offlineGracePeriodDays(): Int {
+            val raw = optionalString("OFFLINE_GRACE_PERIOD_DAYS")
+            val days = raw.toIntOrNull()?.takeIf { it in 1..MAX_OFFLINE_GRACE_PERIOD_DAYS }
+            if (days == null && containsKey("OFFLINE_GRACE_PERIOD_DAYS") && raw.isNotEmpty()) {
+                Timber.w("Packaged config OFFLINE_GRACE_PERIOD_DAYS invalid; using default")
+            }
+            return days ?: DEFAULT_OFFLINE_GRACE_PERIOD_DAYS
+        }
 
         private fun JsonObject.booleanOrFalse(key: String): Boolean =
             (this[key] as? JsonPrimitive)?.takeUnless(JsonPrimitive::isString)?.content == "true"

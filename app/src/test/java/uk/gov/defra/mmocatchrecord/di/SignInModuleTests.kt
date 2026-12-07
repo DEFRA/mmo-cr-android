@@ -3,6 +3,7 @@ package uk.gov.defra.mmocatchrecord.di
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,8 +15,10 @@ import uk.gov.defra.mmocatchrecord.core.android.CurrentActivityProvider
 import uk.gov.defra.mmocatchrecord.core.config.AppConfiguration
 import uk.gov.defra.mmocatchrecord.feature.signin.data.FakeSignInRepository
 import uk.gov.defra.mmocatchrecord.feature.signin.data.MsalNativeAuthClient
+import uk.gov.defra.mmocatchrecord.feature.signin.data.MsalSessionRefresher
 import uk.gov.defra.mmocatchrecord.feature.signin.data.MsalSignInRepository
 import uk.gov.defra.mmocatchrecord.feature.signin.data.NativeAuthClient
+import uk.gov.defra.mmocatchrecord.feature.signin.domain.SessionRefreshResult
 import uk.gov.defra.mmocatchrecord.feature.signin.domain.SignInStage
 
 /**
@@ -105,5 +108,38 @@ class SignInModuleTests {
         val signOutRepository = SignInModule.provideSignOutRepository(FakeSignInRepository())
 
         runBlocking { signOutRepository.signOut() }
+    }
+
+    @Test
+    fun `sessionRefresherFor uses MSAL only when sign-in is real`() {
+        val client = mock<NativeAuthClient>()
+
+        assertTrue(SignInModule.sessionRefresherFor(false, false, client) is MsalSessionRefresher)
+        assertTrue(SignInModule.sessionRefresherFor(true, false, client) !is MsalSessionRefresher)
+        assertTrue(SignInModule.sessionRefresherFor(false, true, client) !is MsalSessionRefresher)
+    }
+
+    @Test
+    fun `stub and fake sign-in builds refresh as transient so nothing resets or clears`() {
+        val client = mock<NativeAuthClient>()
+
+        runBlocking {
+            val stub = SignInModule.sessionRefresherFor(true, false, client)
+            val fake = SignInModule.sessionRefresherFor(false, true, client)
+            assertEquals(SessionRefreshResult.TRANSIENT, stub.refresh())
+            assertEquals(SessionRefreshResult.TRANSIENT, fake.refresh())
+        }
+    }
+
+    @Test
+    fun `provideSessionRefresher reads the packaged config`() {
+        val appConfiguration = mock<AppConfiguration>()
+        whenever(appConfiguration.useFakeSignIn).thenReturn(true)
+
+        val refresher = SignInModule.provideSessionRefresher(appConfiguration, mock<NativeAuthClient>())
+
+        assertTrue(refresher !is MsalSessionRefresher)
+        val real = SignInModule.provideSessionRefresher(mock<AppConfiguration>(), mock<NativeAuthClient>())
+        assertTrue(real is MsalSessionRefresher)
     }
 }

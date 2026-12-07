@@ -129,7 +129,7 @@ how long a field user may keep working offline. A grace period is enforced in ou
 never falsely reports a successful sign-in while offline. That field is deliberately **separate** from
 `lastAuthenticatedAtMillis` (which drives app-lock re-entry only): a local biometric unlock must never
 renew a remote authorisation decision, or the grace period could be extended indefinitely without the
-device ever going online. The PoC defaulted to 7 days; the value for this app is Q4 below.
+device ever going online. The PoC defaulted to 7 days; the period for this app (14 days, configurable) is decided in [ADR 0030](0030-offline-authorisation-grace-period.md).
 
 ## Consequences
 
@@ -169,7 +169,7 @@ device ever going online. The PoC defaulted to 7 days; the value for this app is
 | Q2 | Is self-service forgot-password in scope? | **Closed 2026-11-24** — in scope; built on the SDK's native reset (V1) per [ADR 0027](0027-self-service-password-reset-native-auth.md). |
 | Q3 | Is the token audienced to the gateway / central Authentication Service, and what is its app registration, Application ID URI, scope name(s) and user-ID/role/scope claim contract? | **Open — critical path.** Blocks the Phase 1 token spike and all real-token work. *Catch Recording Service Design* §23 still lists the gateway user ID/role/scope claim contract as an unresolved **backend** decision. |
 | Q3b | Do reference-data and catch-record share **one** audience, or are **two** access tokens needed? | **Open** — MSAL supports acquiring multiple access tokens, so two audiences are implementable, but it changes `TokenProvider` from one token to a per-service lookup. |
-| Q4 | Offline authorisation grace period | **Open** — PoC used 7 days; needs a product/security decision for field use. Evaluated against `lastVerifiedOnlineAtMillis` only. **Dependency: "surface and handle session-write failure" must close first** — see below. |
+| Q4 | Offline authorisation grace period | **Closed → [ADR 0030](0030-offline-authorisation-grace-period.md)** — 14 days by default, configurable through `OFFLINE_GRACE_PERIOD_DAYS`, evaluated against `lastVerifiedOnlineAtMillis` only. Implemented; DEV-tenant parity checks still pending. |
 | Q5 | Which custom attributes does the sign-up user flow collect? | **Open** — the client renders them dynamically, so this does not block code, but it does affect UX and testing. |
 | Q6 | Does the app need role/permission authorisation from token claims? | **Open** — the PoC models authentication state only, with no concept of roles. Overlaps Q3's claim contract. |
 | Q7 | Is there a separate TEST/PROD External ID tenant? | **Open** — only a DEV tenant is documented. Affects the flavor matrix. |
@@ -180,6 +180,8 @@ device ever going online. The PoC defaulted to 7 days; the value for this app is
 ## Known gaps carried from the first implementation slice (2026-11-03)
 
 ### Session-write failure must be surfaced and handled (blocks Q4)
+
+> **Resolved (implemented, ADR 0030).** Writes now throw a typed `SessionWriteException`; `SessionCoordinator` shows Sign In with a notice, signs out of MSAL best-effort and distrusts stored timestamps for the rest of the process. The text below is the original problem statement.
 
 `DataStoreSessionStore` reads fail safe: a read `IOException` emits an empty `SessionMetadata`, which means
 "never authenticated" and routes the user to sign-in. That is the secure default.
@@ -203,6 +205,8 @@ silently-failed write becomes a security-relevant correctness bug — the user e
 they should have lost, or loses access they are entitled to.
 
 ### `recordVerifiedOnlineNow` has no production call site
+
+> **Resolved (implemented, ADR 0030).** `SessionCoordinator` now calls it after a successful background silent refresh (`SessionRefresher`). The biometric path still never calls it. The text below is the original note.
 
 The method is deliberately unreferenced in `app/src/main`. It is the forward half of the two-timestamp
 split: the silent-refresh / token-acquisition path that will call it does not land until the MSAL slice
