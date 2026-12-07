@@ -25,12 +25,12 @@ module CrRelease
     "dev" => { app: :dev, track: "internal", channel: 1 },
     "test" => { app: :test, track: "internal", channel: 2 },
     "perf-test" => { app: :test, track: "perf-test", channel: 1 },
-    "uat" => { app: :prod, track: "internal", channel: 2 },
-    "prep-prod" => { app: :prod, track: "prep-prod", channel: 1 }
+    "ext-test" => { app: :prod, track: "internal", channel: 2 },
+    "pre-prod" => { app: :prod, track: "pre-prod", channel: 1 }
   }.freeze
 
-  # Production promotes the versionCode already on the prep-prod track; it never uploads.
-  PRODUCTION = { app: :prod, from: "prep-prod", track: "production" }.freeze
+  # Production promotes the versionCode already on the pre-prod track; it never uploads.
+  PRODUCTION = { app: :prod, from: "pre-prod", track: "production" }.freeze
 
   DISTRIBUTIONS = %w[manual play].freeze
 

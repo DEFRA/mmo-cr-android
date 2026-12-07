@@ -89,17 +89,17 @@ it as a required check on `main`.
 - Trigger: `workflow_dispatch` on a `v*` tag with boolean inputs `dev`, `test`, `prod` (default true) and
   `distribution` (`manual` | `play`, default `play`). `permissions: contents: read`; `concurrency` with
   `cancel-in-progress: false`.
-- Jobs: `compile` (no Environment) → `dev` → `test` → `perf-test` → `uat` → `prep-prod` → `production`.
+- Jobs: `compile` (no Environment) → `dev` → `test` → `perf-test` → `ext-test` → `pre-prod` → `production`.
   Each Environment job runs only if `compile` succeeded, its input is true and the previous job succeeded or
-  was skipped; `perf-test` needs `test` = success, `prep-prod` needs `uat` = success, `production` needs
-  `prep-prod` = success. There is **no go-live job** (Publish changes is a manual Play Console click).
+  was skipped; `perf-test` needs `test` = success, `pre-prod` needs `ext-test` = success, `production` needs
+  `pre-prod` = success. There is **no go-live job** (Publish changes is a manual Play Console click).
   - `compile`: validate the tag, `bundle exec fastlane compile_release` (one unsigned, config-free
     `bundleRelease` + the `release-tools` CLI), upload the `release-base` artifact (35 days).
   - Environment jobs: download `release-base`, `bundle exec fastlane release_environment env:… distribution:…`
     (repackage → sign → check `UPLOAD_CERT_SHA256` → `release-tools verify` → upload, or keep the AAB as a
     7-day artifact in `manual` mode), then `cleanup-signing-assets.sh` with `if: always()`.
   - `production`: `bundle exec fastlane promote_production distribution:…` — promotes the versionCode already
-    on `prep-prod`; never uploads.
+    on `pre-prod`; never uploads.
 - Version from `version.properties`: N = `VERSION_CODE` (≤ 9999), uploaded code = `channel × 10 000 + N`,
   tag `v<VERSION_NAME>-BUILD_<N>` created by `android-ci.yml` on `main` only. Do **not** query the Play API to
   choose a version. `GIT_COMMIT_SHA` is traceability only.
@@ -108,22 +108,22 @@ it as a required check on `main`.
 
 ### 5. Fastlane
 - **Lanes** (`fastlane/lanes/*.rb`, logic in `fastlane/lib/cr_release/`): `lint`, `build`, `test`,
-  `instrumented_test` (CI); `compile_release`; `release_environment env:<dev|test|perf-test|uat|prep-prod>
+  `instrumented_test` (CI); `compile_release`; `release_environment env:<dev|test|perf-test|ext-test|pre-prod>
   distribution:<manual|play>`; `promote_production distribution:<manual|play>`; private
   `package_environment` and `sign_bundle`.
 - **Play access** is `CrRelease::PlayPublisher` over the Google Play Developer API (`supply` cannot set
   `changesInReviewBehavior`): `version_codes`, `upload`, `promote`. Non-internal commits use
   `ERROR_IF_IN_REVIEW`; the edit is always deleted on failure; re-runs are idempotent.
 - **Signing:** Play App Signing holds the app signing key; CI holds only the **upload key** (non-prod key for
-  dev/test/perf-test, Prod key for uat/prep-prod). Decode the base64 keystore into a 0600 temporary file,
+  dev/test/perf-test, Prod key for ext-test/pre-prod). Decode the base64 keystore into a 0600 temporary file,
   sign with `jarsigner` (passwords via `-storepass:env`), check the certificate against
   `UPLOAD_CERT_SHA256`, delete the keystore at job end. Never commit signing assets.
 
 ### 6. GitHub Environments & secrets
-- Create **six** Environments — `dev` (ungated), `test`, `perf-test`, `uat`, `prep-prod`, `production` —
+- Create **six** Environments — `dev` (ungated), `test`, `perf-test`, `ext-test`, `pre-prod`, `production` —
   each gated (except `dev`) by **required reviewers** with self-review prevented, deployments allowed only
   from `v*` tags.
-- Packaging Environments (`dev`, `test`, `perf-test`, `uat`, `prep-prod`): secrets `UPLOAD_KEYSTORE_BASE64`,
+- Packaging Environments (`dev`, `test`, `perf-test`, `ext-test`, `pre-prod`): secrets `UPLOAD_KEYSTORE_BASE64`,
   `UPLOAD_KEYSTORE_PASSWORD`, `UPLOAD_KEY_ALIAS`, `UPLOAD_KEY_PASSWORD`, `PLAY_SERVICE_ACCOUNT_JSON`;
   variables `CR_APP_CFG_API_BASE_URL`, `CR_APP_CFG_USE_STUB_AUTH`, `CR_APP_CFG_USE_FAKE_SIGN_IN`,
   `CR_APP_CFG_MSAL_*` (Entra, ADR 0019), `UPLOAD_CERT_SHA256`. `production` needs

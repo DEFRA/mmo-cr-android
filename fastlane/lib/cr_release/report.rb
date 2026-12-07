@@ -11,7 +11,7 @@ module CrRelease
 
     def manual_checklist(env_key:, package:, track:, aab:)
       steps = ["Play Console > app #{package} > track #{track}: create a release and upload #{aab}"]
-      steps << "After Google review: Publish changes for sanity testers" if env_key == "prep-prod"
+      steps << "After Google review: Publish changes for sanity testers" if env_key == "pre-prod"
       steps << "This track publishes automatically after review" if env_key == "perf-test"
       steps
     end

@@ -13,7 +13,7 @@ on:
         type: boolean
         default: true
       prod:
-        description: "Release the Prod app (uat, prep-prod, production)"
+        description: "Release the Prod app (ext-test, pre-prod, production)"
         type: boolean
         default: true
       distribution:
@@ -281,14 +281,14 @@ jobs:
         if: ${{ always() }}
         run: bash .github/workflows/scripts/cleanup-signing-assets.sh
 
-  uat:
-    name: Release uat (Prod app, internal)
+  ext-test:
+    name: Release ext-test (Prod app, internal)
     needs: [compile, dev, test, perf-test]
     if: >-
       ${{ !cancelled() && needs.compile.result == 'success' && inputs.prod && !contains(needs.*.result, 'failure') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    environment: uat
+    environment: ext-test
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -317,7 +317,7 @@ jobs:
 
       - name: Package, sign, verify and release (Fastlane)
         env:
-          ENV_KEY: uat
+          ENV_KEY: ext-test
           EXPECTED_BASE_SHA256: ${{ needs.compile.outputs.base_sha256 }}
           DISTRIBUTION: ${{ inputs.distribution }}
           # Fastlane keeps only the CR_APP_CFG_* keys allow-listed in config/app-config.schema.json.
@@ -334,8 +334,8 @@ jobs:
         if: ${{ inputs.distribution == 'manual' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: aab-uat-${{ github.ref_name }}
-          path: build/release/out/uat.aab
+          name: aab-ext-test-${{ github.ref_name }}
+          path: build/release/out/ext-test.aab
           if-no-files-found: error
           retention-days: 7
           overwrite: true
@@ -344,14 +344,14 @@ jobs:
         if: ${{ always() }}
         run: bash .github/workflows/scripts/cleanup-signing-assets.sh
 
-  prep-prod:
-    name: Release prep-prod (Prod app, prep-prod track)
-    needs: [compile, dev, test, perf-test, uat]
+  pre-prod:
+    name: Release pre-prod (Prod app, pre-prod track)
+    needs: [compile, dev, test, perf-test, ext-test]
     if: >-
-      ${{ !cancelled() && needs.compile.result == 'success' && inputs.prod && !contains(needs.*.result, 'failure') && needs.uat.result == 'success' }}
+      ${{ !cancelled() && needs.compile.result == 'success' && inputs.prod && !contains(needs.*.result, 'failure') && needs.ext-test.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    environment: prep-prod
+    environment: pre-prod
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -380,7 +380,7 @@ jobs:
 
       - name: Package, sign, verify and release (Fastlane)
         env:
-          ENV_KEY: prep-prod
+          ENV_KEY: pre-prod
           EXPECTED_BASE_SHA256: ${{ needs.compile.outputs.base_sha256 }}
           DISTRIBUTION: ${{ inputs.distribution }}
           # Fastlane keeps only the CR_APP_CFG_* keys allow-listed in config/app-config.schema.json.
@@ -397,8 +397,8 @@ jobs:
         if: ${{ inputs.distribution == 'manual' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: aab-prep-prod-${{ github.ref_name }}
-          path: build/release/out/prep-prod.aab
+          name: aab-pre-prod-${{ github.ref_name }}
+          path: build/release/out/pre-prod.aab
           if-no-files-found: error
           retention-days: 7
           overwrite: true
@@ -409,9 +409,9 @@ jobs:
 
   production:
     name: Promote production (Prod app)
-    needs: [compile, dev, test, perf-test, uat, prep-prod]
+    needs: [compile, dev, test, perf-test, ext-test, pre-prod]
     if: >-
-      ${{ !cancelled() && needs.compile.result == 'success' && inputs.prod && !contains(needs.*.result, 'failure') && needs.prep-prod.result == 'success' }}
+      ${{ !cancelled() && needs.compile.result == 'success' && inputs.prod && !contains(needs.*.result, 'failure') && needs.pre-prod.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: production
@@ -428,7 +428,7 @@ jobs:
           ruby-version: "3.3"
           bundler-cache: true
 
-      - name: Promote prep-prod to production (Fastlane)
+      - name: Promote pre-prod to production (Fastlane)
         env:
           DISTRIBUTION: ${{ inputs.distribution }}
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}

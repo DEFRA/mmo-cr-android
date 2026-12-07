@@ -22,7 +22,7 @@ raised by the release-engineering lead while building the Play release pipeline.
 **Option 2: treat multi-track installs on one device as unsupported and enforce it as process.** Since
 this was raised, the release design changed: there are now three Play apps (Dev, Test, Prod; ADR 0022)
 and no product flavors (ADR 0024). Two apps still serve two backends each under one package: the Prod
-app (`uat` on Ext-Test; `prep-prod`/`production` on Prod) and the Test app (`test`; `perf-test`).
+app (`ext-test` on Ext-Test; `pre-prod`/`production` on Prod) and the Test app (`test`; `perf-test`).
 
 - Switching a device between tracks with different backends **must uninstall the app first**, which
   removes all its data.

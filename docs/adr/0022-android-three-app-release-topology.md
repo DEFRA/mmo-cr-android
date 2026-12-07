@@ -7,7 +7,7 @@ Accepted (2026-11-04). Supersedes [0025](0025-android-release-poc.md) (release P
 
 ## Context
 
-The Android app must reach six delivery stages — Dev, Test, Perf-Test, UAT (Ext-Test), Prep-Prod and
+The Android app must reach six delivery stages — Dev, Test, Perf-Test, Ext-Test, Pre-Prod and
 Production — each against its own CDP backend, like the iOS app. The POC (ADR 0025) used one Play app with
 closed tracks per backend. A spike on Google Play showed that this couples the stages:
 
@@ -26,22 +26,22 @@ closed tracks per backend. A spike on Google Play showed that this couples the s
 | dev | `mmo.catchrecording.dev.android` | OFF | internal | `dev` (none) | Dev |
 | test | `mmo.catchrecording.test.android` | OFF | internal | `test` | Test |
 | perf-test | `mmo.catchrecording.test.android` | OFF | closed `perf-test` (publishes automatically after Google review) | `perf-test` | Perf-Test |
-| uat | `mmo.catchrecording.android` | ON | internal (never reviewed or held) | `uat` | Ext-Test |
-| prep-prod | `mmo.catchrecording.android` | ON | closed `prep-prod` | `prep-prod` | Prod |
+| ext-test | `mmo.catchrecording.android` | ON | internal (never reviewed or held) | `ext-test` | Ext-Test |
+| pre-prod | `mmo.catchrecording.android` | ON | closed `pre-prod` | `pre-prod` | Prod |
 | production | `mmo.catchrecording.android` | ON | `production` | `production` | Prod |
 
 - **Managed Publishing is ON only in the Prod app.** Dev and Test releases go live as soon as Google has
   reviewed them, so a stage never waits for a manual click; Prod changes wait for a person.
-- Track names `perf-test` and `prep-prod` must match exactly; they are created by hand in Play Console.
+- Track names `perf-test` and `pre-prod` must match exactly; they are created by hand in Play Console.
 - All gated environments require reviewers with *prevent self-review*, and deploy only from `v*` tags.
   `dev` has no reviewers.
 
 ### Prep-prod, sanity, promote, timed go-live
 
-1. `prep-prod` uploads to the closed `prep-prod` track; the release manager clicks *Publish changes* once
+1. `pre-prod` uploads to the closed `pre-prod` track; the release manager clicks *Publish changes* once
    Google's review reaches *Ready*, and the sanity testers install it.
-2. After sanity sign-off, `production` **promotes the same versionCode** already on `prep-prod`. It never
-   uploads, so production is byte-for-byte what was sanity-tested. It refuses to run unless `prep-prod`
+2. After sanity sign-off, `production` **promotes the same versionCode** already on `pre-prod`. It never
+   uploads, so production is byte-for-byte what was sanity-tested. It refuses to run unless `pre-prod`
    holds the code.
 3. After review the release manager clicks *Publish changes* at the agreed go-live time. There is no
    GitHub job for go-live.
@@ -51,8 +51,8 @@ closed tracks per backend. A spike on Google Play showed that this couples the s
 `VERSION_CODE` in `version.properties` is the build number **N** (raised by every merged PR, never reset,
 `1..9999`). The tag stays `v<VERSION_NAME>-BUILD_<N>`. The uploaded versionCode is
 `channel × 10 000 + N`, with channel 2 for internal tracks and 1 for closed tracks (the Dev app has one
-channel and uses 1). For N = 15: dev 10015, test 20015, perf-test 10015, uat 20015, prep-prod 10015,
-production 10015 (prep-prod's code). Within an app the internal channel is higher than the closed one, so
+channel and uses 1). For N = 15: dev 10015, test 20015, perf-test 10015, ext-test 20015, pre-prod 10015,
+production 10015 (pre-prod's code). Within an app the internal channel is higher than the closed one, so
 a code is never ambiguous between tracks. The Play API is never queried to choose a version.
 
 ### Review-safe commits
@@ -84,7 +84,7 @@ The release workflow takes `distribution`:
 
 This decides [ADR 0021](0021-local-data-separation-per-backend-environment.md) (option 2, process control).
 
-The Prod app serves two backends under one package (`uat` = Ext-Test; `prep-prod`/`production` = Prod) and
+The Prod app serves two backends under one package (`ext-test` = Ext-Test; `pre-prod`/`production` = Prod) and
 the Test app serves two (`test`, `perf-test`). The backend is fixed by the packaged config of the installed
 build, and the app keeps one local store (drafts, reference-data cache, queued submissions) with no
 per-backend separation.
@@ -98,9 +98,9 @@ its own backend. *Archiving* an app (Android 15+) keeps its data and does **not*
 Two rules keep the prerequisite reliable:
 
 - **One track per tester per app.** Internal tracks have the higher versionCode (2 against 1), so a Google
-  account eligible for both `uat` and `prep-prod`/`production` is offered the `uat` build as an ordinary
+  account eligible for both `ext-test` and `pre-prod`/`production` is offered the `ext-test` build as an ordinary
   in-place update, which keeps the Prod-backend data. The reverse is a downgrade, which Android refuses, so
-  it already forces an uninstall. Keep UAT testers off the `prep-prod` list and use devices that never held
+  it already forces an uninstall. Keep Ext-Test testers off the `pre-prod` list and use devices that never held
   the production build.
 - **The release manager checks the tester lists** when a track is created or changed (README one-off setup).
 
@@ -134,5 +134,5 @@ rejected as disproportionate for a small team. Mitigations: release tags are cre
   Ext-Test and Prod backends, so a device must be uninstalled before it switches track (see *Switching
   tracks on one device*); the app does not keep per-backend local data.
 - Packages are repackaged from one compiled bundle rather than compiled per app (ADR 0023).
-- Perf-test, prep-prod and production each wait for Google review; a second change to the same app is
+- Perf-test, pre-prod and production each wait for Google review; a second change to the same app is
   blocked until the first is published.

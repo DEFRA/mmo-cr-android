@@ -87,8 +87,8 @@ class PlayPublisherTest < Minitest::Test
   end
 
   def test_version_codes_lists_every_track_and_deletes_the_edit
-    @service.tracks = { "internal" => [20_019], "prep-prod" => [10_019, 10_018] }
-    assert_equal({ "internal" => [20_019], "prep-prod" => [10_019, 10_018] }, @publisher.version_codes(PACKAGE))
+    @service.tracks = { "internal" => [20_019], "pre-prod" => [10_019, 10_018] }
+    assert_equal({ "internal" => [20_019], "pre-prod" => [10_019, 10_018] }, @publisher.version_codes(PACKAGE))
     assert_equal 1, @service.called(:delete_edit).size
     assert_empty @service.called(:commit_edit)
   end
@@ -103,24 +103,24 @@ class PlayPublisherTest < Minitest::Test
   end
 
   def test_release_state_reads_the_qa_alias_as_internal
-    @service.tracks = { "qa" => [20_019], "prep-prod" => [10_019] }
-    assert_equal({ "internal" => [20_019], "prep-prod" => [10_019] }, @publisher.release_state(PACKAGE).tracks)
+    @service.tracks = { "qa" => [20_019], "pre-prod" => [10_019] }
+    assert_equal({ "internal" => [20_019], "pre-prod" => [10_019] }, @publisher.release_state(PACKAGE).tracks)
   end
 
   def state(tracks, bundles = [])
     CrRelease::PlayPublisher::State.new(tracks, bundles)
   end
 
-  def next_step(state, track = "prep-prod")
+  def next_step(state, track = "pre-prod")
     CrRelease::PlayPublisher.next_step(state, package: PACKAGE, track: track, version_code: 10_019)
   end
 
   def test_rerun_skips_a_stage_already_on_its_track
-    assert_equal :skip, next_step(state({ "prep-prod" => [10_019], "production" => [10_019] }, [10_019]))
+    assert_equal :skip, next_step(state({ "pre-prod" => [10_019], "production" => [10_019] }, [10_019]))
   end
 
   def test_rerun_releases_a_bundle_an_earlier_attempt_uploaded
-    assert_equal :release_uploaded, next_step(state({ "prep-prod" => [10_018] }, [10_018, 10_019]))
+    assert_equal :release_uploaded, next_step(state({ "pre-prod" => [10_018] }, [10_018, 10_019]))
   end
 
   def test_first_run_uploads
@@ -133,31 +133,31 @@ class PlayPublisherTest < Minitest::Test
   end
 
   def test_release_uploaded_updates_the_track_without_uploading
-    @publisher.release_uploaded(package: PACKAGE, track: "prep-prod", version_code: 10_019, release_name: "n")
+    @publisher.release_uploaded(package: PACKAGE, track: "pre-prod", version_code: 10_019, release_name: "n")
     _, name, track = @service.called(:update_edit_track).first
-    assert_equal "prep-prod", name
+    assert_equal "pre-prod", name
     assert_equal [10_019], track.releases.first.version_codes
     assert_empty @service.called(:upload_edit_bundle)
     assert_equal [{ changes_in_review_behavior: "ERROR_IF_IN_REVIEW" }], @service.commits
   end
 
   def test_internal_upload_commits_without_review_behaviour
-    code = @publisher.upload(package: PACKAGE, track: "internal", aab: "a.aab", release_name: "2.0.0 (20019) uat")
+    code = @publisher.upload(package: PACKAGE, track: "internal", aab: "a.aab", release_name: "2.0.0 (20019) ext-test")
     assert_equal 10_019, code
     assert_equal [{}], @service.commits
     assert_equal ["a.aab", "application/octet-stream"], @service.called(:upload_edit_bundle).first.last(2)
   end
 
   def test_closed_track_upload_refuses_to_restart_a_review
-    @publisher.upload(package: PACKAGE, track: "prep-prod", aab: "a.aab", release_name: "n")
+    @publisher.upload(package: PACKAGE, track: "pre-prod", aab: "a.aab", release_name: "n")
     assert_equal [{ changes_in_review_behavior: "ERROR_IF_IN_REVIEW" }], @service.commits
   end
 
   def test_upload_releases_the_assigned_code_as_completed_with_notes
-    @publisher.upload(package: PACKAGE, track: "prep-prod", aab: "a.aab", release_name: "n", notes: { "en-GB" => "Fixes." })
+    @publisher.upload(package: PACKAGE, track: "pre-prod", aab: "a.aab", release_name: "n", notes: { "en-GB" => "Fixes." })
     _, track_name, track = @service.called(:update_edit_track).first
     release = track.releases.first
-    assert_equal "prep-prod", track_name
+    assert_equal "pre-prod", track_name
     assert_equal [10_019], release.version_codes
     assert_equal "completed", release.status
     assert_equal "n", release.name
@@ -179,7 +179,7 @@ class PlayPublisherTest < Minitest::Test
 
   def test_changes_in_review_becomes_a_clear_user_error
     @service.failures = { commit_edit: client_error('{"error":{"message":"CHANGES_ALREADY_IN_REVIEW"}}') }
-    error = assert_raises(UserError) { @publisher.upload(package: PACKAGE, track: "prep-prod", aab: "a.aab", release_name: "n") }
+    error = assert_raises(UserError) { @publisher.upload(package: PACKAGE, track: "pre-prod", aab: "a.aab", release_name: "n") }
     assert_equal "Another change in #{PACKAGE} is in review; re-run this job after it completes. No review was restarted.", error.message
     assert_equal 1, @service.called(:delete_edit).size
     assert_empty @sleeps
@@ -207,8 +207,8 @@ class PlayPublisherTest < Minitest::Test
   end
 
   def test_promote_releases_the_code_from_the_source_track_and_refuses_to_restart_a_review
-    @service.tracks = { "prep-prod" => [10_019] }
-    @publisher.promote(package: PACKAGE, from_track: "prep-prod", to_track: "production", version_code: 10_019, notes: { "en-GB" => "Fixes." })
+    @service.tracks = { "pre-prod" => [10_019] }
+    @publisher.promote(package: PACKAGE, from_track: "pre-prod", to_track: "production", version_code: 10_019, notes: { "en-GB" => "Fixes." })
     _, name, track = @service.called(:update_edit_track).first
     assert_equal "production", name
     assert_equal [10_019], track.releases.first.version_codes
@@ -218,11 +218,11 @@ class PlayPublisherTest < Minitest::Test
   end
 
   def test_promote_fails_when_the_source_track_lacks_the_code
-    @service.tracks = { "prep-prod" => [10_018] }
+    @service.tracks = { "pre-prod" => [10_018] }
     error = assert_raises(UserError) do
-      @publisher.promote(package: PACKAGE, from_track: "prep-prod", to_track: "production", version_code: 10_019, notes: nil)
+      @publisher.promote(package: PACKAGE, from_track: "pre-prod", to_track: "production", version_code: 10_019, notes: nil)
     end
-    assert_match(/versionCode 10019 is not on the prep-prod track/, error.message)
+    assert_match(/versionCode 10019 is not on the pre-prod track/, error.message)
     assert_empty @service.called(:commit_edit)
     assert_equal 1, @service.called(:delete_edit).size
   end

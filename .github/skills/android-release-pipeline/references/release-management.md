@@ -8,7 +8,7 @@ governing standards and ADRs 0022/0023 for the design.
 ## Roles (small team)
 - **Developer** — writes app code on short-lived feature branches, opens PRs into `main`.
 - **Internal QA** — smoke/exploratory validation on the internal tracks.
-- **UAT / sanity testers** — acceptance on the Perf-Test and Prep-Prod closed tracks.
+- **UAT / sanity testers** — acceptance on the Perf-Test and Pre-Prod closed tracks.
 - **Release manager** — starts releases, approves the gated Environments and clicks **Publish changes** in
   Play Console for the Prod app.
 - **DevOps** — owns the pipeline and monitors production.
@@ -36,11 +36,11 @@ governing standards and ADRs 0022/0023 for the design.
                   [env: perf-test — gate] Test app · closed track perf-test (code 1·10000+N); publishes
                     automatically after Google review (Managed Publishing off)
 
-6. Prod           [env: uat — gate]      Prod app · internal    (code 2·10000+N; never reviewed or held)
-                  [env: prep-prod — gate] Prod app · closed track prep-prod (code 1·10000+N)
+6. Prod           [env: ext-test — gate]      Prod app · internal    (code 2·10000+N; never reviewed or held)
+                  [env: pre-prod — gate] Prod app · closed track pre-prod (code 1·10000+N)
                     → Google review → release manager clicks Publish changes → sanity testers
 
-7. Production     [env: production — gate] after sanity sign-off: PROMOTE the prep-prod code to production
+7. Production     [env: production — gate] after sanity sign-off: PROMOTE the pre-prod code to production
                     (no upload) → Google review → release manager clicks Publish changes at the go-live time
 
 8. Monitor        Play Console vitals (ANRs, crashes) + crash reporting after go-live
@@ -71,10 +71,10 @@ future need is an ADR + governance discussion, not an ad hoc branch.
   — it is never the version code.
 
 ## Approval & environments
-**Six** Environments — `dev` (ungated), `test`, `perf-test`, `uat`, `prep-prod` and `production` — each gated
+**Six** Environments — `dev` (ungated), `test`, `perf-test`, `ext-test`, `pre-prod` and `production` — each gated
 (except `dev`) by **required reviewers** with self-review prevented, deploying only from `v*` tags. Each
 scopes its secrets to the Environment (exposed only after approval). The chain runs in order; `perf-test`,
-`prep-prod` and `production` also need `test`, `uat` and `prep-prod` to have succeeded.
+`pre-prod` and `production` also need `test`, `ext-test` and `pre-prod` to have succeeded.
 
 ## Traceability
 Every production build is traceable end to end: **tag → commit SHA → workflow run (step summary: package,

@@ -181,9 +181,9 @@ once, package per environment). Pipeline rules: [`ci-cd.instructions.md`](.githu
 | `dev` | Dev (`mmo.catchrecording.dev.android`) | internal | off | Dev | 10015 |
 | `test` | Test (`mmo.catchrecording.test.android`) | internal | off | Test | 20015 |
 | `perf-test` | Test | closed `perf-test` | off | Perf-Test | 10015 |
-| `uat` | Prod (`mmo.catchrecording.android`) | internal | on | Ext-Test | 20015 |
-| `prep-prod` | Prod | closed `prep-prod` | on | Prod | 10015 |
-| `production` | Prod | `production` | on | Prod | 10015 (promoted from `prep-prod`) |
+| `ext-test` | Prod (`mmo.catchrecording.android`) | internal | on | Ext-Test | 20015 |
+| `pre-prod` | Prod | closed `pre-prod` | on | Prod | 10015 |
+| `production` | Prod | `production` | on | Prod | 10015 (promoted from `pre-prod`) |
 
 ### Version scheme
 
@@ -200,13 +200,13 @@ Actions → **Android Release** → Run workflow → *Use workflow from* → **T
 
 | Input | Meaning |
 |---|---|
-| `dev`, `test`, `prod` | Which apps to release (default all). `dev` runs `dev`; `test` runs `test` and `perf-test`; `prod` runs `uat`, `prep-prod` and `production` |
+| `dev`, `test`, `prod` | Which apps to release (default all). `dev` runs `dev`; `test` runs `test` and `perf-test`; `prod` runs `ext-test`, `pre-prod` and `production` |
 | `distribution` = `play` (default) | Each job uploads through the Play Developer API; `production` promotes |
 | `distribution` = `manual` | Each job leaves a signed, verified AAB as a 7-day artifact `aab-<env>-<tag>` and prints the Play Console steps; upload it by hand |
 
-Jobs run `compile` → `dev` → `test` → `perf-test` → `uat` → `prep-prod` → `production`; each waits for its
-Environment's reviewers (none for `dev`). `perf-test` needs `test`, `prep-prod` needs `uat` and
-`production` needs `prep-prod` to have succeeded. The run refuses a branch, or a tag that does not match
+Jobs run `compile` → `dev` → `test` → `perf-test` → `ext-test` → `pre-prod` → `production`; each waits for its
+Environment's reviewers (none for `dev`). `perf-test` needs `test`, `pre-prod` needs `ext-test` and
+`production` needs `pre-prod` to have succeeded. The run refuses a branch, or a tag that does not match
 `version.properties` at that commit. Each job writes the tag, package, versionCode and SHA-256s to the run
 summary.
 
@@ -228,28 +228,28 @@ The lanes live in [`fastlane/lanes/release.rb`](fastlane/lanes/release.rb), with
 [`build-logic/release-tools`](build-logic/release-tools):
 
 - `compile_release` — builds one unsigned, config-free bundle and the CLI, and checks it matches the tag.
-- `release_environment env:<dev|test|perf-test|uat|prep-prod> distribution:<manual|play>` — validates the
+- `release_environment env:<dev|test|perf-test|ext-test|pre-prod> distribution:<manual|play>` — validates the
   Environment's `CR_APP_CFG_*` variables against [`config/app-config.schema.json`](config/app-config.schema.json),
   repackages the base (`package`), signs it with the upload key, checks the signer against
   `UPLOAD_CERT_SHA256`, runs `verify`, then uploads (`play`) or keeps the AAB (`manual`). Closed-track
   uploads fail rather than restart a review that is already in progress.
-- `promote_production distribution:<manual|play>` — promotes the `prep-prod` code to `production`; it never
+- `promote_production distribution:<manual|play>` — promotes the `pre-prod` code to `production`; it never
   uploads. Release notes come from `fastlane/release-notes/production/en-GB.txt` (optional `cy.txt`) at the
   release tag, at most 500 characters each (see the runbook).
 
 ### GitHub Environments
 
-Create `dev` (no reviewers), `test`, `perf-test`, `uat`, `prep-prod` and `production` (required reviewers,
+Create `dev` (no reviewers), `test`, `perf-test`, `ext-test`, `pre-prod` and `production` (required reviewers,
 prevent self-review). Allow deployments only from `v*` tags in every one.
 
 | Name | Kind | Environments | Value |
 |---|---|---|---|
-| `UPLOAD_KEYSTORE_BASE64` | Secret | `dev`, `test`, `perf-test`: non-prod upload key; `uat`, `prep-prod`: Prod upload key | Upload keystore (PKCS12), base64 on one line |
+| `UPLOAD_KEYSTORE_BASE64` | Secret | `dev`, `test`, `perf-test`: non-prod upload key; `ext-test`, `pre-prod`: Prod upload key | Upload keystore (PKCS12), base64 on one line |
 | `UPLOAD_KEYSTORE_PASSWORD` | Secret | as above | Keystore password |
 | `UPLOAD_KEY_ALIAS` | Secret | as above | Key alias |
 | `UPLOAD_KEY_PASSWORD` | Secret | as above | Key password |
 | `PLAY_SERVICE_ACCOUNT_JSON` | Secret | all six, including `production` | Play Developer API service-account JSON key (one account for all apps — deviation DA-1, ADR 0022) |
-| `UPLOAD_CERT_SHA256` | Variable | `dev`, `test`, `perf-test`, `uat`, `prep-prod` | SHA-256 of that environment's upload certificate |
+| `UPLOAD_CERT_SHA256` | Variable | `dev`, `test`, `perf-test`, `ext-test`, `pre-prod` | SHA-256 of that environment's upload certificate |
 | `CR_APP_CFG_API_BASE_URL` | Variable | the same five | API gateway base URL (https) for that stage; reference data is `<base>reference-data-service/` |
 | `CR_APP_CFG_USE_STUB_AUTH` | Variable | the same five | `true` / `false` |
 | `CR_APP_CFG_USE_FAKE_SIGN_IN` | Variable | the same five | `false` for real Entra sign-in (required) |
@@ -263,16 +263,16 @@ prevent self-review). Allow deployments only from `v*` tags in every one.
 anything in the app package can be read. To **add a config value**, set `CR_APP_CFG_<KEY>` on each
 Environment first, then in one PR declare the key in the schema, read it in the app and bump the version.
 
-### Production runbook (prep-prod → sanity → promote → timed Publish)
+### Production runbook (pre-prod → sanity → promote → timed Publish)
 
 1. Before the release, update `fastlane/release-notes/production/en-GB.txt` (and `cy.txt` if used) in the PR
    that produces the release tag. The `production` job reads the notes at the tag, so they cannot change
    after tagging; with `distribution=manual` they are typed in Play Console instead.
-2. Run **Android Release** on the tag (`prod` on). `prep-prod` uploads to the closed `prep-prod` track, and
+2. Run **Android Release** on the tag (`prod` on). `pre-prod` uploads to the closed `pre-prod` track, and
    the `production` job then waits for its reviewers. Do not approve it yet.
 3. Wait for Google's review to reach *Ready*, then the release manager clicks **Publish changes** in Play
    Console (Prod app). The API cannot do this.
-4. Sanity testers install the build from `prep-prod` and sign it off.
+4. Sanity testers install the build from `pre-prod` and sign it off.
 5. Check the release notes, then approve the `production` job. It promotes the same versionCode to
    `production`; if another change in the Prod app is still in review it fails without restarting that
    review — re-run it once the review completes. A pending approval expires after 30 days, so re-run the
@@ -280,12 +280,12 @@ Environment first, then in one PR declare the key in the schema, read it in the 
 6. After review, click **Publish changes** at the agreed go-live time. There is no GitHub job for go-live.
 
 With `distribution=manual`, do steps 2 and 5 by hand using the checklist each job prints (upload the AAB to
-the named app and track; promote the `prep-prod` release to Production).
+the named app and track; promote the `pre-prod` release to Production).
 
 ### One-off setup (manual)
 
 These cannot be done by the pipeline. They are done for the Dev and Test apps (`dev`, `test`, `perf-test`);
-the `uat`, `prep-prod` and `production` Environments are still to be created, so untick `prod` until they
+the `ext-test`, `pre-prod` and `production` Environments are still to be created, so untick `prod` until they
 exist (a job that references a missing Environment makes GitHub create it without protection rules).
 
 1. Create a **non-prod upload key** for the Dev and Test apps; keep the Prod upload key out of `dev`
@@ -293,13 +293,13 @@ exist (a job that references a missing Environment makes GitHub create it withou
 2. Create the **Dev** and **Test** Play apps and do the **first upload of each by hand** (the API cannot make
    it): run **Android Release** with `distribution=manual`, download the AAB for `dev` / `test`, upload it
    to the app's internal track in Play Console, and choose Play App Signing.
-3. Create the closed tracks **`perf-test`** (Test app) and **`prep-prod`** (Prod app) with exactly those
+3. Create the closed tracks **`perf-test`** (Test app) and **`pre-prod`** (Prod app) with exactly those
    names. Turn **Managed Publishing on in the Prod app only**.
 4. Create the six GitHub Environments with the secrets and variables above.
 5. Invite the Play **service account** to all three apps (release to testing and production tracks) before
    using `distribution=play`.
 6. Set the tester lists so each person is on **one track per app**, and tell testers that switching a device
-   between tracks with different backends (`uat` ↔ `prep-prod`/`production`, `test` ↔ `perf-test`) means
+   between tracks with different backends (`ext-test` ↔ `pre-prod`/`production`, `test` ↔ `perf-test`) means
    **uninstalling the app first, which removes its data** (ADR 0022, *Switching tracks on one device*).
 7. Add a **tag ruleset** for `v*`: only GitHub Actions may create release tags, and nobody may move or
    delete them, so "the code at the tag" can be trusted.
