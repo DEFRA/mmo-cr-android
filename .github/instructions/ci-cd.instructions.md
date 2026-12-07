@@ -187,7 +187,7 @@ Define **six** GitHub Environments, one per environment job. A GitHub Environmen
 - **Base provenance:** `compile` records the commit, tag and base SHA-256 (`base-provenance.json` and the
   job output `base_sha256`); downloads use `digest-mismatch: error`; every environment job and every reuse
   re-hashes the base and fails on any mismatch (ADR 0023).
-- **Prep-prod → sanity → promote → timed Publish.** Prod changes wait for a person: after review the release
+- **Pre-prod → sanity → promote → timed Publish.** Prod changes wait for a person: after review the release
   manager clicks **Publish changes** in Play Console (the API cannot) for `pre-prod`, sanity testers sign
   off, then `production` promotes the same code, and **Publish changes** is clicked again at the agreed
   go-live time. Production release notes are in `fastlane/release-notes/production/en-GB.txt` (optional

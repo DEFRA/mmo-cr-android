@@ -93,7 +93,7 @@ jobs:
           retention-days: 35
 
   dev:
-    name: Release dev (Dev app, internal)
+    name: Release dev (Dev app, internal track)
     needs: [compile]
     if: >-
       ${{ !cancelled() && needs.compile.result == 'success' && inputs.dev && !contains(needs.*.result, 'failure') }}
@@ -156,7 +156,7 @@ jobs:
         run: bash .github/workflows/scripts/cleanup-signing-assets.sh
 
   test:
-    name: Release test (Test app, internal)
+    name: Release test (Test app, internal track)
     needs: [compile, dev]
     if: >-
       ${{ !cancelled() && needs.compile.result == 'success' && inputs.test && !contains(needs.*.result, 'failure') }}
@@ -282,7 +282,7 @@ jobs:
         run: bash .github/workflows/scripts/cleanup-signing-assets.sh
 
   ext-test:
-    name: Release ext-test (Prod app, internal)
+    name: Release ext-test (Prod app, internal track)
     needs: [compile, dev, test, perf-test]
     if: >-
       ${{ !cancelled() && needs.compile.result == 'success' && inputs.prod && !contains(needs.*.result, 'failure') }}
@@ -408,7 +408,7 @@ jobs:
         run: bash .github/workflows/scripts/cleanup-signing-assets.sh
 
   production:
-    name: Promote production (Prod app)
+    name: Promote production (Prod app, production track)
     needs: [compile, dev, test, perf-test, ext-test, pre-prod]
     if: >-
       ${{ !cancelled() && needs.compile.result == 'success' && inputs.prod && !contains(needs.*.result, 'failure') && needs.pre-prod.result == 'success' }}

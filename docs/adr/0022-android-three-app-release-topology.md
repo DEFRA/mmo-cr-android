@@ -36,7 +36,7 @@ closed tracks per backend. A spike on Google Play showed that this couples the s
 - All gated environments require reviewers with *prevent self-review*, and deploy only from `v*` tags.
   `dev` has no reviewers.
 
-### Prep-prod, sanity, promote, timed go-live
+### Pre-prod, sanity, promote, timed go-live
 
 1. `pre-prod` uploads to the closed `pre-prod` track; the release manager clicks *Publish changes* once
    Google's review reaches *Ready*, and the sanity testers install it.
