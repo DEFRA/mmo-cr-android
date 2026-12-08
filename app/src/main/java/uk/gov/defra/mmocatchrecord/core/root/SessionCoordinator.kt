@@ -41,6 +41,7 @@ import javax.inject.Inject
 private const val PULL_RESUME_THROTTLE_MILLIS = 15 * 60 * 1000L
 
 private const val REFRESH_THROTTLE_MILLIS = 15 * 60 * 1000L
+private const val SESSION_WRITE_FAILED_LOG = "SessionCoordinator: session write failed (%s)"
 
 /** Why Sign In is showing when the user did not ask for it; rendered by the Sign In screen. */
 enum class SignInNotice {
@@ -242,7 +243,7 @@ class SessionCoordinator
             try {
                 sessionStore.recordSignedInNow(clock())
             } catch (error: SessionWriteException) {
-                Timber.w("SessionCoordinator: session write failed (%s)", error::class.simpleName)
+                Timber.w(SESSION_WRITE_FAILED_LOG, error::class.simpleName)
                 writeFailureLatched = true
                 runSignOutStepSafely("sign out after session write failure") { signOutRepository.signOut() }
                 updateState { it.copy(phase = RootPhase.SIGN_IN, signInNotice = SignInNotice.SESSION_SAVE_FAILED) }
@@ -257,7 +258,7 @@ class SessionCoordinator
             try {
                 sessionStore.recordAuthenticatedNow(clock())
             } catch (error: SessionWriteException) {
-                Timber.w("SessionCoordinator: session write failed (%s)", error::class.simpleName)
+                Timber.w(SESSION_WRITE_FAILED_LOG, error::class.simpleName)
             }
         }
 
@@ -280,7 +281,7 @@ class SessionCoordinator
                 sessionStore.clear()
             } catch (error: SessionWriteException) {
                 // Stale timestamps may survive: force Sign In for the rest of this process.
-                Timber.w("SessionCoordinator: session write failed (%s)", error::class.simpleName)
+                Timber.w(SESSION_WRITE_FAILED_LOG, error::class.simpleName)
                 writeFailureLatched = true
             }
             updateState { it.copy(phase = RootPhase.SIGN_IN) }
@@ -363,7 +364,7 @@ class SessionCoordinator
             try {
                 sessionStore.recordVerifiedOnlineNow(clock())
             } catch (error: SessionWriteException) {
-                Timber.w("SessionCoordinator: session write failed (%s)", error::class.simpleName)
+                Timber.w(SESSION_WRITE_FAILED_LOG, error::class.simpleName)
                 writeFailureLatched = true
             }
         }
