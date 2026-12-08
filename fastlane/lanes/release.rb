@@ -100,7 +100,7 @@ platform :android do
     CrRelease::Report.append_summary("Release #{env_key}", summary)
   end
 
-  desc "Promote the versionCode on prep-prod to the production track, or print the manual promotion checklist."
+  desc "Promote the versionCode on pre-prod to the production track, or print the manual promotion checklist."
   lane :promote_production do |options|
     distribution = CrRelease.distribution!(options[:distribution] || "manual")
     version = CrRelease::Version.read
@@ -117,7 +117,7 @@ platform :android do
     if distribution == "play"
       publisher = CrRelease::PlayPublisher.new
       codes = publisher.version_codes(package)
-      CrRelease.fail!("versionCode #{code} is not on the #{from} track of #{package}; release prep-prod first") unless codes.fetch(from, []).include?(code)
+      CrRelease.fail!("versionCode #{code} is not on the #{from} track of #{package}; release pre-prod first") unless codes.fetch(from, []).include?(code)
 
       if codes.fetch(to, []).include?(code)
         UI.success("#{package} versionCode #{code} is already on #{to}")

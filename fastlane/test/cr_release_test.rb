@@ -54,7 +54,7 @@ class CrReleaseTest < Minitest::Test
     assert_equal "mmo.catchrecording.test.android", CrRelease.package_for(:"perf-test")
     assert_equal "perf-test", CrRelease.environment!("perf-test")[:track]
     error = assert_raises(UserError) { CrRelease.environment!("production") }
-    assert_match(/Unknown environment 'production'. Known: dev, test, perf-test, uat, prep-prod/, error.message)
+    assert_match(/Unknown environment 'production'. Known: dev, test, perf-test, ext-test, pre-prod/, error.message)
   end
 
   def test_distribution_lookup
@@ -199,7 +199,7 @@ class CrReleaseTest < Minitest::Test
 
   def test_manual_checklist_mentions_the_review_steps_per_environment
     checklist = ->(env) { CrRelease::Report.manual_checklist(env_key: env, package: "p", track: "t", aab: "a.aab").join("\n") }
-    assert_match(/Publish changes for sanity testers/, checklist.call("prep-prod"))
+    assert_match(/Publish changes for sanity testers/, checklist.call("pre-prod"))
     assert_match(/publishes automatically after review/, checklist.call("perf-test"))
     refute_match(/Publish changes|automatically/, checklist.call("dev"))
   end

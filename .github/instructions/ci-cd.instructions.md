@@ -78,7 +78,7 @@ This is a **small team practising trunk-based development**. The model is delibe
   must not lower `VERSION_NAME`; `check-version-bump.sh` enforces this.
 - **`N` is 1..9999.** The versionCode actually **uploaded** is `channel × 10 000 + N` (ADR 0022): channel 2
   for internal tracks, 1 for closed tracks (the Dev app uses 1). Example for N = 15: dev 10015, test 20015,
-  perf-test 10015, uat 20015, prep-prod 10015; `production` promotes prep-prod's code. Within one app the
+  perf-test 10015, ext-test 20015, pre-prod 10015; `production` promotes pre-prod's code. Within one app the
   internal channel is always higher than the closed one.
   - Gradle compiles the base bundle with `versionCode = N`; it is never uploaded. The repackaging step
     rewrites it per environment (ADR 0023), so app code must **never** read `BuildConfig.VERSION_CODE` or
@@ -118,14 +118,14 @@ This is a **small team practising trunk-based development**. The model is delibe
 | dev | `mmo.catchrecording.dev.android` | OFF | internal |
 | test | `mmo.catchrecording.test.android` | OFF | internal |
 | perf-test | `mmo.catchrecording.test.android` | OFF | closed `perf-test` |
-| uat | `mmo.catchrecording.android` | ON | internal |
-| prep-prod | `mmo.catchrecording.android` | ON | closed `prep-prod` |
-| production | `mmo.catchrecording.android` | ON | `production` (promoted from `prep-prod`) |
+| ext-test | `mmo.catchrecording.android` | ON | internal |
+| pre-prod | `mmo.catchrecording.android` | ON | closed `pre-prod` |
+| production | `mmo.catchrecording.android` | ON | `production` (promoted from `pre-prod`) |
 
 - **Managed Publishing is ON only in the Prod app.** Only the Prod app is ever released to **production**.
 - The debug build installs as `mmo.catchrecording.android.debug`.
 - Each app has its own Play App Signing registration; the versionCode scheme above keeps tracks distinct.
-- Track names `perf-test` and `prep-prod` are created by hand and must match exactly.
+- Track names `perf-test` and `pre-prod` are created by hand and must match exactly.
 
 ## Release management (development → production)
 
@@ -143,9 +143,9 @@ Android Release (workflow_dispatch on the tag; inputs dev / test / prod + distri
   ├─ dev        [env: dev — no gate]      Dev app · internal
   ├─ test       [env: test — gate]        Test app · internal
   ├─ perf-test  [env: perf-test — gate]   Test app · closed track perf-test
-  ├─ uat        [env: uat — gate]         Prod app · internal
-  ├─ prep-prod  [env: prep-prod — gate]   Prod app · closed track prep-prod → review → Publish changes → sanity
-  └─ production [env: production — gate]  PROMOTE prep-prod's versionCode → production → review → timed Publish changes
+  ├─ ext-test        [env: ext-test — gate]         Prod app · internal
+  ├─ pre-prod  [env: pre-prod — gate]   Prod app · closed track pre-prod → review → Publish changes → sanity
+  └─ production [env: production — gate]  PROMOTE pre-prod's versionCode → production → review → timed Publish changes
   ▼
 monitor (Play Console vitals + crash reporting)  ──▶  hotfix = fix on main + next build number
 ```
@@ -160,12 +160,12 @@ Define **six** GitHub Environments, one per environment job. A GitHub Environmen
 | `dev` | `dev` | None |
 | `test` | `test` | **Required reviewers**; prevent self-review |
 | `perf-test` | `perf-test` | **Required reviewers**; prevent self-review |
-| `uat` | `uat` | **Required reviewers**; prevent self-review |
-| `prep-prod` | `prep-prod` | **Required reviewers**; prevent self-review |
+| `ext-test` | `ext-test` | **Required reviewers**; prevent self-review |
+| `pre-prod` | `pre-prod` | **Required reviewers**; prevent self-review |
 | `production` | `production` | **Required business/release reviewers**; prevent self-review |
 
-- The chain is `compile → dev → test → perf-test → uat → prep-prod → production`. `perf-test` runs only if
-  `test` succeeded, `prep-prod` only if `uat` succeeded and `production` only if `prep-prod` succeeded; the
+- The chain is `compile → dev → test → perf-test → ext-test → pre-prod → production`. `perf-test` runs only if
+  `test` succeeded, `pre-prod` only if `ext-test` succeeded and `production` only if `pre-prod` succeeded; the
   `dev`/`test`/`prod` inputs skip a whole app's jobs. There is **no go-live job**.
 - Scope release secrets to the Environment that uses them, not the repo, so they are exposed only after that
   stage's approval. Do not mix SonarCloud credentials with signing/release credentials.
@@ -176,7 +176,7 @@ Define **six** GitHub Environments, one per environment job. A GitHub Environmen
 ### Distribution
 
 - **`play` (default):** the job uploads through the Play Developer API (`CrRelease::PlayPublisher`);
-  `production` promotes the code already on `prep-prod`.
+  `production` promotes the code already on `pre-prod`.
 - **`manual`:** the job produces the signed, verified AAB as a 7-day workflow artifact and prints
   the Play Console steps (upload to which app and track). Required for the **first upload of each new Play
   app** (the API cannot create it) and a fallback whenever API access is unavailable.
@@ -187,8 +187,8 @@ Define **six** GitHub Environments, one per environment job. A GitHub Environmen
 - **Base provenance:** `compile` records the commit, tag and base SHA-256 (`base-provenance.json` and the
   job output `base_sha256`); downloads use `digest-mismatch: error`; every environment job and every reuse
   re-hashes the base and fails on any mismatch (ADR 0023).
-- **Prep-prod → sanity → promote → timed Publish.** Prod changes wait for a person: after review the release
-  manager clicks **Publish changes** in Play Console (the API cannot) for `prep-prod`, sanity testers sign
+- **Pre-prod → sanity → promote → timed Publish.** Prod changes wait for a person: after review the release
+  manager clicks **Publish changes** in Play Console (the API cannot) for `pre-prod`, sanity testers sign
   off, then `production` promotes the same code, and **Publish changes** is clicked again at the agreed
   go-live time. Production release notes are in `fastlane/release-notes/production/en-GB.txt` (optional
   `cy.txt`), at most 500 characters each.
@@ -246,7 +246,7 @@ step**; if adopted, run it against the release AAB before the production gate.
      deleted at job end (`cleanup-signing-assets.sh`, `if: always()`). Base64 is encoding only —
      protection relies on GitHub secret storage and access policy.
   3. **Two upload keys, by app tier** — a **non-prod** upload key for the Dev and Test apps (Environments
-     `dev`, `test`, `perf-test`) and the **Prod** upload key for the Prod app (`uat`, `prep-prod`). The
+     `dev`, `test`, `perf-test`) and the **Prod** upload key for the Prod app (`ext-test`, `pre-prod`). The
      Prod key must not be present in `dev`. Each Environment holds the cert fingerprint as the variable
      `UPLOAD_CERT_SHA256`, which the lane checks against the signed bundle.
 - Always:
@@ -263,9 +263,9 @@ step**; if adopted, run it against the release AAB before the production gate.
 ## Secrets management
 
 - **Never commit secrets.** Store all release secrets as **GitHub Actions encrypted secrets scoped to the
-  gated Environments** (`dev` / `test` / `perf-test` / `uat` / `prep-prod` / `production`) — each
+  gated Environments** (`dev` / `test` / `perf-test` / `ext-test` / `pre-prod` / `production`) — each
   exposing only the credentials it needs.
-- Per packaging Environment (`dev`, `test`, `perf-test`, `uat`, `prep-prod`): secrets
+- Per packaging Environment (`dev`, `test`, `perf-test`, `ext-test`, `pre-prod`): secrets
   `UPLOAD_KEYSTORE_BASE64`, `UPLOAD_KEYSTORE_PASSWORD`, `UPLOAD_KEY_ALIAS`, `UPLOAD_KEY_PASSWORD` and
   `PLAY_SERVICE_ACCOUNT_JSON`; variables `CR_APP_CFG_API_BASE_URL`, `CR_APP_CFG_USE_STUB_AUTH`,
   `CR_APP_CFG_USE_FAKE_SIGN_IN`, `CR_APP_CFG_MSAL_CLIENT_ID`, `CR_APP_CFG_MSAL_AUTHORITY_URL` (optional
@@ -307,7 +307,7 @@ Record at least these as ADRs under `docs/adr/`:
 1. GitHub Actions + Fastlane as the Android delivery architecture (and the native-app exception).
 2. **Packaged app configuration** — ADR 0024 (no flavors; amended by 0023).
 3. **Three-app release topology** — ADR 0022 (three Play apps, six environments, Managed Publishing on the
-   Prod app only, versioning, prep-prod → production promotion, DA-1).
+   Prod app only, versioning, pre-prod → production promotion, DA-1).
 4. **Compile once, package per environment** — ADR 0023.
 5. Code-signing strategy and signing-asset custody (Play App Signing + upload keys) — ADR 0025 items 5–6,
    extended by 0022.
@@ -319,9 +319,9 @@ Record at least these as ADRs under `docs/adr/`:
 - [ ] Secrets are Environment-scoped per stage, never committed, never logged; workflow inputs never interpolated into `run:`
 - [ ] Trunk-based/tag-driven model preserved — no release branch introduced; tags created on `main` only
 - [ ] Version from `version.properties` (`N` ≤ 9999); uploaded code = `channel × 10 000 + N`; no Play API query to choose a version; `GIT_COMMIT_SHA` is traceability only
-- [ ] The gated Environments (`test`, `perf-test`, `uat`, `prep-prod`, `production`) remain gated by required reviewers with self-review prevented (`dev` is ungated); all deploy only from `v*` tags
+- [ ] The gated Environments (`test`, `perf-test`, `ext-test`, `pre-prod`, `production`) remain gated by required reviewers with self-review prevented (`dev` is ungated); all deploy only from `v*` tags
 - [ ] One compiled base repackaged per environment; `release-tools verify` and the `UPLOAD_CERT_SHA256` check pass; app code does not use `BuildConfig.APPLICATION_ID` / `VERSION_CODE`
-- [ ] Non-internal Play commits use `ERROR_IF_IN_REVIEW`; `production` promotes the `prep-prod` code and never uploads
+- [ ] Non-internal Play commits use `ERROR_IF_IN_REVIEW`; `production` promotes the `pre-prod` code and never uploads
 - [ ] SonarCloud quality gate wired and passing; coverage (Kover) reported
 - [ ] CodeQL and Dependabot maintained as their own separate files
 - [ ] Signing uses Play App Signing + the right upload key per app tier + a Play service-account key + a temporary keystore; assets never committed

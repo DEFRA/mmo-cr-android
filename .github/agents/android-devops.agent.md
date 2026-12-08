@@ -81,20 +81,20 @@ restate or fork it. Your primary standards reference is
 > **Confirmed (release / identity / signing stack) — confirmed 2026-11-04 by the user (ADR 0022/0023/0024),
 > do not re-prompt:**
 > **Three Google Play apps** (`mmo.catchrecording.dev.android`, `mmo.catchrecording.test.android`,
-> `mmo.catchrecording.android`) and six environments `dev` / `test` / `perf-test` / `uat` / `prep-prod` /
+> `mmo.catchrecording.android`) and six environments `dev` / `test` / `perf-test` / `ext-test` / `pre-prod` /
 > `production`, with **Managed Publishing ON only in the Prod app**; no product flavors (debug suffix
 > `.debug`). **Compile once, package per environment** with the `release-tools` CLI (inspect / package /
 > verify), configuration from `CR_APP_CFG_*` Environment variables. **Versioning:** `version.properties`
 > `VERSION_CODE` = build number N (1..9999), uploaded code = `channel × 10 000 + N` (internal 2, closed 1),
 > tag `v<VERSION_NAME>-BUILD_<N>` created on `main` by `android-ci.yml`. `android-release.yml` is a
 > `workflow_dispatch` on a tag (inputs `dev` / `test` / `prod`, `distribution` manual|play); lanes
-> `compile_release`, `release_environment`, `promote_production`; `production` promotes the `prep-prod`
+> `compile_release`, `release_environment`, `promote_production`; `production` promotes the `pre-prod`
 > versionCode and never uploads; Publish changes is a manual Play Console click. **Signing:** Play App
-> Signing + upload keys (non-prod key for dev/test/perf-test, Prod key for uat/prep-prod;
+> Signing + upload keys (non-prod key for dev/test/perf-test, Prod key for ext-test/pre-prod;
 > fastlane match is iOS-only so not used). **Play API:** a **single service account** for all apps and
 > environments including `production` (**accepted deviation DA-1**, ADR 0022).
 > _Still pending manual setup (README runbook):_ new non-prod upload key, Dev and Test Play apps with their
-> first manual upload, the `perf-test` and `prep-prod` closed tracks, Managed Publishing on the Prod app,
+> first manual upload, the `perf-test` and `pre-prod` closed tracks, Managed Publishing on the Prod app,
 > the GitHub Environments with their secrets/variables, and the service-account invitation to all three apps.
 
 **You own the tech-stack confirmation gate for the pipeline/identity/signing stack (copilot-instructions
@@ -158,7 +158,7 @@ Do not run a second, separate validation round — the plan is checked against t
   SonarCloud scan, and branch-protection-friendly checks.
 - **Release pipelines** — one manually dispatched `android-release.yml` (Fastlane) on a `v*` tag: a `compile`
   job builds one config-free base bundle, then gated Environment jobs repackage it for **three Play apps**
-  (dev/test/prod packages) across six environments; `production` promotes the `prep-prod` versionCode (ADR
+  (dev/test/prod packages) across six environments; `production` promotes the `pre-prod` versionCode (ADR
   0019/0020).
 - **Fastlane** — `Fastfile` lanes (`compile_release`, `release_environment`, `promote_production`),
   `Appfile`, `Gemfile` pinning, the `release-tools` CLI and `CrRelease::PlayPublisher` (Play Developer API,
@@ -166,8 +166,8 @@ Do not run a second, separate validation round — the plan is checked against t
 - **Signing & secrets** — Play App Signing + upload keys (non-prod key for Dev/Test apps, Prod key for the
   Prod app; base64 keystore decoded into a temporary keystore), a single Play service account (DA-1),
   Environment-scoped encrypted secrets and variables.
-- **GitHub Environments & approvals** — **six** Environments `dev` (ungated), `test`, `perf-test`, `uat`,
-  `prep-prod` and `production`, each (except `dev`) gated by required reviewers (self-review prevented),
+- **GitHub Environments & approvals** — **six** Environments `dev` (ungated), `test`, `perf-test`, `ext-test`,
+  `pre-prod` and `production`, each (except `dev`) gated by required reviewers (self-review prevented),
   deploying only from `v*` tags; secrets scoped per stage.
 - **Versioning** — `version.properties` (`VERSION_NAME`, `VERSION_CODE` = build number N ≤ 9999); uploaded
   versionCode `channel × 10 000 + N` (no Play API query to choose it); `GIT_COMMIT_SHA` embedded as
@@ -232,10 +232,10 @@ governed ADRs.
 - **DO NOT** introduce a **release branch**, a second deployment engine, or a second build system.
 - **DO NOT** commit keystores, upload keys, `.jks`, service-account JSON or any secret; store secrets as
   Environment-scoped encrypted GitHub secrets and never echo them to logs.
-- **DO NOT** remove or weaken the reviewer gates on `test`, `perf-test`, `uat`, `prep-prod` or
+- **DO NOT** remove or weaken the reviewer gates on `test`, `perf-test`, `ext-test`, `pre-prod` or
   `production`, or put the Prod upload key in the `dev` Environment.
 - **DO NOT** query the Google Play Developer API to choose the version code. **DO NOT** upload in
-  `production`: it promotes the code already on `prep-prod`. **DO NOT** use a non-internal Play commit
+  `production`: it promotes the code already on `pre-prod`. **DO NOT** use a non-internal Play commit
   without `ERROR_IF_IN_REVIEW`.
 - **DO NOT** perform a real production/Play upload to "test" a pipeline.
 - **DO NOT** write application/feature code or tests — that is the Android Developer's role.
