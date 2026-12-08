@@ -101,6 +101,49 @@ class SignInScreenTests {
     }
 
     @Test
+    fun `the session-save notice shows with the Error prefix and is announced politely`() {
+        composeTestRule.setContent {
+            MmoTheme {
+                SignInContent(
+                    state = SignInViewState(),
+                    currentLanguage = "en",
+                    onLanguageToggle = {},
+                    onUsernameChanged = {},
+                    onPasswordChanged = {},
+                    onSubmit = {},
+                    sessionNoticeRes = R.string.signin_error_session_save_failed,
+                )
+            }
+        }
+
+        val message =
+            "We could not save your sign-in on this device. Check that your device has free storage space, " +
+                "then try again."
+        composeTestRule.onNodeWithTag(SignInScreenTestTags.SESSION_NOTICE).performScrollTo().assertIsDisplayed()
+        composeTestRule
+            .onNodeWithContentDescription("Error: $message")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+    }
+
+    @Test
+    fun `no session notice shows by default`() {
+        composeTestRule.setContent {
+            MmoTheme {
+                SignInContent(
+                    state = SignInViewState(),
+                    currentLanguage = "en",
+                    onLanguageToggle = {},
+                    onUsernameChanged = {},
+                    onPasswordChanged = {},
+                    onSubmit = {},
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag(SignInScreenTestTags.SESSION_NOTICE).assertDoesNotExist()
+    }
+
+    @Test
     fun `incorrect credentials flag both fields with the same message and no inline field error`() {
         composeTestRule.setContent {
             MmoTheme {

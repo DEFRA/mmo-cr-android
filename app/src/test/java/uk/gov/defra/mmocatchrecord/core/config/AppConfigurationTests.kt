@@ -17,6 +17,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import timber.log.Timber
 import uk.gov.defra.mmocatchrecord.core.network.MissingReferenceDataServiceUrlException
 import uk.gov.defra.mmocatchrecord.feature.signin.data.MsalNativeAuthConfig
 import java.io.ByteArrayInputStream
@@ -201,6 +202,89 @@ class AppConfigurationTests {
         assertFalse(configurationFor("{ invalid json").first.enableRecordPull)
         assertTrue(configurationFor("{$base,\"ENABLE_RECORD_PULL\":true}").first.enableRecordPull)
     }
+
+    @Test
+    fun `offline grace period parses valid values and trims whitespace`() {
+        mapOf("14" to 14, "7" to 7, "1" to 1, "90" to 90, " 14 " to 14, " 30 " to 30).forEach { (raw, expected) ->
+            assertEquals(raw, expected, configurationFor(graceJson("\"$raw\"")).first.offlineGracePeriodDays())
+        }
+    }
+
+    @Test
+    fun `offline grace period falls back to 14 for invalid or out of range values`() {
+        listOf("0", "91", "-3", "abc", "", "1.5", "14 days").forEach { raw ->
+            assertEquals(raw, 14, configurationFor(graceJson("\"$raw\"")).first.offlineGracePeriodDays())
+        }
+        // A JSON number rather than a string is not accepted, matching every other string-typed key.
+        assertEquals(14, configurationFor(graceJson("7")).first.offlineGracePeriodDays())
+    }
+
+    @Test
+    fun `offline grace period defaults to 14 when the key or the whole config is missing`() {
+        val base = """{"API_BASE_URL":"https://example.test","USE_STUB_AUTH":true}"""
+
+        assertEquals(14, configurationFor(base).first.offlineGracePeriodDays())
+        assertEquals(14, configurationFor("{ invalid json").first.offlineGracePeriodDays())
+        val assets = mock<AssetManager>()
+        whenever(assets.open(CONFIG_ASSET)).thenThrow(FileNotFoundException("missing"))
+        assertEquals(14, configurationFor(assets).offlineGracePeriodDays())
+    }
+
+    @Test
+    fun `an invalid offline grace period logs one redacted warning naming only the key`() {
+        val logs = mutableListOf<String>()
+        val tree =
+            object : Timber.Tree() {
+                override fun log(
+                    priority: Int,
+                    tag: String?,
+                    message: String,
+                    t: Throwable?,
+                ) {
+                    logs += message
+                }
+            }
+        Timber.plant(tree)
+        try {
+            configurationFor(graceJson("\"banana-12345\"")).first.offlineGracePeriodDays()
+            configurationFor(graceJson("\"14\"")).first.offlineGracePeriodDays()
+        } finally {
+            Timber.uproot(tree)
+        }
+
+        assertEquals(1, logs.size)
+        assertTrue(logs.single().contains("OFFLINE_GRACE_PERIOD_DAYS"))
+        assertFalse(logs.single().contains("banana"))
+    }
+
+    @Test
+    fun `a blank, whitespace or non-string offline grace period defaults silently without a warning`() {
+        val logs = mutableListOf<String>()
+        val tree =
+            object : Timber.Tree() {
+                override fun log(
+                    priority: Int,
+                    tag: String?,
+                    message: String,
+                    t: Throwable?,
+                ) {
+                    logs += message
+                }
+            }
+        Timber.plant(tree)
+        try {
+            listOf("\"\"", "\"   \"", "7").forEach { raw ->
+                assertEquals(raw, 14, configurationFor(graceJson(raw)).first.offlineGracePeriodDays())
+            }
+        } finally {
+            Timber.uproot(tree)
+        }
+
+        assertTrue(logs.toString(), logs.isEmpty())
+    }
+
+    private fun graceJson(value: String) =
+        """{"API_BASE_URL":"https://example.test","USE_STUB_AUTH":true,"OFFLINE_GRACE_PERIOD_DAYS":$value}"""
 
     private fun lifetimeJson(value: String) =
         """{"API_BASE_URL":"https://example.test","USE_STUB_AUTH":true,"RESET_CODE_LIFETIME_MINUTES":"$value"}"""

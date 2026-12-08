@@ -160,6 +160,7 @@ fun RootNavigation(
             startDestination = SplashRoute,
             onRootEvent = sessionCoordinator::dispatch,
             modifier = modifier,
+            signInNotice = uiState.signInNotice,
         )
     }
 }

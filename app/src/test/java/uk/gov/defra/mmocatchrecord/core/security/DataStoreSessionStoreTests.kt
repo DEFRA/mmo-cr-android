@@ -5,9 +5,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 
@@ -97,6 +101,33 @@ class DataStoreSessionStoreTests {
         runTest {
             DataStoreSessionStore(FailingDataStore(IllegalStateException("programming error")))
                 .getLastAuthenticatedAtMillis()
+        }
+
+    @Test
+    fun `every write failure surfaces as a typed SessionWriteException with the storage error as cause`() =
+        runTest {
+            val failing = DataStoreSessionStore(FailingDataStore(IOException("disk full")))
+            val writes: List<suspend () -> Unit> =
+                listOf(
+                    { failing.recordAuthenticatedNow(APP_LOCK_AT) },
+                    { failing.recordVerifiedOnlineNow(ONLINE_AT) },
+                    { failing.recordSignedInNow(ONLINE_AT) },
+                    { failing.clear() },
+                )
+
+            writes.forEach { write ->
+                val thrown = assertThrows(SessionWriteException::class.java) { runBlocking { write() } }
+                assertTrue(thrown.cause is IOException)
+                assertFalse(thrown.message.orEmpty().contains(ONLINE_AT.toString()))
+            }
+        }
+
+    @Test
+    fun `a non-IO write failure still propagates untouched`() =
+        runTest {
+            val failing = DataStoreSessionStore(FailingDataStore(IllegalStateException("programming error")))
+
+            assertThrows(IllegalStateException::class.java) { runBlocking { failing.recordSignedInNow(ONLINE_AT) } }
         }
 
     private class FakeDataStore(

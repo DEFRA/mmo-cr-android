@@ -212,6 +212,11 @@ class MsalSignInRepositoryTests {
                         forceRefresh: Boolean,
                     ): String? = null
 
+                    override suspend fun refreshSession(
+                        scopes: List<String>,
+                        forceRefresh: Boolean,
+                    ) = SilentRefreshOutcome.Refreshed
+
                     override suspend fun signOut() = true
                 }
 

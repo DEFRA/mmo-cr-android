@@ -10,16 +10,20 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import uk.gov.defra.mmocatchrecord.core.config.AppConfiguration
 import uk.gov.defra.mmocatchrecord.core.di.ApplicationScope
+import uk.gov.defra.mmocatchrecord.core.di.OfflineGracePeriodMillis
 import uk.gov.defra.mmocatchrecord.core.security.BiometricPreferenceStore
 import uk.gov.defra.mmocatchrecord.core.security.BiometricReentryPolicy
 import uk.gov.defra.mmocatchrecord.core.security.BiometricRepository
 import uk.gov.defra.mmocatchrecord.core.security.DataStoreSessionStore
 import uk.gov.defra.mmocatchrecord.core.security.FakeBiometricRepository
 import uk.gov.defra.mmocatchrecord.core.security.InMemoryBiometricPreferenceStore
+import uk.gov.defra.mmocatchrecord.core.security.OfflineGracePolicy
 import uk.gov.defra.mmocatchrecord.core.security.SessionStore
 import uk.gov.defra.mmocatchrecord.core.security.createSessionDataStore
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 
 /**
@@ -44,6 +48,18 @@ object AppModule {
     @Provides
     @Singleton
     fun provideBiometricReentryPolicy(): BiometricReentryPolicy = BiometricReentryPolicy()
+
+    @Provides
+    @Singleton
+    @OfflineGracePeriodMillis
+    fun provideOfflineGracePeriodMillis(appConfiguration: AppConfiguration): Long =
+        TimeUnit.DAYS.toMillis(appConfiguration.offlineGracePeriodDays().toLong())
+
+    @Provides
+    @Singleton
+    fun provideOfflineGracePolicy(
+        @OfflineGracePeriodMillis gracePeriodMillis: Long,
+    ): OfflineGracePolicy = OfflineGracePolicy(gracePeriodMillis)
 
     @Provides
     @Singleton

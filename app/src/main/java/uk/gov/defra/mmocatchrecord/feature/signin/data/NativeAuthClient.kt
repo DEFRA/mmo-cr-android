@@ -21,6 +21,12 @@ internal interface NativeAuthClient {
         forceRefresh: Boolean,
     ): String?
 
+    /** Re-verifies the session without UI; never returns or logs the token (ADR 0031). */
+    suspend fun refreshSession(
+        scopes: List<String>,
+        forceRefresh: Boolean,
+    ): SilentRefreshOutcome
+
     /** Reports whether MSAL's cached account was actually cleared (review fix 2.2) — never silently swallowed. */
     suspend fun signOut(): Boolean
 
@@ -54,4 +60,19 @@ internal sealed interface NativeAuthOutcome {
     data class Failed(
         val safeDiagnostic: String,
     ) : NativeAuthOutcome
+}
+
+/** Outcome of [NativeAuthClient.refreshSession]; no SDK type and no token. */
+internal sealed interface SilentRefreshOutcome {
+    data object Refreshed : SilentRefreshOutcome
+
+    /** The refresh token is expired, revoked or needs interaction. */
+    data object SessionRejected : SilentRefreshOutcome
+
+    data object NoAccount : SilentRefreshOutcome
+
+    /** [safeDiagnostic] is a mapped constant, never an SDK message. */
+    data class Transient(
+        val safeDiagnostic: String,
+    ) : SilentRefreshOutcome
 }

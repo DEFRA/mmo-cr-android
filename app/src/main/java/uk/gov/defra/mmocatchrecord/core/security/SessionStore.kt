@@ -1,8 +1,16 @@
 package uk.gov.defra.mmocatchrecord.core.security
 
+import java.io.IOException
+
+/** A session write failed to persist. Carries no data in its message; the cause is the storage error. */
+class SessionWriteException(
+    cause: Throwable,
+) : IOException("Session metadata could not be written", cause)
+
 /**
  * Timing metadata for the current session. Holds **no** token, token fragment or account identifier, so
  * nothing here can identify a user; implementations must never write any of it to a log (ADR 0019).
+ * Every write method may throw [SessionWriteException]; reads fail safe to "never authenticated".
  */
 interface SessionStore {
     /** Epoch millis of the last successful authentication *or* app-lock re-entry, or null if never. */

@@ -12,8 +12,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.toRoute
+import uk.gov.defra.mmocatchrecord.R
 import uk.gov.defra.mmocatchrecord.core.root.AppLockScreen
 import uk.gov.defra.mmocatchrecord.core.root.RootEvent
+import uk.gov.defra.mmocatchrecord.core.root.SignInNotice
 import uk.gov.defra.mmocatchrecord.core.root.SplashScreen
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.CatchRecordEntryRoute
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.CatchRecordFlowEntryScreen
@@ -82,6 +84,7 @@ fun MmoNavHost(
     startDestination: Any,
     onRootEvent: (RootEvent) -> Unit,
     modifier: Modifier = Modifier,
+    signInNotice: SignInNotice? = null,
 ) {
     NavHost(
         navController = navController,
@@ -95,6 +98,7 @@ fun MmoNavHost(
             SignInScreen(
                 onSignedIn = { onRootEvent(RootEvent.SignedIn) },
                 onForgottenPassword = { navController.navigate(ResetPasswordGraphRoute) { launchSingleTop = true } },
+                sessionNoticeRes = signInNotice?.messageRes(),
             )
         }
         resetPasswordGraph(navController = navController, onSignedIn = { onRootEvent(RootEvent.SignedIn) })
@@ -337,3 +341,8 @@ private fun catchRecordFlowViewModel(
     val graphEntry = remember(backStackEntry) { navController.getBackStackEntry<CatchRecordGraphRoute>() }
     return hiltViewModel(graphEntry)
 }
+
+private fun SignInNotice.messageRes(): Int =
+    when (this) {
+        SignInNotice.SESSION_SAVE_FAILED -> R.string.signin_error_session_save_failed
+    }

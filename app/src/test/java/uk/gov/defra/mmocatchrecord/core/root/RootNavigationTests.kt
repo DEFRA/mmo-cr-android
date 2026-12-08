@@ -27,7 +27,8 @@ class RootNavigationTests {
     // Authenticated well outside the reentry window, so the coordinator resolves straight to APP_LOCK.
     private fun buildLockedCoordinator(biometricRepository: FakeBiometricRepository = FakeBiometricRepository()) =
         SessionCoordinator(
-            sessionStore = InMemorySessionStore(initialLastAuthenticatedAtMillis = 0L),
+            sessionStore =
+                InMemorySessionStore(initialLastAuthenticatedAtMillis = 0L, initialLastVerifiedOnlineAtMillis = 0L),
             biometricPreferenceStore = InMemoryBiometricPreferenceStore(initiallyEnabled = true),
             reentryPolicy = BiometricReentryPolicy(reentryTimeoutMillis = 60_000L),
             biometricRepository = biometricRepository,
