@@ -85,9 +85,6 @@ class CheckYourAnswersNavigationTests {
             return Result.success(draft)
         }
 
-        override suspend fun saveSubmittedAwaitingNotification(draft: CatchRecordDraft): Result<CatchRecordDraft> =
-            saveDraft(draft.copy(status = DraftStatus.Submitted))
-
         override suspend fun deleteDraft(draftId: String): Result<Unit> {
             drafts.remove(draftId)
             return Result.success(Unit)

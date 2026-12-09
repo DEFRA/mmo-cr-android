@@ -394,13 +394,4 @@
     <string name="submission_failed_body_not_authorised">Nid oes gennych ganiatâd i gyflwyno cofnod dalfa ar gyfer y llestr hwn. Cysylltwch â\'ch gweinyddwr am help.</string>
     <string name="submission_failed_body_rejected">Mae problem gyda\'r wybodaeth yn eich cofnod dalfa. Gwiriwch eich atebion, yna rhowch gynnig arall arni.</string>
     <string name="submission_failed_body_too_large">Mae eich cofnod dalfa yn rhy fawr i\'w anfon. Cysylltwch â\'r tîm cymorth am help.</string>
-    <!-- Known limitation: machine-translated placeholders pending professional Welsh translation review. -->
-    <string name="submission_notification_single_title">Cofnodion Dalfa - Cofnod wedi\'i gyflwyno</string>
-    <string name="submission_notification_single_body">Mae eich cofnod dalfa wedi\'i gyflwyno.</string>
-    <string name="submission_notification_multiple_title">Cofnodion Dalfa - Cofnodion wedi\'u cyflwyno</string>
-    <string name="submission_notification_multiple_body">Mae eich cofnodion dalfa wedi\'u cyflwyno.</string>
-    <string name="notification_channel_submissions_name">Cyflwyno cofnodion dalfa</string>
-    <string name="notification_channel_submissions_description">Yn eich hysbysu pan fydd cofnod dalfa sydd wedi\'i gadw ar y ddyfais hon wedi\'i anfon.</string>
-    <string name="notification_permission_rationale">Trowch hysbysiadau ymlaen i gael gwybod pan fydd eich cofnod dalfa wedi\'i anfon.</string>
-    <string name="notification_permission_action">Troi hysbysiadau ymlaen</string>
 </resources>

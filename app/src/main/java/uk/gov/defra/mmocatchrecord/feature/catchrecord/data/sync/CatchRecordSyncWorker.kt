@@ -19,7 +19,6 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordS
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.DraftStatus
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.DraftSubmissionValidation
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.SubmissionFailureReason
-import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.SubmissionSuccessNotificationDispatcher
 
 /**
  * Background retry of a queued (`PendingSync`) catch-record submission once connectivity returns — see
@@ -40,7 +39,6 @@ class CatchRecordSyncWorker
         private val submissionRepository: CatchRecordSubmissionRepository,
         private val draftDao: CatchRecordDraftDao,
         private val currentUserProvider: CurrentUserProvider,
-        private val notificationDispatcher: SubmissionSuccessNotificationDispatcher,
     ) : CoroutineWorker(context, params) {
         override suspend fun doWork(): Result {
             val draftId = inputData.getString(KEY_DRAFT_ID)
@@ -60,7 +58,7 @@ class CatchRecordSyncWorker
             draft: CatchRecordDraft,
         ): Result? {
             // Already handled (e.g. a previous run succeeded before a process death, or it was discarded).
-            if (draft.status != DraftStatus.PendingSync) return alreadyHandledResult(draft)
+            if (draft.status != DraftStatus.PendingSync) return Result.success()
 
             // ADR 0028: never submit under another user's token; the draft waits for its owner to sign in.
             ownerGateResult(draftId)?.let { return it }
@@ -71,12 +69,6 @@ class CatchRecordSyncWorker
                 return Result.failure()
             }
             return null
-        }
-
-        // Dispatch is idempotent; this recovers a notification owed if the process died after the save.
-        private suspend fun alreadyHandledResult(draft: CatchRecordDraft): Result {
-            if (draft.status == DraftStatus.Submitted) notificationDispatcher.dispatchPending()
-            return Result.success()
         }
 
         private suspend fun ownerGateResult(draftId: String): Result? {
@@ -96,11 +88,8 @@ class CatchRecordSyncWorker
             }
 
         private suspend fun markSubmitted(draft: CatchRecordDraft): Result =
-            draftRepository.saveSubmittedAwaitingNotification(draft).fold(
-                onSuccess = {
-                    notificationDispatcher.dispatchPending()
-                    Result.success()
-                },
+            draftRepository.saveDraft(draft.copy(status = DraftStatus.Submitted)).fold(
+                onSuccess = { Result.success() },
                 onFailure = { Result.retry() },
             )
 

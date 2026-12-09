@@ -49,9 +49,6 @@ class WizardResultScreensErrorPathTests {
 
         override suspend fun saveDraft(draft: CatchRecordDraft): Result<CatchRecordDraft> = failure()
 
-        override suspend fun saveSubmittedAwaitingNotification(draft: CatchRecordDraft): Result<CatchRecordDraft> =
-            failure()
-
         override suspend fun deleteDraft(draftId: String): Result<Unit> = failure()
 
         override suspend fun markReadyToSubmit(draftId: String): Result<CatchRecordDraft> = failure()
@@ -73,9 +70,6 @@ class WizardResultScreensErrorPathTests {
             drafts[draft.id] = draft
             return Result.success(draft)
         }
-
-        override suspend fun saveSubmittedAwaitingNotification(draft: CatchRecordDraft): Result<CatchRecordDraft> =
-            saveDraft(draft.copy(status = DraftStatus.Submitted))
 
         override suspend fun deleteDraft(draftId: String): Result<Unit> {
             drafts.remove(draftId)

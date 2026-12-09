@@ -74,11 +74,7 @@ fun SubmissionPendingSyncScreen(
                     onRetry = { viewModel.dispatch(CatchRecordFlowEvent.Retry) },
                 )
             is UiStatus.Content ->
-                SubmissionPendingSyncScreenContent(
-                    draft = status.value,
-                    onViewRecords = onViewRecords,
-                    permissionPrompt = { NotificationPermissionPrompt() },
-                )
+                SubmissionPendingSyncScreenContent(draft = status.value, onViewRecords = onViewRecords)
         }
     }
 }
@@ -88,7 +84,6 @@ fun SubmissionPendingSyncScreenContent(
     draft: CatchRecordDraft,
     onViewRecords: () -> Unit,
     modifier: Modifier = Modifier,
-    permissionPrompt: @Composable () -> Unit = {},
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
         GdsResultBanner(
@@ -135,7 +130,6 @@ fun SubmissionPendingSyncScreenContent(
             text = stringResource(R.string.submission_pending_sync_warning),
             testTag = SubmissionPendingSyncScreenTestTags.WARNING,
         )
-        permissionPrompt()
         PrimaryActionButton(
             text = stringResource(R.string.view_catch_records_action),
             onClick = onViewRecords,
