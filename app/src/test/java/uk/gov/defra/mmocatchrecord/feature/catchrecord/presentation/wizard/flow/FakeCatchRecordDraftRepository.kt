@@ -16,9 +16,6 @@ class FakeCatchRecordDraftRepository(
     private val drafts = mutableMapOf<String, CatchRecordDraft>()
     private val draftsFlow = MutableStateFlow<List<CatchRecordDraft>>(emptyList())
     val deletedDraftIds = mutableListOf<String>()
-
-    /** Ids saved through [saveSubmittedAwaitingNotification] (the worker's atomic Submitted + owed write). */
-    val awaitingNotificationIds = mutableSetOf<String>()
     var failNextOperation: Boolean = false
 
     /** Throws [throwOnNextSaveDraft] from the next [saveDraft] call instead of returning, then clears
@@ -89,9 +86,6 @@ class FakeCatchRecordDraftRepository(
         publishDrafts()
         return Result.success(updated)
     }
-
-    override suspend fun saveSubmittedAwaitingNotification(draft: CatchRecordDraft): Result<CatchRecordDraft> =
-        saveDraft(draft.copy(status = DraftStatus.Submitted)).onSuccess { awaitingNotificationIds += it.id }
 
     override suspend fun deleteDraft(draftId: String): Result<Unit> {
         if (failNextOperation) return failure()

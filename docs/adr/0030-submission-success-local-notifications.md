@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-04) for CRAR-436 (parent CRAR-77). Cross-references ADR 0009 (offline sync), 0014
+Superseded - reverted 2026-12-09 at QA request; parked on branch `feat/CRAR-436-submission-notifications-v2`; the Room schema v16 column `awaitingSuccessNotification` is retained (inert) because released builds already carry v16 and ADR 0010 forbids destructive migration. Originally accepted (2026-12-04) for CRAR-436 (parent CRAR-77). Cross-references ADR 0009 (offline sync), 0014
 (reconciliation sweep, in-app confirmation) and 0028 (owner-scoped drafts).
 
 ## Context
