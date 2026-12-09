@@ -265,6 +265,9 @@ class MapScreenTests {
         composeTestRule.waitForIdle()
         // The error message appears below the Save action, which the bottom nav bar can push below the fold.
         composeTestRule.onNodeWithTag(MapScreenTestTags.ERROR_MESSAGE).performScrollTo().assertIsDisplayed()
+        composeTestRule
+            .onNodeWithText("Select the area where the majority of your catch was caught")
+            .assertIsDisplayed()
         assertNull(submittedDraft)
     }
 
@@ -564,7 +567,7 @@ class MapScreenTests {
 
         composeTestRule.onNodeWithTag(MapScreenTestTags.ERROR_SUMMARY).assertIsDisplayed()
         composeTestRule
-            .onNodeWithText("Select the statistical sub area where the majority of your catch was caught.")
+            .onNodeWithText("Select the statistical subrectangle where the majority of your catch was caught")
             .assertIsDisplayed()
     }
 

@@ -308,7 +308,7 @@ private fun MapGridContent(
         )
         if (showError) {
             Text(
-                text = stringResource(R.string.gear_stat_rectangle_error_required),
+                text = stringResource(R.string.gear_stat_rectangle_error_area_required),
                 color = MmoColors.ErrorRed,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.testTag(MapScreenTestTags.ERROR_MESSAGE),
@@ -429,7 +429,7 @@ private fun MapRadioListContent(
         )
         if (showError) {
             Text(
-                text = stringResource(R.string.gear_stat_rectangle_error_required),
+                text = stringResource(R.string.gear_stat_rectangle_error_area_required),
                 color = MmoColors.ErrorRed,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.testTag(MapScreenTestTags.ERROR_MESSAGE),
@@ -662,7 +662,8 @@ private fun MapAutocompleteContent(
                                     when (currentError) {
                                         MapRectangleInputError.Format -> R.string.gear_stat_rectangle_error_format
                                         MapRectangleInputError.NotFound -> R.string.gear_stat_rectangle_error_not_found
-                                        MapRectangleInputError.Required -> R.string.gear_stat_rectangle_error_required
+                                        MapRectangleInputError.Required ->
+                                            R.string.gear_stat_rectangle_error_subrectangle_required
                                     },
                                 ),
                             onClick = { fieldFocusRequester.requestFocus() },

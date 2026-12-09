@@ -430,7 +430,7 @@ class MapScreenTest {
 
         composeTestRule.onNodeWithTag(MapScreenTestTags.ERROR_SUMMARY).assertIsDisplayed()
         composeTestRule
-            .onNodeWithText("Select the statistical sub area where the majority of your catch was caught.")
+            .onNodeWithText("Select the statistical subrectangle where the majority of your catch was caught")
             .assertIsDisplayed()
     }
 
