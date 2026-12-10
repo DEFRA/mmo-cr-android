@@ -21,6 +21,8 @@ crAppCfg.USE_FAKE_SIGN_IN=false
 
 # --- Entra External ID (DEV tenant); ask the team for these values ---
 crAppCfg.MSAL_CLIENT_ID=<entra-app-client-id>
+# Gateway API scope requested at sign-in (not a secret); required for real sign-in, no built-in fallback.
+crAppCfg.MSAL_API_SCOPE=api://<api-app-id>/access_as_user
 crAppCfg.MSAL_AUTHORITY_URL=https://<tenant>.ciamlogin.com/<tenant>.onmicrosoft.com/
 # Optional browser fallback; must be registered in Entra for the .debug package and the debug signing key.
 crAppCfg.MSAL_REDIRECT_URI=msauth://mmo.catchrecording.android.debug/<url-encoded-signature-hash>

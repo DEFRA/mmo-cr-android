@@ -268,9 +268,10 @@ step**; if adopted, run it against the release AAB before the production gate.
 - Per packaging Environment (`dev`, `test`, `perf-test`, `ext-test`, `pre-prod`): secrets
   `UPLOAD_KEYSTORE_BASE64`, `UPLOAD_KEYSTORE_PASSWORD`, `UPLOAD_KEY_ALIAS`, `UPLOAD_KEY_PASSWORD` and
   `PLAY_SERVICE_ACCOUNT_JSON`; variables `CR_APP_CFG_API_BASE_URL`, `CR_APP_CFG_USE_STUB_AUTH`,
-  `CR_APP_CFG_USE_FAKE_SIGN_IN`, `CR_APP_CFG_MSAL_CLIENT_ID`, `CR_APP_CFG_MSAL_AUTHORITY_URL` (optional
-  `CR_APP_CFG_MSAL_REDIRECT_URI`) and
-  `UPLOAD_CERT_SHA256`. `production` needs only `PLAY_SERVICE_ACCOUNT_JSON`. `SONAR_TOKEN` is a repository
+  `CR_APP_CFG_USE_FAKE_SIGN_IN`, `CR_APP_CFG_MSAL_CLIENT_ID`,   `CR_APP_CFG_MSAL_AUTHORITY_URL`,
+    `CR_APP_CFG_MSAL_API_SCOPE` (optional `CR_APP_CFG_MSAL_REDIRECT_URI`) and `UPLOAD_CERT_SHA256`.
+    Under real sign-in (`USE_FAKE_SIGN_IN=false`) `CR_APP_CFG_MSAL_API_SCOPE` must be set in all five GitHub
+    Environments, and in each developer's `local.properties`, before merge; the release fails if it is blank. `production` needs only `PLAY_SERVICE_ACCOUNT_JSON`. `SONAR_TOKEN` is a repository
   secret for CI only.
 - Environment configuration values are **variables, never secrets**, and Environment-level only; they are
   validated against `config/app-config.schema.json`. Sensitive values are never packaged into the app.

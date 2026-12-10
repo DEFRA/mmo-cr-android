@@ -13,6 +13,8 @@ module CrRelease
     SECRET_WORDS = %w[SECRET PASSWORD TOKEN PRIVATE CREDENTIAL].freeze
     MAX_URL_LENGTH = 2048
     MAX_STRING_LENGTH = 512
+    # Required only under real sign-in (USE_FAKE_SIGN_IN=false); a blank one would ship a broken build.
+    REAL_SIGN_IN_KEYS = %w[MSAL_CLIENT_ID MSAL_API_SCOPE MSAL_AUTHORITY_URL].freeze
 
     class Config
       attr_reader :values, :unknown, :unused
@@ -107,7 +109,8 @@ module CrRelease
           next
         end
         if raw.empty?
-          errors << "#{PREFIX}#{key} is required; set it as a variable on this GitHub Environment" if spec["required"]
+          real_sign_in = candidates["USE_FAKE_SIGN_IN"].to_s.strip == "false" && REAL_SIGN_IN_KEYS.include?(key)
+          errors << "#{PREFIX}#{key} is required; set it as a variable on this GitHub Environment" if spec["required"] || real_sign_in
           next
         end
         value, error = parse_value(spec["type"], raw)

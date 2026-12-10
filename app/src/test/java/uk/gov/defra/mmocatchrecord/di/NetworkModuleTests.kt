@@ -23,6 +23,7 @@ import uk.gov.defra.mmocatchrecord.core.network.MissingTokenProvider
 import uk.gov.defra.mmocatchrecord.core.network.StubTokenProvider
 import uk.gov.defra.mmocatchrecord.core.network.TokenProvider
 import uk.gov.defra.mmocatchrecord.core.security.InMemorySessionStore
+import uk.gov.defra.mmocatchrecord.feature.signin.data.API_SCOPE
 import uk.gov.defra.mmocatchrecord.feature.signin.data.MsalTokenProvider
 import uk.gov.defra.mmocatchrecord.feature.signin.data.NativeAuthClient
 
@@ -44,6 +45,7 @@ class NetworkModuleTests {
                 referenceDataServiceUrl = "https://example.com/",
                 nativeAuthClient = mock<NativeAuthClient>(),
                 sessionStore = InMemorySessionStore(),
+                apiScope = API_SCOPE,
             )
 
         assertTrue(provider is StubTokenProvider)
@@ -58,6 +60,7 @@ class NetworkModuleTests {
                 referenceDataServiceUrl = "https://mmo-cr-catch-recording-service.api.dev.cdp-int.defra.cloud/",
                 nativeAuthClient = mock<NativeAuthClient>(),
                 sessionStore = InMemorySessionStore(),
+                apiScope = API_SCOPE,
             )
 
         assertTrue(provider is MsalTokenProvider)
@@ -72,6 +75,7 @@ class NetworkModuleTests {
                 referenceDataServiceUrl = "",
                 nativeAuthClient = mock<NativeAuthClient>(),
                 sessionStore = InMemorySessionStore(),
+                apiScope = API_SCOPE,
             )
 
         assertTrue(provider is MissingTokenProvider)
@@ -86,6 +90,7 @@ class NetworkModuleTests {
                 referenceDataServiceUrl = "https://example.com/",
                 nativeAuthClient = mock<NativeAuthClient>(),
                 sessionStore = InMemorySessionStore(),
+                apiScope = API_SCOPE,
             )
 
         assertTrue(provider is MissingTokenProvider)
@@ -107,6 +112,7 @@ class NetworkModuleTests {
     fun `provideTokenProvider wires the stub when the packaged config asks for it`() {
         val appConfiguration = mock<AppConfiguration>()
         whenever(appConfiguration.useStubAuth).thenReturn(true)
+        whenever(appConfiguration.msalApiScope()).thenReturn(API_SCOPE)
 
         val provider =
             NetworkModule.provideTokenProvider(appConfiguration, mock<NativeAuthClient>(), InMemorySessionStore())
@@ -119,6 +125,7 @@ class NetworkModuleTests {
         val appConfiguration = mock<AppConfiguration>()
         whenever(appConfiguration.useStubAuth).thenReturn(false)
         whenever(appConfiguration.useFakeSignIn).thenReturn(false)
+        whenever(appConfiguration.msalApiScope()).thenReturn(API_SCOPE)
         whenever(appConfiguration.referenceDataServiceRootUrlOrNull()).thenReturn("https://example.test/")
 
         val provider =
@@ -130,6 +137,7 @@ class NetworkModuleTests {
     @Test
     fun `provideTokenProvider falls back to the missing provider when config is unavailable`() {
         val appConfiguration = mock<AppConfiguration>()
+        whenever(appConfiguration.msalApiScope()).thenReturn(API_SCOPE)
 
         val provider =
             NetworkModule.provideTokenProvider(appConfiguration, mock<NativeAuthClient>(), InMemorySessionStore())
