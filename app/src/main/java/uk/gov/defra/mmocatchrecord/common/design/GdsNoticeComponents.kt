@@ -85,7 +85,7 @@ fun GdsResultBanner(
 /**
  * GOV.UK "Warning text" pattern: a filled circle "!" icon beside bold body text, deliberately **not**
  * a coloured banner (per GDS guidance, warning text relies on the icon + bold weight, not background
- * colour) — used for "You must record your catch within 24 hours of landing." on the pending-sync screen.
+ * colour). Used for the Check your answers declaration and PDF download notices.
  */
 @Composable
 fun GdsWarningText(

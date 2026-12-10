@@ -482,6 +482,9 @@ class MapScreenTests {
         composeTestRule.onNodeWithTag(MapScreenTestTags.RADIO_SAVE_ACTION).performScrollTo().performClick()
 
         composeTestRule.onNodeWithTag(MapScreenTestTags.ERROR_MESSAGE).assertIsDisplayed()
+        composeTestRule
+            .onNodeWithText("Select the area where the majority of your catch was caught")
+            .assertIsDisplayed()
         assertNull(submittedDraft)
     }
 
