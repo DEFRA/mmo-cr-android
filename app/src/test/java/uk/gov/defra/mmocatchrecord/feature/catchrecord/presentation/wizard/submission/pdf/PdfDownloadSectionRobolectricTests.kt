@@ -1,7 +1,5 @@
 package uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.submission.pdf
 
-import android.app.Application
-import android.content.Intent
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
@@ -12,12 +10,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.core.app.ActivityOptionsCompat
-import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -41,7 +40,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import uk.gov.defra.mmocatchrecord.R
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraft
@@ -121,10 +119,9 @@ class PdfDownloadSectionRobolectricTests {
     private fun showContent(
         state: PdfDownloadState,
         onDownload: () -> Unit = {},
-        onOpen: (Uri) -> Unit = {},
     ) {
         composeTestRule.setContent {
-            WizardTestTheme { PdfDownloadContent(state = state, onDownload = onDownload, onOpen = onOpen) }
+            WizardTestTheme { PdfDownloadContent(state = state, onDownload = onDownload) }
         }
     }
 
@@ -291,57 +288,16 @@ class PdfDownloadSectionRobolectricTests {
     }
 
     @Test
-    fun `saved shows pdf saved and an open action that reports the uri`() {
-        var opened: Uri? = null
-        showContent(PdfDownloadState.Saved(savedUri), onOpen = { opened = it })
+    fun `saved shows pdf saved with only the download button and no open action`() {
+        showContent(PdfDownloadState.Saved(savedUri))
 
         composeTestRule
             .onNodeWithTag(
                 PdfDownloadTestTags.STATUS,
                 useUnmergedTree = true,
             ).assertTextEquals(string(R.string.pdf_download_saved))
-        composeTestRule
-            .onNodeWithTag(
-                PdfDownloadTestTags.OPEN_ACTION,
-            ).assertTextEquals(string(R.string.pdf_open_action))
-        composeTestRule.onNodeWithTag(PdfDownloadTestTags.OPEN_ACTION).performClick()
-
-        assertEquals(savedUri, opened)
-    }
-
-    @Test
-    fun `open pdf starts ACTION_VIEW with a read grant`() {
-        val repository = FakeCatchRecordPdfRepository()
-        val vm = viewModel(repository)
-        val file = File.createTempFile("catch-record-", ".pdf").apply { writeText("%PDF-1") }
-        repository.result = Result.success(PdfFile(file, file.name))
-        showSuccessScreen(vm)
-        composeTestRule.onNodeWithTag(PdfDownloadTestTags.DOWNLOAD_ACTION).performClick()
-        composeTestRule.runOnIdle { vm.dispatch(PdfDownloadEvent.SaveLocationChosen(savedUri)) }
-
-        composeTestRule.onNodeWithTag(PdfDownloadTestTags.OPEN_ACTION).performClick()
-
-        val started = shadowOf(composeTestRule.activity).nextStartedActivity
-        assertEquals(Intent.ACTION_VIEW, started.action)
-        assertEquals("application/pdf", started.type)
-        assertEquals(savedUri, started.data)
-        assertTrue(started.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
-    }
-
-    @Test
-    fun `open pdf with no handler shows the no app message`() {
-        val repository = FakeCatchRecordPdfRepository()
-        val vm = viewModel(repository)
-        val file = File.createTempFile("catch-record-", ".pdf").apply { writeText("%PDF-1") }
-        repository.result = Result.success(PdfFile(file, file.name))
-        showSuccessScreen(vm)
-        composeTestRule.onNodeWithTag(PdfDownloadTestTags.DOWNLOAD_ACTION).performClick()
-        composeTestRule.runOnIdle { vm.dispatch(PdfDownloadEvent.SaveLocationChosen(savedUri)) }
-
-        shadowOf(ApplicationProvider.getApplicationContext<Application>()).checkActivities(true)
-        composeTestRule.onNodeWithTag(PdfDownloadTestTags.OPEN_ACTION).performClick()
-
-        composeTestRule.onNodeWithText(string(R.string.pdf_error_no_app)).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(PdfDownloadTestTags.DOWNLOAD_ACTION).assertIsEnabled()
+        composeTestRule.onAllNodes(hasClickAction()).assertCountEquals(1)
     }
 
     @Test
@@ -365,7 +321,7 @@ class PdfDownloadSectionRobolectricTests {
                 androidx.compose.ui.platform.LocalDensity provides Density(density.density, fontScale = 2f),
             ) {
                 WizardTestTheme {
-                    PdfDownloadContent(state = PdfDownloadState.Idle, onDownload = {}, onOpen = {})
+                    PdfDownloadContent(state = PdfDownloadState.Idle, onDownload = {})
                 }
             }
         }
