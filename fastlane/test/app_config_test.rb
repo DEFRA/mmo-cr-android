@@ -43,22 +43,24 @@ class AppConfigTest < Minitest::Test
     error = assert_raises(FastlaneCore::Interface::FastlaneError) { AppConfig.from_env!("{}") }
     assert_match(/CR_APP_CFG_API_BASE_URL is required/, error.message)
     config = AppConfig.from_env!('{"CR_APP_CFG_API_BASE_URL":"https://a.example","CR_APP_CFG_USE_STUB_AUTH":"true",' \
-                                 '"CR_APP_CFG_USE_FAKE_SIGN_IN":"false"}')
-    assert_equal({ "API_BASE_URL" => "https://a.example", "USE_STUB_AUTH" => true, "USE_FAKE_SIGN_IN" => false }, config.values)
+                                 '"CR_APP_CFG_USE_FAKE_SIGN_IN":"true"}')
+    assert_equal({ "API_BASE_URL" => "https://a.example", "USE_STUB_AUTH" => true, "USE_FAKE_SIGN_IN" => true }, config.values)
   end
 
   def test_real_schema_accepts_the_entra_sign_in_keys
     config = AppConfig.from_env!(JSON.generate(
       "CR_APP_CFG_API_BASE_URL" => "https://a.example", "CR_APP_CFG_USE_STUB_AUTH" => "false",
       "CR_APP_CFG_USE_FAKE_SIGN_IN" => "false", "CR_APP_CFG_MSAL_CLIENT_ID" => "client-1",
-      "CR_APP_CFG_MSAL_AUTHORITY_URL" => "https://tenant.ciamlogin.com/tenant.onmicrosoft.com/",
+            "CR_APP_CFG_MSAL_API_SCOPE" => "api://app/access_as_user",      "CR_APP_CFG_MSAL_AUTHORITY_URL" => "https://tenant.ciamlogin.com/tenant.onmicrosoft.com/",
       "CR_APP_CFG_MSAL_REDIRECT_URI" => "msauth://mmo.catchrecording.dev.android/abc%3D"
     ))
     assert_equal "client-1", config.values["MSAL_CLIENT_ID"]
+    assert_equal "api://app/access_as_user", config.values["MSAL_API_SCOPE"]
     assert_equal "msauth://mmo.catchrecording.dev.android/abc%3D", config.values["MSAL_REDIRECT_URI"]
     error = assert_raises(FastlaneCore::Interface::FastlaneError) do
       AppConfig.from_env!('{"CR_APP_CFG_API_BASE_URL":"https://a.example","CR_APP_CFG_USE_STUB_AUTH":"true",' \
-                          '"CR_APP_CFG_USE_FAKE_SIGN_IN":"false","CR_APP_CFG_MSAL_AUTHORITY_URL":"http://insecure"}')
+                          '"CR_APP_CFG_USE_FAKE_SIGN_IN":"false","CR_APP_CFG_MSAL_CLIENT_ID":"c",' \
+                          '"CR_APP_CFG_MSAL_API_SCOPE":"s","CR_APP_CFG_MSAL_AUTHORITY_URL":"http://insecure"}')
     end
     assert_match(/CR_APP_CFG_MSAL_AUTHORITY_URL must be an https/, error.message)
   end
@@ -67,11 +69,21 @@ class AppConfigTest < Minitest::Test
     config = AppConfig.from_env!(JSON.generate(
       "CR_APP_CFG_API_BASE_URL" => "https://a.example", "CR_APP_CFG_USE_STUB_AUTH" => "true",
       "CR_APP_CFG_USE_FAKE_SIGN_IN" => "true", "CR_APP_CFG_MSAL_CLIENT_ID" => "not-set",
-      "CR_APP_CFG_MSAL_AUTHORITY_URL" => "not-set"
+      "CR_APP_CFG_MSAL_AUTHORITY_URL" => "not-set", "CR_APP_CFG_MSAL_API_SCOPE" => "not-set"
     ))
     assert_equal({ "API_BASE_URL" => "https://a.example", "USE_STUB_AUTH" => true, "USE_FAKE_SIGN_IN" => true },
                  config.values)
-    assert_equal %w[CR_APP_CFG_MSAL_AUTHORITY_URL CR_APP_CFG_MSAL_CLIENT_ID], config.unused.keys.sort
+    assert_equal %w[CR_APP_CFG_MSAL_API_SCOPE CR_APP_CFG_MSAL_AUTHORITY_URL CR_APP_CFG_MSAL_CLIENT_ID],
+                 config.unused.keys.sort
+  end
+
+  def test_real_sign_in_fails_when_the_api_scope_is_blank
+    vars = { "CR_APP_CFG_API_BASE_URL" => "https://a.example", "CR_APP_CFG_USE_STUB_AUTH" => "false",
+             "CR_APP_CFG_USE_FAKE_SIGN_IN" => "false", "CR_APP_CFG_MSAL_CLIENT_ID" => "c",
+             "CR_APP_CFG_MSAL_AUTHORITY_URL" => "https://t.ciamlogin.com/t.onmicrosoft.com/",
+             "CR_APP_CFG_MSAL_API_SCOPE" => " " }
+    error = assert_raises(FastlaneCore::Interface::FastlaneError) { AppConfig.from_env!(JSON.generate(vars)) }
+    assert_match(/CR_APP_CFG_MSAL_API_SCOPE is required/, error.message)
   end
 
   def test_schema_rejects_bad_unused_when

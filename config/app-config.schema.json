@@ -45,6 +45,14 @@
       "description": "Entra External ID public-client app registration ID for this stage (not a secret).",
       "unusedWhen": "USE_FAKE_SIGN_IN"
     },
+    "MSAL_API_SCOPE": {
+      "type": "string",
+      "required": false,
+      "log": true,
+      "tracking": false,
+      "description": "Gateway API scope requested at sign-in for this stage, e.g. api://<api-app-id>/access_as_user (not a secret; ADR 0019 Q3).",
+      "unusedWhen": "USE_FAKE_SIGN_IN"
+    },
     "MSAL_AUTHORITY_URL": {
       "type": "url",
       "required": false,

@@ -20,11 +20,12 @@ import kotlin.coroutines.cancellation.CancellationException
  */
 internal class MsalSignInRepository(
     private val nativeAuthClient: NativeAuthClient,
+    private val apiScope: String,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : SignInRepository,
     SignInStageObserver,
     SignOutRepository {
-    private val browserHandoff = BrowserHandoff(nativeAuthClient)
+    private val browserHandoff = BrowserHandoff(nativeAuthClient, apiScope)
     override val stage: StateFlow<SignInStage> = browserHandoff.stage
 
     override fun acknowledgeBrowserNoticeShown() {
@@ -39,9 +40,12 @@ internal class MsalSignInRepository(
         password: String,
     ): Result<SignInSession> =
         withContext(ioDispatcher) {
+            val scopes =
+                apiScopesOrNull(apiScope)
+                    ?: return@withContext Result.failure(SignInException(SignInFailure.Unknown(MISSING_API_SCOPE)))
             try {
                 clearStaleAccountIfPresent()?.let { return@withContext it }
-                when (val outcome = nativeSignIn(username, password)) {
+                when (val outcome = nativeSignIn(username, password, scopes)) {
                     NativeAuthOutcome.BrowserRequired -> handoffToBrowser()
                     else -> outcome.toResult()
                 }
@@ -67,10 +71,11 @@ internal class MsalSignInRepository(
     private suspend fun nativeSignIn(
         username: String,
         password: String,
+        scopes: List<String>,
     ): NativeAuthOutcome {
         val passwordChars = password.toCharArray()
         return try {
-            nativeAuthClient.signIn(username, passwordChars, listOf(API_SCOPE))
+            nativeAuthClient.signIn(username, passwordChars, scopes)
         } finally {
             Arrays.fill(passwordChars, '\u0000')
         }
