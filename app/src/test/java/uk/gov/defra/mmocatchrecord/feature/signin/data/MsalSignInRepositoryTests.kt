@@ -27,7 +27,7 @@ class MsalSignInRepositoryTests {
     private fun repository(
         client: NativeAuthClient,
         dispatcher: CoroutineDispatcher,
-    ) = MsalSignInRepository(client, dispatcher)
+    ) = MsalSignInRepository(client, API_SCOPE, dispatcher)
 
     @Test
     fun `Succeeded maps to a successful session carrying the native-auth user id`() =

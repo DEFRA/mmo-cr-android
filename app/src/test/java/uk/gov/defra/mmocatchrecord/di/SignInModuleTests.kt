@@ -13,6 +13,7 @@ import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import uk.gov.defra.mmocatchrecord.core.android.CurrentActivityProvider
 import uk.gov.defra.mmocatchrecord.core.config.AppConfiguration
+import uk.gov.defra.mmocatchrecord.feature.signin.data.API_SCOPE
 import uk.gov.defra.mmocatchrecord.feature.signin.data.FakeSignInRepository
 import uk.gov.defra.mmocatchrecord.feature.signin.data.MsalNativeAuthClient
 import uk.gov.defra.mmocatchrecord.feature.signin.data.MsalSessionRefresher
@@ -28,6 +29,9 @@ import uk.gov.defra.mmocatchrecord.feature.signin.domain.SignInStage
 @RunWith(RobolectricTestRunner::class)
 class SignInModuleTests {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
+
+    private fun scopedConfiguration() =
+        mock<AppConfiguration>().also { whenever(it.msalApiScope()).thenReturn(API_SCOPE) }
 
     @Test
     fun `provideMsalNativeAuthClient wires up the MSAL-backed implementation`() {
@@ -48,21 +52,21 @@ class SignInModuleTests {
 
     @Test
     fun `signInRepositoryFor binds the Stage-1 fake for local`() {
-        val repository = SignInModule.signInRepositoryFor(useFakeSignIn = true, mock<NativeAuthClient>())
+        val repository = SignInModule.signInRepositoryFor(useFakeSignIn = true, mock<NativeAuthClient>(), API_SCOPE)
 
         assertTrue(repository is FakeSignInRepository)
     }
 
     @Test
     fun `signInRepositoryFor binds the MSAL-backed repository for dev and prod`() {
-        val repository = SignInModule.signInRepositoryFor(useFakeSignIn = false, mock<NativeAuthClient>())
+        val repository = SignInModule.signInRepositoryFor(useFakeSignIn = false, mock<NativeAuthClient>(), API_SCOPE)
 
         assertTrue(repository is MsalSignInRepository)
     }
 
     @Test
     fun `provideSignInRepository uses the fake when the packaged config asks for it`() {
-        val appConfiguration = mock<AppConfiguration>()
+        val appConfiguration = scopedConfiguration()
         whenever(appConfiguration.useFakeSignIn).thenReturn(true)
 
         val repository = SignInModule.provideSignInRepository(appConfiguration, mock<NativeAuthClient>())
@@ -72,7 +76,7 @@ class SignInModuleTests {
 
     @Test
     fun `provideSignInRepository defaults to real sign-in when config is unavailable`() {
-        val repository = SignInModule.provideSignInRepository(mock<AppConfiguration>(), mock<NativeAuthClient>())
+        val repository = SignInModule.provideSignInRepository(scopedConfiguration(), mock<NativeAuthClient>())
 
         assertNotNull(repository)
         assertTrue(repository is MsalSignInRepository)
@@ -80,7 +84,7 @@ class SignInModuleTests {
 
     @Test
     fun `provideSignInStageObserver reuses the MSAL repository as its own stage observer`() {
-        val repository = MsalSignInRepository(mock<NativeAuthClient>())
+        val repository = MsalSignInRepository(mock<NativeAuthClient>(), API_SCOPE)
 
         val observer = SignInModule.provideSignInStageObserver(repository)
 
@@ -96,7 +100,7 @@ class SignInModuleTests {
 
     @Test
     fun `provideSignOutRepository reuses the MSAL repository as its own sign-out`() {
-        val repository = MsalSignInRepository(mock<NativeAuthClient>())
+        val repository = MsalSignInRepository(mock<NativeAuthClient>(), API_SCOPE)
 
         val signOutRepository = SignInModule.provideSignOutRepository(repository)
 
@@ -114,9 +118,9 @@ class SignInModuleTests {
     fun `sessionRefresherFor uses MSAL only when sign-in is real`() {
         val client = mock<NativeAuthClient>()
 
-        assertTrue(SignInModule.sessionRefresherFor(false, false, client) is MsalSessionRefresher)
-        assertTrue(SignInModule.sessionRefresherFor(true, false, client) !is MsalSessionRefresher)
-        assertTrue(SignInModule.sessionRefresherFor(false, true, client) !is MsalSessionRefresher)
+        assertTrue(SignInModule.sessionRefresherFor(false, false, client, API_SCOPE) is MsalSessionRefresher)
+        assertTrue(SignInModule.sessionRefresherFor(true, false, client, API_SCOPE) !is MsalSessionRefresher)
+        assertTrue(SignInModule.sessionRefresherFor(false, true, client, API_SCOPE) !is MsalSessionRefresher)
     }
 
     @Test
@@ -124,8 +128,8 @@ class SignInModuleTests {
         val client = mock<NativeAuthClient>()
 
         runBlocking {
-            val stub = SignInModule.sessionRefresherFor(true, false, client)
-            val fake = SignInModule.sessionRefresherFor(false, true, client)
+            val stub = SignInModule.sessionRefresherFor(true, false, client, API_SCOPE)
+            val fake = SignInModule.sessionRefresherFor(false, true, client, API_SCOPE)
             assertEquals(SessionRefreshResult.TRANSIENT, stub.refresh())
             assertEquals(SessionRefreshResult.TRANSIENT, fake.refresh())
         }
@@ -133,13 +137,13 @@ class SignInModuleTests {
 
     @Test
     fun `provideSessionRefresher reads the packaged config`() {
-        val appConfiguration = mock<AppConfiguration>()
+        val appConfiguration = scopedConfiguration()
         whenever(appConfiguration.useFakeSignIn).thenReturn(true)
 
         val refresher = SignInModule.provideSessionRefresher(appConfiguration, mock<NativeAuthClient>())
 
         assertTrue(refresher !is MsalSessionRefresher)
-        val real = SignInModule.provideSessionRefresher(mock<AppConfiguration>(), mock<NativeAuthClient>())
+        val real = SignInModule.provideSessionRefresher(scopedConfiguration(), mock<NativeAuthClient>())
         assertTrue(real is MsalSessionRefresher)
     }
 }

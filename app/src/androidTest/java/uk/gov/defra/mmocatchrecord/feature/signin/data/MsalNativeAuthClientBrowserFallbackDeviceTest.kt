@@ -8,6 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -29,6 +30,7 @@ class MsalNativeAuthClientBrowserFallbackDeviceTest {
         // The fixture's redirect_uri hash is for the debug signing key and the .debug package.
         assumeTrue("Needs a debug build for the fixture's redirect_uri", BuildConfig.DEBUG)
         assumeTrue("Needs a browser capable of opening https: links on this device", aBrowserIsAvailable())
+        assumeTrue("Needs crAppCfg.MSAL_API_SCOPE in the packaged debug config", packagedApiScope().isNotBlank())
     }
 
     @Test
@@ -57,7 +59,7 @@ class MsalNativeAuthClientBrowserFallbackDeviceTest {
                             android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK,
                         )
                     }
-                requireNotNull(client).signInInteractively(listOf(API_SCOPE)).also { backPress.cancel() }
+                requireNotNull(client).signInInteractively(listOf(packagedApiScope())).also { backPress.cancel() }
             }
 
         assertOutcomeIsSafe(outcome)
@@ -78,6 +80,18 @@ class MsalNativeAuthClientBrowserFallbackDeviceTest {
             .bufferedReader()
             .use { it.readText() }
 
+    /** The scope the dev tenant accepts, read from the app's packaged config (local.properties-driven). */
+    private fun packagedApiScope(): String =
+        runCatching {
+            InstrumentationRegistry
+                .getInstrumentation()
+                .targetContext
+                .assets
+                .open(APP_CONFIG_ASSET)
+                .bufferedReader()
+                .use { JSONObject(it.readText()).optString("MSAL_API_SCOPE").trim() }
+        }.getOrDefault("")
+
     private fun aBrowserIsAvailable(): Boolean {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))
         val packageManager = InstrumentationRegistry.getInstrumentation().targetContext.packageManager
@@ -85,7 +99,7 @@ class MsalNativeAuthClientBrowserFallbackDeviceTest {
     }
 
     private companion object {
-        const val API_SCOPE = "api://8bc065bf-046f-4d18-834a-753b325e5221/access_as_user"
+        const val APP_CONFIG_ASSET = "mmocr_app_config.json"
         const val CUSTOM_TAB_OPEN_WAIT_MILLIS = 12_000L
         const val DEV_DEBUG_CONFIG_ASSET = "msal_native_auth_config_dev_debug.json"
     }

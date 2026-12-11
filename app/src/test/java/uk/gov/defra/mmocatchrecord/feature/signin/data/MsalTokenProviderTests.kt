@@ -17,7 +17,7 @@ class MsalTokenProviderTests {
         runTest {
             val client = FakeNativeAuthClient(accessTokenResult = "fixture-token")
 
-            val token = MsalTokenProvider(client, signedInSessionStore()).currentToken()
+            val token = MsalTokenProvider(client, signedInSessionStore(), API_SCOPE).currentToken()
 
             assertEquals("fixture-token", token)
             assertEquals(listOf(API_SCOPE), client.lastAccessTokenScopes)
@@ -29,7 +29,7 @@ class MsalTokenProviderTests {
         runTest {
             val client = FakeNativeAuthClient(accessTokenResult = null)
 
-            assertNull(MsalTokenProvider(client, signedInSessionStore()).currentToken())
+            assertNull(MsalTokenProvider(client, signedInSessionStore(), API_SCOPE).currentToken())
         }
 
     @Test
@@ -37,7 +37,7 @@ class MsalTokenProviderTests {
         runTest {
             val client = FakeNativeAuthClient(accessTokenResult = "   ")
 
-            assertNull(MsalTokenProvider(client, signedInSessionStore()).currentToken())
+            assertNull(MsalTokenProvider(client, signedInSessionStore(), API_SCOPE).currentToken())
         }
 
     @Test
@@ -45,7 +45,7 @@ class MsalTokenProviderTests {
         runTest {
             val client = FakeNativeAuthClient(accessTokenThrown = IllegalStateException("boom"))
 
-            assertNull(MsalTokenProvider(client, signedInSessionStore()).currentToken())
+            assertNull(MsalTokenProvider(client, signedInSessionStore(), API_SCOPE).currentToken())
         }
 
     @Test(expected = CancellationException::class)
@@ -53,7 +53,7 @@ class MsalTokenProviderTests {
         runTest {
             val client = FakeNativeAuthClient(accessTokenThrown = CancellationException("unwind"))
 
-            MsalTokenProvider(client, signedInSessionStore()).currentToken()
+            MsalTokenProvider(client, signedInSessionStore(), API_SCOPE).currentToken()
         }
 
     @Test
@@ -61,7 +61,7 @@ class MsalTokenProviderTests {
         runTest {
             val client = FakeNativeAuthClient(accessTokenResult = "fixture-token")
 
-            MsalTokenProvider(client, signedInSessionStore()).currentToken()
+            MsalTokenProvider(client, signedInSessionStore(), API_SCOPE).currentToken()
 
             assertTrue(client.lastForceRefresh == false)
         }
@@ -71,7 +71,7 @@ class MsalTokenProviderTests {
         runTest {
             val client = FakeNativeAuthClient(accessTokenResult = "fixture-token")
 
-            val token = MsalTokenProvider(client, InMemorySessionStore()).currentToken()
+            val token = MsalTokenProvider(client, InMemorySessionStore(), API_SCOPE).currentToken()
 
             assertNull(token)
             assertNull(client.lastAccessTokenScopes)
@@ -85,7 +85,7 @@ class MsalTokenProviderTests {
             val sessionStore = signedInSessionStore()
             sessionStore.clear()
 
-            val token = MsalTokenProvider(client, sessionStore).currentToken()
+            val token = MsalTokenProvider(client, sessionStore, API_SCOPE).currentToken()
 
             assertNull(token)
             assertNull(client.lastAccessTokenScopes)
