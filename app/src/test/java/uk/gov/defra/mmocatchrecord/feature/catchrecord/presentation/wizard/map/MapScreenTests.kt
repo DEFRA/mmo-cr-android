@@ -694,7 +694,7 @@ class MapScreenTests {
     }
 
     @Test
-    fun autocompleteScreenSuggestionShowsTheIcesRectangleAndCoordinatesAsASecondaryLine() {
+    fun autocompleteScreenSuggestionShowsOnlyTheCode() {
         composeTestRule.setContent {
             WizardTestTheme {
                 MapScreen(
@@ -711,7 +711,7 @@ class MapScreenTests {
         composeTestRule.onNodeWithTag(MapScreenTestTags.AUTOCOMPLETE_FIELD).performScrollTo().performTextInput("38E9")
 
         composeTestRule.onNodeWithText("38E95").assertIsDisplayed()
-        composeTestRule.onNodeWithText("ICES rectangle Test area, centre 55.00°N, 0.00°E").assertIsDisplayed()
+        composeTestRule.onNodeWithText("ICES rectangle Test area, centre 55.00°N, 0.00°E").assertDoesNotExist()
     }
 
     @Test

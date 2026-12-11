@@ -459,7 +459,7 @@ class MapScreenTest {
     // --- FR5/FR6: coordinates and ICES rectangle in search results -------------------------------------
 
     @Test
-    fun autocompleteScreenShowsCoordinatesAndIcesRectangleForAMatchedCode() {
+    fun autocompleteScreenShowsOnlyTheCodeInSuggestionsAndCoordinatesForAMatchedCode() {
         composeTestRule.setContent {
             WizardTestTheme {
                 MapScreen(
@@ -476,10 +476,8 @@ class MapScreenTest {
         composeTestRule.onNodeWithTag(MapScreenTestTags.AUTOCOMPLETE_FIELD).performScrollTo().performTextInput("38E9")
 
         // Suggestions render inline below the field, so on-device they can sit under the IME/fold.
-        composeTestRule
-            .onNodeWithText("ICES rectangle Test area, centre 55.00°N, 0.00°E")
-            .performScrollTo()
-            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("38E95").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("ICES rectangle Test area, centre 55.00°N, 0.00°E").assertDoesNotExist()
 
         composeTestRule.onNodeWithTag(MapScreenTestTags.AUTOCOMPLETE_FIELD).performTextReplacement("38E95")
         composeTestRule

@@ -201,10 +201,6 @@
     <string name="coordinate_west_spoken">gorllewin</string>
     <string name="gear_stat_rectangle_coordinates">Canol yr ardal: %1$s°%2$s, %3$s°%4$s</string>
     <string name="gear_stat_rectangle_coordinates_spoken">Canol yr ardal, %1$s gradd %2$s, %3$s gradd %4$s</string>
-    <string name="gear_stat_rectangle_suggestion_secondary">Petryal ICES %1$s, canol %2$s°%3$s, %4$s°%5$s</string>
-    <string name="gear_stat_rectangle_suggestion_secondary_no_ices">Canol %1$s°%2$s, %3$s°%4$s</string>
-    <string name="gear_stat_rectangle_suggestion_accessibility">%1$s, petryal ICES %2$s, canol %3$s gradd %4$s, %5$s gradd %6$s</string>
-    <string name="gear_stat_rectangle_suggestion_accessibility_no_ices">%1$s, canol %2$s gradd %3$s, %4$s gradd %5$s</string>
     <string name="gear_species_search_title">Pa rywogaethau wnaethoch chi ddal gyda %1$s?</string>
     <string name="gear_species_search_title_fallback">Pa rywogaethau wnaethoch chi ddal?</string>
     <string name="gear_species_search_no_matches_found">Dim rhywogaethau cyfatebol wedi\'u canfod</string>

@@ -470,85 +470,6 @@ private fun compassDirectionLabel(
     @StringRes secondaryRes: Int,
 ): String = stringResource(if (isPrimary) primaryRes else secondaryRes)
 
-/** FR5: the search suggestion's second line — ICES rectangle name (where known) plus the sub-area's centre
- *  coordinates; `null` when [rectangle] has no known coordinates (stub-fallback path — the row renders
- *  exactly as it did before Track B). */
-@Composable
-private fun suggestionSecondaryLabel(rectangle: StatisticalSubRectangle): String? {
-    val latitude = rectangle.centroidLatitude ?: return null
-    val longitude = rectangle.centroidLongitude ?: return null
-    val latMagnitude = MapCoordinateFormat.magnitude(latitude)
-    val lonMagnitude = MapCoordinateFormat.magnitude(longitude)
-    val latDirection =
-        compassDirectionLabel(
-            MapCoordinateFormat.isNorth(latitude),
-            R.string.coordinate_north,
-            R.string.coordinate_south,
-        )
-    val lonDirection =
-        compassDirectionLabel(
-            MapCoordinateFormat.isEast(longitude),
-            R.string.coordinate_east,
-            R.string.coordinate_west,
-        )
-    return rectangle.icesRectangleName?.let { icesName ->
-        stringResource(
-            R.string.gear_stat_rectangle_suggestion_secondary,
-            icesName,
-            latMagnitude,
-            latDirection,
-            lonMagnitude,
-            lonDirection,
-        )
-    } ?: stringResource(
-        R.string.gear_stat_rectangle_suggestion_secondary_no_ices,
-        latMagnitude,
-        latDirection,
-        lonMagnitude,
-        lonDirection,
-    )
-}
-
-/** FR5's accessible name for the same suggestion row: code, then ICES rectangle, then coordinates spoken as
- *  full words (e.g. "north") rather than the visual "N"/"E" letters, which TalkBack mispronounces. */
-@Composable
-private fun suggestionAccessibilityLabel(rectangle: StatisticalSubRectangle): String? {
-    val latitude = rectangle.centroidLatitude ?: return null
-    val longitude = rectangle.centroidLongitude ?: return null
-    val latMagnitude = MapCoordinateFormat.magnitude(latitude)
-    val lonMagnitude = MapCoordinateFormat.magnitude(longitude)
-    val latDirection =
-        compassDirectionLabel(
-            MapCoordinateFormat.isNorth(latitude),
-            R.string.coordinate_north_spoken,
-            R.string.coordinate_south_spoken,
-        )
-    val lonDirection =
-        compassDirectionLabel(
-            MapCoordinateFormat.isEast(longitude),
-            R.string.coordinate_east_spoken,
-            R.string.coordinate_west_spoken,
-        )
-    return rectangle.icesRectangleName?.let { icesName ->
-        stringResource(
-            R.string.gear_stat_rectangle_suggestion_accessibility,
-            rectangle.code,
-            icesName,
-            latMagnitude,
-            latDirection,
-            lonMagnitude,
-            lonDirection,
-        )
-    } ?: stringResource(
-        R.string.gear_stat_rectangle_suggestion_accessibility_no_ices,
-        rectangle.code,
-        latMagnitude,
-        latDirection,
-        lonMagnitude,
-        lonDirection,
-    )
-}
-
 /** FR6's visible "Centre of area" text for [rectangle]; `null` when unselected/unmatched or coordinates
  *  aren't known — see [MapScreenTestTags.AUTOCOMPLETE_COORDINATES]. */
 @Composable
@@ -681,8 +602,6 @@ private fun MapAutocompleteContent(
                     GdsAutocompleteOption(
                         id = it.id,
                         label = it.code,
-                        secondaryLabel = suggestionSecondaryLabel(it),
-                        accessibilityLabel = suggestionAccessibilityLabel(it),
                     )
                 },
             onValueChange = {

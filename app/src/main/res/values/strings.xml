@@ -186,10 +186,6 @@
     <string name="coordinate_west_spoken">west</string>
     <string name="gear_stat_rectangle_coordinates">Centre of area: %1$s°%2$s, %3$s°%4$s</string>
     <string name="gear_stat_rectangle_coordinates_spoken">Centre of area, %1$s degrees %2$s, %3$s degrees %4$s</string>
-    <string name="gear_stat_rectangle_suggestion_secondary">ICES rectangle %1$s, centre %2$s°%3$s, %4$s°%5$s</string>
-    <string name="gear_stat_rectangle_suggestion_secondary_no_ices">Centre %1$s°%2$s, %3$s°%4$s</string>
-    <string name="gear_stat_rectangle_suggestion_accessibility">%1$s, ICES rectangle %2$s, centre %3$s degrees %4$s, %5$s degrees %6$s</string>
-    <string name="gear_stat_rectangle_suggestion_accessibility_no_ices">%1$s, centre %2$s degrees %3$s, %4$s degrees %5$s</string>
     <string name="gear_species_search_title">Which species did you catch with %1$s?</string>
     <string name="gear_species_search_title_fallback">Which species did you catch?</string>
     <string name="gear_species_search_no_matches_found">No matching species found</string>
