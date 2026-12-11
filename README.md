@@ -176,23 +176,30 @@ once, package per environment). Pipeline rules: [`ci-cd.instructions.md`](.githu
 
 ### Topology
 
-| Environment | Play app (package) | Track | Managed Publishing | Backend | Code (N = 15) |
+| Environment | Play app (package) | Track | Managed Publishing | Backend | Code (N = 15, R = 0) |
 |---|---|---|---|---|---|
-| `dev` | Dev (`mmo.catchrecording.dev.android`) | internal | off | Dev | 10015 |
-| `test` | Test (`mmo.catchrecording.test.android`) | internal | off | Test | 20015 |
-| `perf-test` | Test | closed `perf-test` | off | Perf-Test | 10015 |
-| `ext-test` | Prod (`mmo.catchrecording.android`) | internal | on | Ext-Test | 20015 |
-| `pre-prod` | Prod | closed `pre-prod` | on | Prod | 10015 |
-| `production` | Prod | `production` | on | Prod | 10015 (promoted from `pre-prod`) |
+| `dev` | Dev (`mmo.catchrecording.dev.android`) | internal | off | Dev | 1001500 |
+| `test` | Test (`mmo.catchrecording.test.android`) | internal | off | Test | 2001500 |
+| `perf-test` | Test | closed `perf-test` | off | Perf-Test | 1001500 |
+| `ext-test` | Prod (`mmo.catchrecording.android`) | internal | on | Ext-Test | 2001500 |
+| `pre-prod` | Prod | closed `pre-prod` | on | Prod | 1001500 |
+| `production` | Prod | `production` | on | Prod | 1001500 (promoted from `pre-prod`) |
 
 ### Version scheme
 
 [`version.properties`](version.properties) holds `VERSION_NAME` and `VERSION_CODE`, the build number **N**
 (1..9999). Every non-Dependabot PR must raise N (it never resets) and must not lower `VERSION_NAME`. When
 CI passes on `main`, `android-ci.yml` tags the commit `v<VERSION_NAME>-BUILD_<N>` (e.g. `v2.0.0-BUILD_19`);
-tags are created on `main` only. The versionCode uploaded to Play is `channel × 10000 + N`: channel 2 for
-internal tracks, 1 for closed tracks. The app must not read `BuildConfig.APPLICATION_ID` or
-`BuildConfig.VERSION_CODE`, which are rewritten after compilation.
+tags are created on `main` only. The versionCode uploaded to Play is `channel × 1000000 + N × 100 + R`:
+channel 2 for internal tracks, 1 for closed tracks, and **R** the config revision (0..99, see below). The
+app must not read `BuildConfig.APPLICATION_ID` or `BuildConfig.VERSION_CODE`, which are rewritten after
+compilation.
+
+**Configuration-only releases** ([ADR 0032](docs/adr/0032-config-revision-release.md)). To ship changed
+`CR_APP_CFG_*` values without a code change, update the Environment variables and start a **new** Android
+Release run on the existing tag. R is automatic: it is the number of earlier release runs on that tag, so the
+first run uses 0, the next 1, and so on. Every stage of the run uses the same R. Each revision is a normal Play
+update; rolling configuration back means another revision with the old values.
 
 ### Run a release
 
@@ -203,6 +210,7 @@ Actions → **Android Release** → Run workflow → *Use workflow from* → **T
 | `dev`, `test`, `prod` | Which apps to release (default all). `dev` runs `dev`; `test` runs `test` and `perf-test`; `prod` runs `ext-test`, `pre-prod` and `production` |
 | `distribution` = `play` (default) | Each job uploads through the Play Developer API; `production` promotes |
 | `distribution` = `manual` | Each job leaves a signed, verified AAB as a 7-day artifact `aab-<env>-<tag>` and prints the Play Console steps; upload it by hand |
+| `config_revision` (empty by default) | Leave empty for the automatic R. Set 0..99 only to recover: the original run's R finishes that release in a new run (for example, an expired production approval). The run logs a warning |
 
 Jobs run `compile` → `dev` → `test` → `perf-test` → `ext-test` → `pre-prod` → `production`; each waits for its
 Environment's reviewers (none for `dev`). `perf-test` needs `test`, `pre-prod` needs `ext-test` and
@@ -217,11 +225,13 @@ succeeded are not repeated. In `play` mode every stage is idempotent, so **Re-ru
 - `compile` reuses the base bundle the run already built, so every stage ships the same binary.
 - Every stage re-hashes the base and refuses to continue unless it matches the hash and commit `compile`
   recorded (ADR 0023, *Base provenance*).
-- A stage whose versionCode is already on its track is skipped, and the run continues to the next gate.
+- A stage whose versionCode is already on its track is skipped, and the run continues to the next gate. The
+  run page shows a warning, and the job summary marks the stage **⚠️ SKIPPED**. Both explain that this run's
+  configuration was not applied.
 - A stage whose bundle an earlier attempt uploaded but never released is released without a new upload.
 
-Re-runs are possible for 30 days after the run started. Prefer a re-run to a new run on the same tag: a new
-run compiles the base again.
+Re-runs are possible for 30 days after the run started. To resume the same release, use a re-run, not a new
+run: a new run on the same tag compiles the base again and is a new config revision with new versionCodes.
 
 The lanes live in [`fastlane/lanes/release.rb`](fastlane/lanes/release.rb), with logic in
 [`fastlane/lib/cr_release/`](fastlane/lib/cr_release) and the repackaging CLI in
@@ -254,6 +264,7 @@ prevent self-review). Allow deployments only from `v*` tags in every one.
 | `CR_APP_CFG_USE_STUB_AUTH` | Variable | the same five | `true` / `false` |
 | `CR_APP_CFG_USE_FAKE_SIGN_IN` | Variable | the same five | `false` for real Entra sign-in (required) |
 | `CR_APP_CFG_MSAL_CLIENT_ID`, `CR_APP_CFG_MSAL_AUTHORITY_URL` | Variable | the same five | That stage's Entra External ID app registration and tenant authority (ADR 0019) |
+| `CR_APP_CFG_MSAL_API_SCOPE` | Variable | the same five | Gateway API scope requested at sign-in, e.g. `api://<api-app-id>/access_as_user`; **must be set in all five Environments and every developer's `local.properties` before merge**; blank under real sign-in fails the release and fails closed in the app |
 | `CR_APP_CFG_MSAL_REDIRECT_URI` | Variable | optional | `msauth://<that app's package>/<app-signing SHA-1, base64, URL-encoded>` for the browser fallback |
 | `CR_APP_CFG_ENABLE_RECORD_PULL` | Variable | optional | `true` downloads the signed-in user's submitted records to the device (ADR 0028); default `false`. Set `true` in `dev` and `test` only; keep it off in production |
 | `CR_APP_CFG_RESET_CODE_LIFETIME_MINUTES` | Variable | optional | Minutes a password reset code stays valid (1-60, default 5); shown on the code screen and used to tell an expired code from a wrong one (ADR 0027) |

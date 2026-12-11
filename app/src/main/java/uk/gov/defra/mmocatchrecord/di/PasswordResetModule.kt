@@ -32,8 +32,10 @@ object PasswordResetModule {
 
     @Provides
     @Singleton
-    internal fun provideBrowserHandoff(nativeAuthClient: NativeAuthClient): BrowserHandoff =
-        BrowserHandoff(nativeAuthClient)
+    internal fun provideBrowserHandoff(
+        nativeAuthClient: NativeAuthClient,
+        appConfiguration: AppConfiguration,
+    ): BrowserHandoff = BrowserHandoff(nativeAuthClient, appConfiguration.msalApiScope())
 
     /** Visible for testing both branches without compiling three build variants. */
     internal fun passwordResetRepositoryFor(

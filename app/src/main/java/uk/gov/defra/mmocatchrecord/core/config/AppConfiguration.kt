@@ -35,6 +35,7 @@ private data class PackagedAppConfig(
     val enableRecordPull: Boolean,
     val enableRecordPdf: Boolean,
     val msalClientId: String,
+    val msalApiScope: String,
     val msalAuthorityUrl: String,
     val msalRedirectUri: String,
     val passwordResetCodeLifetimeMinutes: Int = DEFAULT_RESET_CODE_LIFETIME_MINUTES,
@@ -90,6 +91,9 @@ class AppConfiguration
         /** MSAL native-auth config for this stage; unprovisioned values fail fast in MsalNativeAuthConfig. */
         fun msalNativeAuthConfigJson(): String = msalConfigJson(config, BuildConfig.DEBUG)
 
+        /** Gateway API scope requested at sign-in; blank when unprovisioned, which real auth treats as a fault. */
+        fun msalApiScope(): String = config?.msalApiScope.orEmpty()
+
         fun apiHostForStartupLog(): String? =
             config
                 ?.apiBaseUrl
@@ -136,6 +140,7 @@ class AppConfiguration
                 enableRecordPull = root.booleanOrFalse("ENABLE_RECORD_PULL"),
                 enableRecordPdf = root.booleanOrFalse("ENABLE_RECORD_PDF"),
                 msalClientId = root.optionalString("MSAL_CLIENT_ID"),
+                msalApiScope = root.optionalString("MSAL_API_SCOPE"),
                 msalAuthorityUrl = root.optionalString("MSAL_AUTHORITY_URL"),
                 msalRedirectUri = root.optionalString("MSAL_REDIRECT_URI"),
                 passwordResetCodeLifetimeMinutes = root.resetCodeLifetimeMinutes(),

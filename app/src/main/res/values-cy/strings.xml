@@ -376,7 +376,6 @@
     <string name="pdf_download_in_progress">Yn lawrlwytho eich PDF</string>
     <string name="pdf_download_saving">Yn cadw eich PDF</string>
     <string name="pdf_download_saved">Cadwyd y PDF</string>
-    <string name="pdf_open_action">Agor y PDF</string>
     <string name="pdf_error_offline">Rydych all-lein. Cysylltwch â\'r rhyngrwyd a rhowch gynnig arall arni.</string>
     <string name="pdf_error_session_expired">Mae eich sesiwn wedi dod i ben. Caewch ac ailagorwch yr ap i fewngofnodi eto, yna lawrlwythwch y PDF.</string>
     <string name="pdf_error_forbidden">Nid oes gennych ganiatâd i lawrlwytho\'r cofnod dalfa hwn.</string>
@@ -384,7 +383,6 @@
     <string name="pdf_error_transient">Ni ellid lawrlwytho\'r PDF. Rhowch gynnig arall arni.</string>
     <string name="pdf_error_invalid">Nid oedd y ffeil a dderbyniwyd yn PDF dilys. Rhowch gynnig arall arni yn nes ymlaen.</string>
     <string name="pdf_error_save_failed">Ni ellid cadw\'r PDF. Rhowch gynnig arall arni.</string>
-    <string name="pdf_error_no_app">Nid oes ap ar y ddyfais hon sy\'n gallu agor PDFau.</string>
     <string name="pdf_error_not_configured">Nid yw lawrlwytho PDF ar gael eto.</string>
     <string name="submission_failed_banner_title">Methwyd anfon eich cofnod dalfa</string>
     <string name="submission_failed_body_title">Mae eich cofnod dalfa wedi\'i gadw o hyd ar y ddyfais hon</string>
@@ -394,13 +392,4 @@
     <string name="submission_failed_body_not_authorised">Nid oes gennych ganiatâd i gyflwyno cofnod dalfa ar gyfer y llestr hwn. Cysylltwch â\'ch gweinyddwr am help.</string>
     <string name="submission_failed_body_rejected">Mae problem gyda\'r wybodaeth yn eich cofnod dalfa. Gwiriwch eich atebion, yna rhowch gynnig arall arni.</string>
     <string name="submission_failed_body_too_large">Mae eich cofnod dalfa yn rhy fawr i\'w anfon. Cysylltwch â\'r tîm cymorth am help.</string>
-    <!-- Known limitation: machine-translated placeholders pending professional Welsh translation review. -->
-    <string name="submission_notification_single_title">Cofnodion Dalfa - Cofnod wedi\'i gyflwyno</string>
-    <string name="submission_notification_single_body">Mae eich cofnod dalfa wedi\'i gyflwyno.</string>
-    <string name="submission_notification_multiple_title">Cofnodion Dalfa - Cofnodion wedi\'u cyflwyno</string>
-    <string name="submission_notification_multiple_body">Mae eich cofnodion dalfa wedi\'u cyflwyno.</string>
-    <string name="notification_channel_submissions_name">Cyflwyno cofnodion dalfa</string>
-    <string name="notification_channel_submissions_description">Yn eich hysbysu pan fydd cofnod dalfa sydd wedi\'i gadw ar y ddyfais hon wedi\'i anfon.</string>
-    <string name="notification_permission_rationale">Trowch hysbysiadau ymlaen i gael gwybod pan fydd eich cofnod dalfa wedi\'i anfon.</string>
-    <string name="notification_permission_action">Troi hysbysiadau ymlaen</string>
 </resources>

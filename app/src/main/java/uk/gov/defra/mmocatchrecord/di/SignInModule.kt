@@ -51,14 +51,21 @@ object SignInModule {
     internal fun signInRepositoryFor(
         useFakeSignIn: Boolean,
         nativeAuthClient: NativeAuthClient,
-    ): SignInRepository = if (useFakeSignIn) FakeSignInRepository() else MsalSignInRepository(nativeAuthClient)
+        apiScope: String,
+    ): SignInRepository =
+        if (useFakeSignIn) FakeSignInRepository() else MsalSignInRepository(nativeAuthClient, apiScope)
 
     @Provides
     @Singleton
     internal fun provideSignInRepository(
         appConfiguration: AppConfiguration,
         nativeAuthClient: NativeAuthClient,
-    ): SignInRepository = signInRepositoryFor(appConfiguration.useFakeSignIn ?: false, nativeAuthClient)
+    ): SignInRepository =
+        signInRepositoryFor(
+            useFakeSignIn = appConfiguration.useFakeSignIn ?: false,
+            nativeAuthClient = nativeAuthClient,
+            apiScope = appConfiguration.msalApiScope(),
+        )
 
     /** Reuses the same [SignInRepository] singleton so its [SignInStageObserver.stage] is meaningful. */
     @Provides
@@ -77,11 +84,12 @@ object SignInModule {
         useStubAuth: Boolean,
         useFakeSignIn: Boolean,
         nativeAuthClient: NativeAuthClient,
+        apiScope: String,
     ): SessionRefresher =
         if (useStubAuth || useFakeSignIn) {
             SessionRefresher { SessionRefreshResult.TRANSIENT }
         } else {
-            MsalSessionRefresher(nativeAuthClient)
+            MsalSessionRefresher(nativeAuthClient, apiScope)
         }
 
     @Provides
@@ -94,5 +102,6 @@ object SignInModule {
             useStubAuth = appConfiguration.useStubAuth ?: false,
             useFakeSignIn = appConfiguration.useFakeSignIn ?: false,
             nativeAuthClient = nativeAuthClient,
+            apiScope = appConfiguration.msalApiScope(),
         )
 }

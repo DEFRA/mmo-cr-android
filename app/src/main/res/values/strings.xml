@@ -348,7 +348,6 @@
     <string name="pdf_download_in_progress">Downloading your PDF</string>
     <string name="pdf_download_saving">Saving your PDF</string>
     <string name="pdf_download_saved">PDF saved</string>
-    <string name="pdf_open_action">Open PDF</string>
     <string name="pdf_error_offline">You are offline. Connect to the internet and try again.</string>
     <string name="pdf_error_session_expired">Your session has expired. Close and reopen the app to sign in again, then download the PDF.</string>
     <string name="pdf_error_forbidden">You do not have permission to download this catch record.</string>
@@ -356,7 +355,6 @@
     <string name="pdf_error_transient">The PDF could not be downloaded. Try again.</string>
     <string name="pdf_error_invalid">The file received was not a valid PDF. Try again later.</string>
     <string name="pdf_error_save_failed">The PDF could not be saved. Try again.</string>
-    <string name="pdf_error_no_app">There is no app on this device that can open PDFs.</string>
     <string name="pdf_error_not_configured">PDF download is not available yet.</string>
     <string name="submission_failed_banner_title">Could not send your catch record</string>
     <string name="submission_failed_body_title">Your catch record is still saved on this device</string>
@@ -366,12 +364,4 @@
     <string name="submission_failed_body_not_authorised">You do not have permission to submit a catch record for this vessel. Contact your administrator for help.</string>
     <string name="submission_failed_body_rejected">There is a problem with the information in your catch record. Check your answers, then try again.</string>
     <string name="submission_failed_body_too_large">Your catch record is too large to send. Contact support for help.</string>
-    <string name="submission_notification_single_title">Catch Records - Record Submitted</string>
-    <string name="submission_notification_single_body">Your catch record has been submitted.</string>
-    <string name="submission_notification_multiple_title">Catch Records - Records Submitted</string>
-    <string name="submission_notification_multiple_body">Your catch records have been submitted.</string>
-    <string name="notification_channel_submissions_name">Catch record submissions</string>
-    <string name="notification_channel_submissions_description">Tells you when a catch record saved on this device has been sent.</string>
-    <string name="notification_permission_rationale">Turn on notifications to be told when your catch record has been sent.</string>
-    <string name="notification_permission_action">Turn on notifications</string>
 </resources>

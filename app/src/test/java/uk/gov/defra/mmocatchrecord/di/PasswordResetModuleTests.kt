@@ -9,6 +9,7 @@ import uk.gov.defra.mmocatchrecord.core.config.AppConfiguration
 import uk.gov.defra.mmocatchrecord.feature.passwordreset.data.FakePasswordResetRepository
 import uk.gov.defra.mmocatchrecord.feature.passwordreset.data.MsalPasswordResetRepository
 import uk.gov.defra.mmocatchrecord.feature.passwordreset.domain.PasswordPolicy
+import uk.gov.defra.mmocatchrecord.feature.signin.data.API_SCOPE
 import uk.gov.defra.mmocatchrecord.feature.signin.data.BrowserHandoff
 import uk.gov.defra.mmocatchrecord.feature.signin.data.NativeAuthClient
 import uk.gov.defra.mmocatchrecord.feature.signin.data.NativePasswordResetClient
@@ -17,7 +18,7 @@ import uk.gov.defra.mmocatchrecord.feature.signin.data.NoOpSignInStageObserver
 /** [PasswordResetModule] is a plain Hilt `@Module object`, so its `@Provides` functions are called directly. */
 class PasswordResetModuleTests {
     private val resetClient = mock<NativePasswordResetClient>()
-    private val handoff = BrowserHandoff(mock<NativeAuthClient>())
+    private val handoff = BrowserHandoff(mock<NativeAuthClient>(), API_SCOPE)
 
     @Test
     fun `passwordResetRepositoryFor binds the local fake when asked`() {
@@ -51,9 +52,12 @@ class PasswordResetModuleTests {
         assertTrue(repository is MsalPasswordResetRepository)
     }
 
+    private fun scopedConfiguration() =
+        mock<AppConfiguration>().also { whenever(it.msalApiScope()).thenReturn(API_SCOPE) }
+
     @Test
     fun `provideBrowserHandoff wraps the sign-in client`() {
-        val first = PasswordResetModule.provideBrowserHandoff(mock<NativeAuthClient>())
+        val first = PasswordResetModule.provideBrowserHandoff(mock<NativeAuthClient>(), scopedConfiguration())
 
         assertEquals(first.stage.value, handoff.stage.value)
     }

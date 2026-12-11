@@ -11,7 +11,7 @@ import kotlin.coroutines.cancellation.CancellationException
 /** [MsalSessionRefresher] maps every outcome onto the domain result and forces a network refresh. */
 class MsalSessionRefresherTests {
     private suspend fun resultFor(outcome: SilentRefreshOutcome): SessionRefreshResult =
-        MsalSessionRefresher(FakeNativeAuthClient(refreshOutcome = outcome)).refresh()
+        MsalSessionRefresher(FakeNativeAuthClient(refreshOutcome = outcome), API_SCOPE).refresh()
 
     @Test
     fun `each outcome maps to its domain result`() =
@@ -27,7 +27,7 @@ class MsalSessionRefresherTests {
         runTest {
             val client = FakeNativeAuthClient()
 
-            MsalSessionRefresher(client).refresh()
+            MsalSessionRefresher(client, API_SCOPE).refresh()
 
             assertEquals(listOf(API_SCOPE), client.lastRefreshScopes)
             assertEquals(true, client.lastRefreshForce)
@@ -38,7 +38,7 @@ class MsalSessionRefresherTests {
         runTest {
             val client = FakeNativeAuthClient(refreshThrown = CancellationException("cancelled"))
 
-            val thrown = runCatching { MsalSessionRefresher(client).refresh() }.exceptionOrNull()
+            val thrown = runCatching { MsalSessionRefresher(client, API_SCOPE).refresh() }.exceptionOrNull()
 
             assertTrue(thrown is CancellationException)
         }
@@ -62,7 +62,7 @@ class MsalSessionRefresherTests {
             Timber.plant(tree)
             try {
                 val client = FakeNativeAuthClient(accessTokenResult = token)
-                val result = MsalSessionRefresher(client).refresh()
+                val result = MsalSessionRefresher(client, API_SCOPE).refresh()
                 assertTrue(!result.toString().contains(token))
             } finally {
                 Timber.uproot(tree)

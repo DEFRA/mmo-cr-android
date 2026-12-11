@@ -9,9 +9,6 @@
     <!-- Reference-data API calls over HTTPS (ADR 0015/0016) — see core.network. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- Android 13+ runtime permission for submission-success notifications (ADR 0030). -->
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-
     <application
         android:name=".MmoApplication"
         android:allowBackup="true"

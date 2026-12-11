@@ -142,6 +142,20 @@ class AppConfigurationTests {
     }
 
     @Test
+    fun `msalApiScope is trimmed when present and blank when blank or absent or unavailable`() {
+        val base = """{"API_BASE_URL":"https://example.test/","USE_STUB_AUTH":false"""
+        val present = configurationFor(base + ""","MSAL_API_SCOPE":" api://app/access_as_user "}""").first
+        val blank = configurationFor(base + ""","MSAL_API_SCOPE":"  "}""").first
+        val absent = configurationFor("$base}").first
+        val unavailable = configurationFor("[]").first
+
+        assertEquals("api://app/access_as_user", present.msalApiScope())
+        assertEquals("", blank.msalApiScope())
+        assertEquals("", absent.msalApiScope())
+        assertEquals("", unavailable.msalApiScope())
+    }
+
+    @Test
     fun `missing or blank sign-in settings give an unprovisioned MSAL config and no fake sign-in`() {
         val blank =
             configurationFor(

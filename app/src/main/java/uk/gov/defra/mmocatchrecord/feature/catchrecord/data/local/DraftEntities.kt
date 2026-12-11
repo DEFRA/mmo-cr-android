@@ -67,7 +67,7 @@ data class DraftEntity(
     val ownerKey: String? = null,
     /** ADR 0029 (v14 -> v15): latest PDF_RECEIPT submission number; `null` until a submission returns one. */
     val pdfSubmissionNumber: Int? = null,
-    /** ADR 0030 (v15 -> v16): one-shot flag cleared once the submission notification is posted. */
+    /** ADR 0030 (v15 -> v16): inert, retained only for schema v16 compatibility; no code reads or writes it. */
     @ColumnInfo(defaultValue = "0") val awaitingSuccessNotification: Boolean = false,
 )
 

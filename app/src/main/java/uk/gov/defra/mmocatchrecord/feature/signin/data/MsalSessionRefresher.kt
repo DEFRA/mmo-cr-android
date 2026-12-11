@@ -9,11 +9,15 @@ import uk.gov.defra.mmocatchrecord.feature.signin.domain.SessionRefresher
  */
 internal class MsalSessionRefresher(
     private val nativeAuthClient: NativeAuthClient,
+    private val apiScope: String,
 ) : SessionRefresher {
-    override suspend fun refresh(): SessionRefreshResult =
-        when (nativeAuthClient.refreshSession(listOf(API_SCOPE), forceRefresh = true)) {
+    override suspend fun refresh(): SessionRefreshResult {
+        // A config fault is not a revoked session: stay transient so the user is not signed out.
+        val scopes = apiScopesOrNull(apiScope) ?: return SessionRefreshResult.TRANSIENT
+        return when (nativeAuthClient.refreshSession(scopes, forceRefresh = true)) {
             SilentRefreshOutcome.Refreshed -> SessionRefreshResult.REFRESHED
             SilentRefreshOutcome.SessionRejected, SilentRefreshOutcome.NoAccount -> SessionRefreshResult.REJECTED
             is SilentRefreshOutcome.Transient -> SessionRefreshResult.TRANSIENT
         }
+    }
 }

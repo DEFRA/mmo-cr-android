@@ -51,7 +51,8 @@ The base is never trusted just because it is present. Each step is chained to th
 
 GitHub re-runs keep the original `GITHUB_SHA` and the outputs of jobs that are not re-run, so a resumed
 run is verified against the hash from the original compile. A stage skipped because its build is already
-on Play is not re-hashed: that build is signed, and its versionCode is unique to this tag and app.
+on Play is not re-hashed: that build is signed, and its versionCode is unique to this tag, app and config
+revision ([ADR 0032](0032-config-revision-release.md)).
 
 ### Rules for app code
 

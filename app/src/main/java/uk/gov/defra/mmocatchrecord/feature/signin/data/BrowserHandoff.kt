@@ -13,6 +13,7 @@ import uk.gov.defra.mmocatchrecord.feature.signin.domain.SignInStage
  */
 internal class BrowserHandoff(
     private val nativeAuthClient: NativeAuthClient,
+    private val apiScope: String,
 ) {
     private val mutableStage = MutableStateFlow(SignInStage.Idle)
     val stage: StateFlow<SignInStage> = mutableStage.asStateFlow()
@@ -25,6 +26,7 @@ internal class BrowserHandoff(
     }
 
     suspend fun run(): NativeAuthOutcome {
+        val scopes = apiScopesOrNull(apiScope) ?: return NativeAuthOutcome.Failed(MISSING_API_SCOPE)
         mutableStage.value = SignInStage.RedirectingToBrowser
         val acknowledgement = CompletableDeferred<Unit>()
         pendingBrowserNoticeAck = acknowledgement
@@ -32,7 +34,7 @@ internal class BrowserHandoff(
             withTimeoutOrNull(ACK_TIMEOUT_MILLIS) { acknowledgement.await() }
             // ~1.2s: comfortably inside the requested 1-1.5s range for a TalkBack announcement to start.
             delay(POST_ACK_PAUSE_MILLIS)
-            nativeAuthClient.signInInteractively(listOf(API_SCOPE))
+            nativeAuthClient.signInInteractively(scopes)
         } finally {
             pendingBrowserNoticeAck = null
             mutableStage.value = SignInStage.Idle

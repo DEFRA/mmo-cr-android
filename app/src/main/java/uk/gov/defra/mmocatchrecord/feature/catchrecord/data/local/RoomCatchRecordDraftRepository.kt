@@ -42,23 +42,19 @@ class RoomCatchRecordDraftRepository
             }
 
         override suspend fun saveDraft(draft: CatchRecordDraft): Result<CatchRecordDraft> =
-            runCatching { stamped(draft).also { persist(it, owesNotification = false) } }
-
-        override suspend fun saveSubmittedAwaitingNotification(draft: CatchRecordDraft): Result<CatchRecordDraft> =
             runCatching {
-                stamped(draft.copy(status = DraftStatus.Submitted)).also { persist(it, owesNotification = true) }
+                val now = clock()
+                val isSynced = draft.status == DraftStatus.Submitted
+                val isSubmissionAccepted = isSynced || draft.status == DraftStatus.PendingSync
+                val updated =
+                    draft.copy(
+                        modifiedAtEpochMillis = now,
+                        submittedAtEpochMillis = draft.submittedAtEpochMillis ?: now.takeIf { isSubmissionAccepted },
+                        syncedAtEpochMillis = draft.syncedAtEpochMillis ?: now.takeIf { isSynced },
+                    )
+                persist(updated)
+                updated
             }
-
-        private fun stamped(draft: CatchRecordDraft): CatchRecordDraft {
-            val now = clock()
-            val isSynced = draft.status == DraftStatus.Submitted
-            val isSubmissionAccepted = isSynced || draft.status == DraftStatus.PendingSync
-            return draft.copy(
-                modifiedAtEpochMillis = now,
-                submittedAtEpochMillis = draft.submittedAtEpochMillis ?: now.takeIf { isSubmissionAccepted },
-                syncedAtEpochMillis = draft.syncedAtEpochMillis ?: now.takeIf { isSynced },
-            )
-        }
 
         override suspend fun deleteDraft(draftId: String): Result<Unit> = runCatching { dao.deleteDraftById(draftId) }
 
@@ -68,34 +64,20 @@ class RoomCatchRecordDraftRepository
                     dao.getDraftWithChildren(draftId)?.let(DraftMappers::toDomain)
                         ?: error("No draft found with id $draftId")
                 val updated = existing.copy(status = DraftStatus.ReadyToSubmit, modifiedAtEpochMillis = clock())
-                persist(updated, owesNotification = false)
+                persist(updated)
                 updated
             }
 
-        private suspend fun persist(
-            draft: CatchRecordDraft,
-            owesNotification: Boolean,
-        ) {
+        private suspend fun persist(draft: CatchRecordDraft) {
             val entities = DraftMappers.toEntities(draft)
-            if (owesNotification) {
-                dao.replaceDraftAggregateAwaitingNotification(
-                    draft = entities.draft,
-                    gearUses = entities.gearUses,
-                    measurements = entities.measurements,
-                    speciesWeights = entities.speciesWeights,
-                    landingStorage = entities.landingStorage,
-                    notLandedSpecies = entities.notLandedSpecies,
-                )
-            } else {
-                dao.replaceDraftAggregate(
-                    draft = entities.draft,
-                    gearUses = entities.gearUses,
-                    measurements = entities.measurements,
-                    speciesWeights = entities.speciesWeights,
-                    landingStorage = entities.landingStorage,
-                    notLandedSpecies = entities.notLandedSpecies,
-                )
-            }
+            dao.replaceDraftAggregate(
+                draft = entities.draft,
+                gearUses = entities.gearUses,
+                measurements = entities.measurements,
+                speciesWeights = entities.speciesWeights,
+                landingStorage = entities.landingStorage,
+                notLandedSpecies = entities.notLandedSpecies,
+            )
         }
 
         override suspend fun getPreviouslyUsedPortIds(vesselId: String): Result<List<String>> =

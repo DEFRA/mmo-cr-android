@@ -13,6 +13,7 @@ import uk.gov.defra.mmocatchrecord.feature.passwordreset.domain.PasswordResetFai
 import uk.gov.defra.mmocatchrecord.feature.passwordreset.domain.StartResetResult
 import uk.gov.defra.mmocatchrecord.feature.passwordreset.domain.SubmitCodeResult
 import uk.gov.defra.mmocatchrecord.feature.passwordreset.domain.SubmitPasswordResult
+import uk.gov.defra.mmocatchrecord.feature.signin.data.API_SCOPE
 import uk.gov.defra.mmocatchrecord.feature.signin.data.BrowserHandoff
 import uk.gov.defra.mmocatchrecord.feature.signin.data.FakeNativeAuthClient
 import uk.gov.defra.mmocatchrecord.feature.signin.data.FakeResetToken
@@ -24,7 +25,7 @@ import uk.gov.defra.mmocatchrecord.feature.signin.domain.SignInStage
 @OptIn(ExperimentalCoroutinesApi::class)
 class MsalPasswordResetRepositoryTests {
     private val client = FakeNativeAuthClient()
-    private val repository = MsalPasswordResetRepository(client, BrowserHandoff(client))
+    private val repository = MsalPasswordResetRepository(client, BrowserHandoff(client, API_SCOPE))
     private val token = FakeResetToken("incoming")
 
     // region start
