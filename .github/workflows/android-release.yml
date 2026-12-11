@@ -1,5 +1,5 @@
 name: Android Release
-run-name: Android Release ${{ github.ref_name }} (dev ${{ inputs.dev }}, test ${{ inputs.test }}, prod ${{ inputs.prod }})
+run-name: Android Release ${{ github.ref_name }} (dev ${{ inputs.dev }}, test ${{ inputs.test }}, prod ${{ inputs.prod }}, config revision ${{ inputs.config_revision || 'auto' }})
 
 on:
   # Run on a v* release tag (Use workflow from -> Tags). Each ticked app flows through its gated environments in order.
@@ -25,6 +25,11 @@ on:
         options:
           - manual
           - play
+      config_revision:
+        description: "Config revision R (0-99). Leave empty for automatic: the number of earlier release runs on this tag"
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -39,15 +44,27 @@ jobs:
     name: Compile base bundle
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    # actions: read lets the config revision count earlier release runs on this tag.
+    permissions:
+      contents: read
+      actions: read
     # Every later job proves its downloaded base has this hash (kept for "Re-run failed jobs").
     outputs:
       base_sha256: ${{ steps.compile.outputs.base_sha256 }}
+      config_revision: ${{ steps.revision.outputs.config_revision }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Validate the release tag matches the code
         run: bash .github/workflows/scripts/validate-release-tag.sh
+
+      - name: Resolve the config revision
+        id: revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONFIG_REVISION_OVERRIDE: ${{ inputs.config_revision }}
+        run: bash .github/workflows/scripts/resolve-config-revision.sh
 
       # Re-run all jobs: reuse this run's base so stages that already shipped keep the same binary.
       - name: Reuse the base bundle from an earlier attempt
@@ -82,6 +99,7 @@ jobs:
         id: compile
         env:
           REUSE: ${{ steps.reuse.outcome == 'success' }}
+          CONFIG_REVISION: ${{ steps.revision.outputs.config_revision }}
         run: bundle exec fastlane compile_release reuse:"$REUSE"
 
       - name: Upload base bundle
@@ -131,6 +149,7 @@ jobs:
         env:
           ENV_KEY: dev
           EXPECTED_BASE_SHA256: ${{ needs.compile.outputs.base_sha256 }}
+          CONFIG_REVISION: ${{ needs.compile.outputs.config_revision }}
           DISTRIBUTION: ${{ inputs.distribution }}
           # Fastlane keeps only the CR_APP_CFG_* keys allow-listed in config/app-config.schema.json.
           CR_APP_CFG_VARS: ${{ toJSON(vars) }}
@@ -194,6 +213,7 @@ jobs:
         env:
           ENV_KEY: test
           EXPECTED_BASE_SHA256: ${{ needs.compile.outputs.base_sha256 }}
+          CONFIG_REVISION: ${{ needs.compile.outputs.config_revision }}
           DISTRIBUTION: ${{ inputs.distribution }}
           # Fastlane keeps only the CR_APP_CFG_* keys allow-listed in config/app-config.schema.json.
           CR_APP_CFG_VARS: ${{ toJSON(vars) }}
@@ -257,6 +277,7 @@ jobs:
         env:
           ENV_KEY: perf-test
           EXPECTED_BASE_SHA256: ${{ needs.compile.outputs.base_sha256 }}
+          CONFIG_REVISION: ${{ needs.compile.outputs.config_revision }}
           DISTRIBUTION: ${{ inputs.distribution }}
           # Fastlane keeps only the CR_APP_CFG_* keys allow-listed in config/app-config.schema.json.
           CR_APP_CFG_VARS: ${{ toJSON(vars) }}
@@ -320,6 +341,7 @@ jobs:
         env:
           ENV_KEY: ext-test
           EXPECTED_BASE_SHA256: ${{ needs.compile.outputs.base_sha256 }}
+          CONFIG_REVISION: ${{ needs.compile.outputs.config_revision }}
           DISTRIBUTION: ${{ inputs.distribution }}
           # Fastlane keeps only the CR_APP_CFG_* keys allow-listed in config/app-config.schema.json.
           CR_APP_CFG_VARS: ${{ toJSON(vars) }}
@@ -383,6 +405,7 @@ jobs:
         env:
           ENV_KEY: pre-prod
           EXPECTED_BASE_SHA256: ${{ needs.compile.outputs.base_sha256 }}
+          CONFIG_REVISION: ${{ needs.compile.outputs.config_revision }}
           DISTRIBUTION: ${{ inputs.distribution }}
           # Fastlane keeps only the CR_APP_CFG_* keys allow-listed in config/app-config.schema.json.
           CR_APP_CFG_VARS: ${{ toJSON(vars) }}
@@ -432,5 +455,6 @@ jobs:
       - name: Promote pre-prod to production (Fastlane)
         env:
           DISTRIBUTION: ${{ inputs.distribution }}
+          CONFIG_REVISION: ${{ needs.compile.outputs.config_revision }}
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: bundle exec fastlane promote_production distribution:"$DISTRIBUTION"

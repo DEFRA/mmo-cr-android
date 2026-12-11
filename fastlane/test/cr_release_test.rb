@@ -91,14 +91,40 @@ class CrReleaseTest < Minitest::Test
     assert_equal 9_999, CrRelease::Version.parse("VERSION_NAME=2.0\nVERSION_CODE=9999").code
   end
 
-  def test_channel_code_prefixes_the_channel
-    assert_equal 10_019, CrRelease::Version.channel_code(19, 1)
-    assert_equal 29_999, CrRelease::Version.channel_code(9_999, 2)
+  def test_channel_code_prefixes_the_channel_and_appends_the_revision
+    assert_equal 1_001_900, CrRelease::Version.channel_code(19, 1, 0)
+    assert_equal 1_003_601, CrRelease::Version.channel_code(36, 1, 1)
+    assert_equal 2_999_999, CrRelease::Version.channel_code(9_999, 2, 99)
   end
 
-  def test_channel_codes_never_collide_across_channels
-    codes = [1, 2].product((1..9_999).to_a).map { |channel, n| CrRelease::Version.channel_code(n, channel) }
+  def test_channel_codes_never_collide_and_closed_never_reaches_internal
+    codes = [1, 2].product((1..9_999).to_a, [0, 1, 99]).map { |channel, n, r| CrRelease::Version.channel_code(n, channel, r) }
     assert_equal codes.size, codes.uniq.size
+    assert_operator CrRelease::Version.channel_code(9_999, 1, 99), :<, CrRelease::Version.channel_code(1, 2, 0)
+  end
+
+  def test_new_codes_outrank_every_code_of_the_previous_scheme
+    assert_operator CrRelease::Version.channel_code(1, 1, 0), :>, 2 * 10_000 + 9_999
+  end
+
+  def test_channel_code_rejects_out_of_range_parts
+    [[0, 0], [10_000, 0], [1, -1], [1, 100]].each do |n, r|
+      assert_raises(UserError) { CrRelease::Version.channel_code(n, 1, r) }
+    end
+  end
+
+  def test_revision_parses_whole_numbers_and_defaults_to_zero_locally
+    assert_equal 0, CrRelease::Version.revision!(nil, required: false)
+    assert_equal 7, CrRelease::Version.revision!("7", required: true)
+    assert_equal 99, CrRelease::Version.revision!(" 99 ", required: true)
+  end
+
+  def test_revision_is_required_on_ci_and_rejects_bad_values
+    error = assert_raises(UserError) { CrRelease::Version.revision!("", required: true) }
+    assert_match(/CONFIG_REVISION is not set/, error.message)
+    ["-1", "100", "01", "1.5", "abc"].each do |value|
+      assert_raises(UserError) { CrRelease::Version.revision!(value, required: false) }
+    end
   end
 
   def test_release_tag_gives_version_name_and_code
@@ -211,5 +237,21 @@ class CrReleaseTest < Minitest::Test
       assert_match(/### Title.*\| Tag \| v1 \|/m, File.read(path))
       assert_nil CrRelease::Report.append_summary("Title", {}, path: "")
     end
+  end
+
+  def test_skip_notice_says_the_configuration_was_not_applied
+    title, message = CrRelease::Report.skip_notice(stage: "pre-prod", package: "p", track: "pre-prod",
+                                                   version_code: 1_003_601, revision: 1, reason: :already_on_track)
+    assert_equal "pre-prod skipped, already on pre-prod (versionCode 1003601)", title
+    assert_match(/config revision 1\) is already on p pre-prod.*CR_APP_CFG_\* values were NOT applied.*config_revision empty/, message)
+    title, = CrRelease::Report.skip_notice(stage: "dev", package: "p", track: "internal", version_code: 1, revision: 0,
+                                           reason: :released_upload)
+    assert_match(/released an earlier upload to internal/, title)
+  end
+
+  def test_run_warning_is_a_workflow_command_with_escaped_values
+    io = StringIO.new
+    CrRelease::Report.warn_run("dev skipped, a: b", "50% done\nnext", io: io, actions: true)
+    assert_equal "::warning title=dev skipped%2C a%3A b::50%25 done%0Anext\n", io.string
   end
 end

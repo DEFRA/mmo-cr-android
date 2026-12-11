@@ -28,16 +28,16 @@ governing standards and ADRs 0022/0023 for the design.
                     N = VERSION_CODE in version.properties (1..9999); no Play API query
                     GIT_COMMIT_SHA = read-only BuildConfig metadata (traceability only)
 
-4. Release        Android Release (workflow_dispatch on the tag; inputs dev / test / prod, distribution manual|play)
+4. Release        Android Release (workflow_dispatch on the tag; inputs dev / test / prod, distribution manual|play, config_revision)
                   [compile — no gate] one unsigned, config-free base bundle, repackaged per environment
 
-5. Dev / Test     [env: dev — no gate]   Dev app  · internal    (code 1·10000+N)
-                  [env: test — gate]     Test app · internal    (code 2·10000+N)
-                  [env: perf-test — gate] Test app · closed track perf-test (code 1·10000+N); publishes
+5. Dev / Test     [env: dev — no gate]   Dev app  · internal    (code 1·10⁶+N·100+R)
+                  [env: test — gate]     Test app · internal    (code 2·10⁶+N·100+R)
+                  [env: perf-test — gate] Test app · closed track perf-test (code 1·10⁶+N·100+R); publishes
                     automatically after Google review (Managed Publishing off)
 
-6. Prod           [env: ext-test — gate]      Prod app · internal    (code 2·10000+N; never reviewed or held)
-                  [env: pre-prod — gate] Prod app · closed track pre-prod (code 1·10000+N)
+6. Prod           [env: ext-test — gate]      Prod app · internal    (code 2·10⁶+N·100+R; never reviewed or held)
+                  [env: pre-prod — gate] Prod app · closed track pre-prod (code 1·10⁶+N·100+R)
                     → Google review → release manager clicks Publish changes → sanity testers
 
 7. Production     [env: production — gate] after sanity sign-off: PROMOTE the pre-prod code to production
@@ -65,7 +65,7 @@ future need is an ADR + governance discussion, not an ad hoc branch.
 - **`versionName`**: SemVer from `version.properties` (`VERSION_NAME`), also in the tag
   `v<VERSION_NAME>-BUILD_<N>`. The single human-facing version.
 - **`N`** (`VERSION_CODE`): build number, raised by every merged PR, never reset, 1..9999. The uploaded
-  versionCode is `channel × 10 000 + N` (internal = 2, closed = 1). Never queried from the Play API, never
+  versionCode is `channel × 1 000 000 + N × 100 + R` (internal = 2, closed = 1; R = config revision, ADR 0032). Never queried from the Play API, never
   reused or hand-edited.
 - **Commit SHA**: embedded as a read-only `BuildConfig` field (e.g. `GIT_COMMIT_SHA`) for traceability only
   — it is never the version code.
