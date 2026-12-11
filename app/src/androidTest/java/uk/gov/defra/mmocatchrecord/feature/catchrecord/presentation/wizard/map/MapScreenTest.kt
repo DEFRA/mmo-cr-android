@@ -2,9 +2,13 @@
 
 package uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.map
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -372,6 +376,9 @@ class MapScreenTest {
         composeTestRule.onNodeWithTag(MapScreenTestTags.RADIO_SAVE_ACTION).performClick()
 
         composeTestRule.onNodeWithTag(MapScreenTestTags.ERROR_MESSAGE).assertIsDisplayed()
+        composeTestRule
+            .onNodeWithText("Select the area where the majority of your catch was caught")
+            .assertIsDisplayed()
         assertNull(submittedDraft)
     }
 
@@ -430,7 +437,7 @@ class MapScreenTest {
 
         composeTestRule.onNodeWithTag(MapScreenTestTags.ERROR_SUMMARY).assertIsDisplayed()
         composeTestRule
-            .onNodeWithText("Select the statistical sub area where the majority of your catch was caught.")
+            .onNodeWithText("Select the statistical subrectangle where the majority of your catch was caught")
             .assertIsDisplayed()
     }
 
@@ -453,10 +460,10 @@ class MapScreenTest {
             .assertIsDisplayed()
     }
 
-    // --- FR5/FR6: coordinates and ICES rectangle in search results -------------------------------------
+    // --- Autocomplete suggestions -------------------------------------------------------------------
 
     @Test
-    fun autocompleteScreenShowsCoordinatesAndIcesRectangleForAMatchedCode() {
+    fun autocompleteScreenSuggestionRowTextIsExactlyTheCodeForPartialAndExactInput() {
         composeTestRule.setContent {
             WizardTestTheme {
                 MapScreen(
@@ -474,15 +481,16 @@ class MapScreenTest {
 
         // Suggestions render inline below the field, so on-device they can sit under the IME/fold.
         composeTestRule
-            .onNodeWithText("ICES rectangle Test area, centre 55.00°N, 0.00°E")
+            .onNodeWithTag("${MapScreenTestTags.SUGGESTION_PREFIX}_0")
             .performScrollTo()
-            .assertIsDisplayed()
+            .assertTextEquals("38E95")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
 
         composeTestRule.onNodeWithTag(MapScreenTestTags.AUTOCOMPLETE_FIELD).performTextReplacement("38E95")
         composeTestRule
-            .onNodeWithTag(MapScreenTestTags.AUTOCOMPLETE_COORDINATES)
-            .performScrollTo()
-            .assertTextContains("Centre of area: 55.00°N, 0.00°E")
+            .onNodeWithTag("${MapScreenTestTags.SUGGESTION_PREFIX}_0")
+            .assertTextEquals("38E95")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
     }
 
     // --- Defensive fallback -----------------------------------------------------------------------------

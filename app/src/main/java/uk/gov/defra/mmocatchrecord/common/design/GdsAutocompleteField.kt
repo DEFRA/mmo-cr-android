@@ -44,10 +44,6 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.trip.
 data class GdsAutocompleteOption(
     val id: String,
     val label: String,
-    /** An optional second line (e.g. coordinates/ICES rectangle) — `null` renders exactly as before. */
-    val secondaryLabel: String? = null,
-    /** Replaces the merged row's TalkBack name when the visual text alone reads poorly (e.g. coordinates). */
-    val accessibilityLabel: String? = null,
 )
 
 @Suppress("FunctionNaming", "LongParameterList", "LongMethod")
@@ -230,25 +226,15 @@ private fun AutocompleteSuggestions(
                         ).testTag("${suggestionTestTagPrefix}_$index")
                         .semantics {
                             role = Role.Button
-                            option.accessibilityLabel?.let { contentDescription = it }
                         },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val textColor = if (isHighlighted) MmoColors.White else MmoColors.Text
-                Column {
-                    Text(
-                        text = option.label,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = textColor,
-                    )
-                    option.secondaryLabel?.let { secondaryLabel ->
-                        Text(
-                            text = secondaryLabel,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = textColor,
-                        )
-                    }
-                }
+                Text(
+                    text = option.label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = textColor,
+                )
             }
         }
     }

@@ -13,4 +13,10 @@
             <certificates src="system" />
         </trust-anchors>
     </base-config>
+    <!-- Trust user CAs only when debuggable, for corporate TLS-inspecting proxies (ADR 0016). -->
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="user" />
+        </trust-anchors>
+    </debug-overrides>
 </network-security-config>

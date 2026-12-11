@@ -19,7 +19,6 @@ import uk.gov.defra.mmocatchrecord.R
 import uk.gov.defra.mmocatchrecord.common.design.GdsLinkAction
 import uk.gov.defra.mmocatchrecord.common.design.GdsResultBanner
 import uk.gov.defra.mmocatchrecord.common.design.GdsResultBannerVariant
-import uk.gov.defra.mmocatchrecord.common.design.GdsWarningText
 import uk.gov.defra.mmocatchrecord.common.design.MmoColors
 import uk.gov.defra.mmocatchrecord.common.design.MmoTheme
 import uk.gov.defra.mmocatchrecord.common.design.PrimaryActionButton
@@ -37,7 +36,6 @@ object SubmissionPendingSyncScreenTestTags {
     const val BANNER = "submission_pending_sync_banner"
     const val REFERENCE = "submission_pending_sync_reference"
     const val CHECK_RECORDS_LINK = "submission_pending_sync_check_records_link"
-    const val WARNING = "submission_pending_sync_warning"
     const val VIEW_RECORDS_ACTION = "submission_pending_sync_view_records_action"
     const val ERROR_MESSAGE = "submission_pending_sync_error_message"
 }
@@ -126,10 +124,6 @@ fun SubmissionPendingSyncScreenContent(
                 style = MaterialTheme.typography.bodyLarge,
             )
         }
-        GdsWarningText(
-            text = stringResource(R.string.submission_pending_sync_warning),
-            testTag = SubmissionPendingSyncScreenTestTags.WARNING,
-        )
         PrimaryActionButton(
             text = stringResource(R.string.view_catch_records_action),
             onClick = onViewRecords,
