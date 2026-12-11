@@ -187,7 +187,12 @@ Define **six** GitHub Environments, one per environment job. A GitHub Environmen
 - **Review safety:** non-internal commits use `changesInReviewBehavior: ERROR_IF_IN_REVIEW` so a commit never
   restarts a review already in progress; internal uploads never enter review. Re-runs are idempotent: a stage
   already on its track is skipped, an uploaded-but-unreleased bundle is released without re-upload, and a
-  full re-run's `compile` reuses the run's `release-base` artifact. Resume with *Re-run failed jobs*.
+  full re-run's `compile` reuses the run's `release-base` artifact. Resume with *Re-run failed jobs*. A stage
+  that packages nothing **must** say so visibly: a `::warning` on the run page and **⚠️ SKIPPED** in the job
+  summary, stating that this run's configuration was not applied (ADR 0032).
+- **Config revisions (ADR 0032):** a configuration-only change ships as a **new** run on the existing tag;
+  R is resolved once in `compile` (`actions: read`, the run's own token) and passed to every stage. Never
+  reuse an R to ship configuration; `config_revision` is a recovery override only.
 - **Base provenance:** `compile` records the commit, tag and base SHA-256 (`base-provenance.json` and the
   job output `base_sha256`); downloads use `digest-mismatch: error`; every environment job and every reuse
   re-hashes the base and fails on any mismatch (ADR 0023).

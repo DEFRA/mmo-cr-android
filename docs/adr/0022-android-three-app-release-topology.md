@@ -65,13 +65,15 @@ Closed and production commits use `changesInReviewBehavior: ERROR_IF_IN_REVIEW`;
 commits use the default, as internal uploads never enter review. A re-run is idempotent: a versionCode
 already on the target track is a success (the stage is skipped), one on a different track of the same app
 is an error, and a bundle an earlier attempt uploaded but never released is released without a new upload.
+Since [ADR 0032](0032-config-revision-release.md), such a stage also raises a visible run warning.
 
 ### Resuming a run
 
 A failed or rejected stage is resumed with *Re-run failed jobs*, which repeats only that stage and the ones
 after it. *Re-run all jobs* is also safe: `compile` reuses the run's `release-base` artifact instead of
 rebuilding (compile once holds across attempts), and stages already on Play are skipped. A new run on the
-same tag recompiles, so a re-run is preferred; re-runs are possible for 30 days.
+same tag recompiles and, since [ADR 0032](0032-config-revision-release.md), is a new config revision with new
+versionCodes, so use a re-run to resume; re-runs are possible for 30 days.
 
 ### Distribution modes
 
