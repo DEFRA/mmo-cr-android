@@ -64,12 +64,9 @@ sealed interface PdfDownloadEvent {
     data class SaveLocationChosen(
         val uri: Uri?,
     ) : PdfDownloadEvent
-
-    /** "Open PDF" had no app to handle it. */
-    data object NoAppToOpen : PdfDownloadEvent
 }
 
-/** Drives download -> Save-as -> open for one submitted record; scoped to the success screen's back stack entry. */
+/** Drives download -> Save-as for one submitted record; scoped to the success screen's back stack entry. */
 @HiltViewModel
 class PdfDownloadViewModel
     @Inject
@@ -101,7 +98,6 @@ class PdfDownloadViewModel
             when (event) {
                 is PdfDownloadEvent.Download -> download(event.target)
                 is PdfDownloadEvent.SaveLocationChosen -> saveLocationChosen(event.uri)
-                PdfDownloadEvent.NoAppToOpen -> setState(PdfDownloadState.Error(R.string.pdf_error_no_app, false))
             }
         }
 

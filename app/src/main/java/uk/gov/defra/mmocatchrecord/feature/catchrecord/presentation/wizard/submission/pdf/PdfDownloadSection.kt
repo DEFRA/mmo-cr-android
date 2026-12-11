@@ -1,9 +1,5 @@
 package uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.submission.pdf
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +14,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -34,7 +29,6 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.pdf.PdfTarget
 
 object PdfDownloadTestTags {
     const val DOWNLOAD_ACTION = "pdf_download_action"
-    const val OPEN_ACTION = "pdf_open_action"
     const val STATUS = "pdf_download_status"
     const val ERROR = "pdf_download_error"
 }
@@ -52,7 +46,6 @@ fun PdfDownloadSection(
     modifier: Modifier = Modifier,
 ) {
     val viewState by viewModel.state.collectAsStateWithLifecycle()
-    val context = LocalContext.current
     val picker =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PDF_MIME_TYPE)) { uri ->
             viewModel.dispatch(PdfDownloadEvent.SaveLocationChosen(uri))
@@ -73,25 +66,8 @@ fun PdfDownloadSection(
         PdfDownloadContent(
             state = state,
             onDownload = { viewModel.dispatch(PdfDownloadEvent.Download(target)) },
-            onOpen = { uri -> openPdf(context, uri) { viewModel.dispatch(PdfDownloadEvent.NoAppToOpen) } },
             modifier = modifier,
         )
-    }
-}
-
-private fun openPdf(
-    context: Context,
-    uri: Uri,
-    onNoApp: () -> Unit,
-) {
-    val intent =
-        Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, PDF_MIME_TYPE)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    try {
-        context.startActivity(intent)
-    } catch (_: ActivityNotFoundException) {
-        onNoApp()
     }
 }
 
@@ -100,7 +76,6 @@ private fun openPdf(
 fun PdfDownloadContent(
     state: PdfDownloadState,
     onDownload: () -> Unit,
-    onOpen: (Uri) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val busy =
@@ -129,13 +104,6 @@ fun PdfDownloadContent(
                         testTag = PdfDownloadTestTags.ERROR,
                     )
             }
-        }
-        if (state is PdfDownloadState.Saved) {
-            SecondaryActionButton(
-                text = stringResource(R.string.pdf_open_action),
-                onClick = { onOpen(state.uri) },
-                modifier = Modifier.testTag(PdfDownloadTestTags.OPEN_ACTION),
-            )
         }
     }
 }
