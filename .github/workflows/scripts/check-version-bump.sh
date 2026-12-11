@@ -12,7 +12,7 @@ fail() {
 read -r NAME CODE <<< "$(read_project_version "$VERSION_FILE")"
 [[ "${NAME:-}" =~ ^[0-9]+(\.[0-9]+)*$ ]] || fail "VERSION_NAME '${NAME:-}' must look like 1.2.3"
 [[ "${CODE:-}" =~ ^[1-9][0-9]*$ ]] || fail "VERSION_CODE '${CODE:-}' must be a whole number"
-(( ${#CODE} <= 4 )) || fail "VERSION_CODE ${CODE} exceeds 9999; each channel uploads channel*10000+VERSION_CODE (ADR 0022)."
+(( ${#CODE} <= 4 )) || fail "VERSION_CODE ${CODE} exceeds 9999; each channel uploads channel*1000000+VERSION_CODE*100+R (ADR 0032)."
 TAG="v${NAME}-BUILD_${CODE}"
 
 set +e

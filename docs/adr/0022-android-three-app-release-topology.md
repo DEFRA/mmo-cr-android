@@ -48,6 +48,9 @@ closed tracks per backend. A spike on Google Play showed that this couples the s
 
 ### Versioning
 
+> Amended by [ADR 0032](0032-config-revision-release.md): the uploaded code is now
+> `channel × 1 000 000 + N × 100 + R` so a tag can be re-released with new configuration.
+
 `VERSION_CODE` in `version.properties` is the build number **N** (raised by every merged PR, never reset,
 `1..9999`). The tag stays `v<VERSION_NAME>-BUILD_<N>`. The uploaded versionCode is
 `channel × 10 000 + N`, with channel 2 for internal tracks and 1 for closed tracks (the Dev app has one

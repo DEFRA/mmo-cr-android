@@ -35,7 +35,7 @@ working framework: plan → get approval → implement → validate.
    - **Topology / identity / versioning (frozen, ADR 0022):** three Google Play apps
      (`mmo.catchrecording.dev.android` / `mmo.catchrecording.test.android` / `mmo.catchrecording.android`), six
      environments, Managed Publishing on the Prod app only; `VERSION_CODE` = build number N (≤ 9999) and
-     uploaded code = `channel × 10 000 + N`.
+     uploaded code = `channel × 1 000 000 + N × 100 + R` (R = config revision, ADR 0032).
    - **Signing strategy:** Play App Signing (Google holds the app signing key) + upload keys (non-prod key for
      Dev/Test apps, Prod key for the Prod app), decoded into a temporary keystore in CI. One Play service
      account for all apps is accepted deviation DA-1.
@@ -100,7 +100,7 @@ it as a required check on `main`.
     7-day artifact in `manual` mode), then `cleanup-signing-assets.sh` with `if: always()`.
   - `production`: `bundle exec fastlane promote_production distribution:…` — promotes the versionCode already
     on `pre-prod`; never uploads.
-- Version from `version.properties`: N = `VERSION_CODE` (≤ 9999), uploaded code = `channel × 10 000 + N`,
+- Version from `version.properties`: N = `VERSION_CODE` (≤ 9999), uploaded code = `channel × 1 000 000 + N × 100 + R` (R = config revision, ADR 0032),
   tag `v<VERSION_NAME>-BUILD_<N>` created by `android-ci.yml` on `main` only. Do **not** query the Play API to
   choose a version. `GIT_COMMIT_SHA` is traceability only.
 - Pass inputs and secrets through `env:`, never interpolate them into `run:`. Write tag, commit, package,
