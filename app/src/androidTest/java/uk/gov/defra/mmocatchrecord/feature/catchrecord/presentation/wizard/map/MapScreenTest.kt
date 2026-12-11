@@ -456,10 +456,10 @@ class MapScreenTest {
             .assertIsDisplayed()
     }
 
-    // --- FR5/FR6: coordinates and ICES rectangle in search results -------------------------------------
+    // --- Autocomplete suggestions -------------------------------------
 
     @Test
-    fun autocompleteScreenShowsOnlyTheCodeInSuggestionsAndCoordinatesForAMatchedCode() {
+    fun autocompleteScreenShowsOnlyTheCodeInSuggestionsAndNoCentreOfAreaForAMatchedCode() {
         composeTestRule.setContent {
             WizardTestTheme {
                 MapScreen(
@@ -480,10 +480,7 @@ class MapScreenTest {
         composeTestRule.onNodeWithText("ICES rectangle Test area, centre 55.00°N, 0.00°E").assertDoesNotExist()
 
         composeTestRule.onNodeWithTag(MapScreenTestTags.AUTOCOMPLETE_FIELD).performTextReplacement("38E95")
-        composeTestRule
-            .onNodeWithTag(MapScreenTestTags.AUTOCOMPLETE_COORDINATES)
-            .performScrollTo()
-            .assertTextContains("Centre of area: 55.00°N, 0.00°E")
+        composeTestRule.onNodeWithText("Centre of area", substring = true).assertDoesNotExist()
     }
 
     // --- Defensive fallback -----------------------------------------------------------------------------

@@ -10,7 +10,6 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -646,32 +645,10 @@ class MapScreenTests {
         assertEquals("38E95", submittedDraft?.gearUses?.single()?.statisticalSubRectangleCode)
     }
 
-    // --- FR5/FR6: coordinates and ICES rectangle in search results -------------------------------------
+    // --- Autocomplete suggestions ---------------------------------------------------------------------
 
     @Test
-    fun autocompleteScreenShowsNoAreaSelectedTextBeforeAnyCodeIsMatched() {
-        composeTestRule.setContent {
-            WizardTestTheme {
-                MapScreen(
-                    state = stateWith(pendingGearUse()),
-                    onSubmit = {},
-                    onBack = {},
-                    mapDataState = MapDataUiState(UiStatus.Content(mapDatasetFixture()), onRetryMapData = {}),
-                )
-            }
-        }
-
-        composeTestRule.onNodeWithTag(MapScreenTestTags.GRID_OTHER_ACTION).performScrollTo().performClick()
-        composeTestRule.onNodeWithTag("${MapScreenTestTags.RADIO_OPTION_PREFIX}_0").performScrollTo().performClick()
-
-        composeTestRule
-            .onNodeWithTag(MapScreenTestTags.AUTOCOMPLETE_COORDINATES)
-            .performScrollTo()
-            .assertTextContains("No area selected")
-    }
-
-    @Test
-    fun autocompleteScreenShowsCoordinatesForAnExactlyMatchedCode() {
+    fun autocompleteScreenDoesNotShowCentreOfAreaForAnExactlyMatchedCode() {
         composeTestRule.setContent {
             WizardTestTheme {
                 MapScreen(
@@ -687,10 +664,7 @@ class MapScreenTests {
         composeTestRule.onNodeWithTag("${MapScreenTestTags.RADIO_OPTION_PREFIX}_0").performScrollTo().performClick()
         composeTestRule.onNodeWithTag(MapScreenTestTags.AUTOCOMPLETE_FIELD).performScrollTo().performTextInput("38E95")
 
-        composeTestRule
-            .onNodeWithTag(MapScreenTestTags.AUTOCOMPLETE_COORDINATES)
-            .performScrollTo()
-            .assertTextContains("Centre of area: 55.00°N, 0.00°E")
+        composeTestRule.onNodeWithText("Centre of area", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -712,33 +686,6 @@ class MapScreenTests {
 
         composeTestRule.onNodeWithText("38E95").assertIsDisplayed()
         composeTestRule.onNodeWithText("ICES rectangle Test area, centre 55.00°N, 0.00°E").assertDoesNotExist()
-    }
-
-    @Test
-    fun autocompleteScreenAnnouncesCoordinatesAfterTheDebounceButNotBeforeIt() {
-        composeTestRule.setContent {
-            WizardTestTheme {
-                MapScreen(
-                    state = stateWith(pendingGearUse()),
-                    onSubmit = {},
-                    onBack = {},
-                    mapDataState = MapDataUiState(UiStatus.Content(mapDatasetFixture()), onRetryMapData = {}),
-                )
-            }
-        }
-
-        composeTestRule.onNodeWithTag(MapScreenTestTags.GRID_OTHER_ACTION).performScrollTo().performClick()
-        composeTestRule.onNodeWithTag("${MapScreenTestTags.RADIO_OPTION_PREFIX}_0").performScrollTo().performClick()
-        composeTestRule.onNodeWithTag(MapScreenTestTags.AUTOCOMPLETE_FIELD).performScrollTo().assertIsDisplayed()
-
-        composeTestRule.mainClock.autoAdvance = false
-        composeTestRule.onNodeWithTag(MapScreenTestTags.AUTOCOMPLETE_FIELD).performTextInput("38E95")
-        composeTestRule.onNodeWithTag(MapScreenTestTags.COORDINATES_LIVE_REGION).assertTextEquals("")
-        composeTestRule.mainClock.advanceTimeBy(500L)
-        composeTestRule
-            .onNodeWithTag(MapScreenTestTags.COORDINATES_LIVE_REGION)
-            .assertTextEquals("Centre of area, 55.00 degrees north, 0.00 degrees east")
-        composeTestRule.mainClock.autoAdvance = true
     }
 
     // --- Defensive fallback -----------------------------------------------------------------------------

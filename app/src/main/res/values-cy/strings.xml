@@ -191,16 +191,6 @@
     <!-- Known limitation: machine-translated placeholder pending professional Welsh translation review. -->
     <string name="gear_stat_rectangle_map_choose_from_list_action">Dewiswch is-ardal ystadegol o restr</string>
     <!-- Known limitation: machine-translated placeholder pending professional Welsh translation review. -->
-    <string name="coordinate_north">G</string>
-    <string name="coordinate_south">D</string>
-    <string name="coordinate_east">Dn</string>
-    <string name="coordinate_west">Gn</string>
-    <string name="coordinate_north_spoken">gogledd</string>
-    <string name="coordinate_south_spoken">de</string>
-    <string name="coordinate_east_spoken">dwyrain</string>
-    <string name="coordinate_west_spoken">gorllewin</string>
-    <string name="gear_stat_rectangle_coordinates">Canol yr ardal: %1$s°%2$s, %3$s°%4$s</string>
-    <string name="gear_stat_rectangle_coordinates_spoken">Canol yr ardal, %1$s gradd %2$s, %3$s gradd %4$s</string>
     <string name="gear_species_search_title">Pa rywogaethau wnaethoch chi ddal gyda %1$s?</string>
     <string name="gear_species_search_title_fallback">Pa rywogaethau wnaethoch chi ddal?</string>
     <string name="gear_species_search_no_matches_found">Dim rhywogaethau cyfatebol wedi\'u canfod</string>
