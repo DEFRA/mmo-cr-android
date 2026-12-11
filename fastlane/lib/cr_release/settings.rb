@@ -12,8 +12,10 @@ module CrRelease
   TOOLS_INSTALL_DIR = File.join(ROOT, "build-logic", "release-tools", "build", "install", "release-tools").freeze
   RELEASE_NOTES_DIR = File.join(ROOT, "fastlane", "release-notes", "production").freeze
 
-  # Uploaded versionCode = channel * VERSION_WIDTH + build number N (ADR 0022).
-  VERSION_WIDTH = 10_000
+  # Uploaded versionCode = channel * CHANNEL_WIDTH + build number N * REVISION_WIDTH + config revision R (ADR 0032).
+  BUILD_WIDTH = 10_000
+  REVISION_WIDTH = 100
+  CHANNEL_WIDTH = BUILD_WIDTH * REVISION_WIDTH
 
   APPS = {
     dev: { package: "mmo.catchrecording.dev.android", managed_publishing: false },

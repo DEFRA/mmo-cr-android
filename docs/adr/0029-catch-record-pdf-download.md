@@ -24,8 +24,9 @@ service" (CRAR-441). The app has no on-device PDF renderer and the web service a
    (HTTP 200, `application/pdf`, `%PDF-` magic bytes, size cap), then atomically renamed to
    the allow-listed download file name (decision 9). Leftovers are removed before each download.
 4. **User chooses where it goes.** The cached file is copied through the system Save-as picker
-   (`ActivityResultContracts.CreateDocument("application/pdf")`):    no storage permission. The app does not
-      open the saved file itself; the user opens it from the location they chose. No notification and no WorkManager; the
+   (`ActivityResultContracts.CreateDocument("application/pdf")`): no storage permission. The app does not
+   open the saved file itself; the user opens it from the location they chose. No notification and no
+   WorkManager; the
    download is a foreground, user-initiated action. The cache copy is deleted after saving or cancelling.
 5. **Online only.** The use case checks connectivity before any request (offline means zero API calls).
    The button stays enabled offline so the user gets an explanation rather than a dead control.

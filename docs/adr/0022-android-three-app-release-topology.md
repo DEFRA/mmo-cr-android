@@ -48,6 +48,9 @@ closed tracks per backend. A spike on Google Play showed that this couples the s
 
 ### Versioning
 
+> Amended by [ADR 0032](0032-config-revision-release.md): the uploaded code is now
+> `channel × 1 000 000 + N × 100 + R` so a tag can be re-released with new configuration.
+
 `VERSION_CODE` in `version.properties` is the build number **N** (raised by every merged PR, never reset,
 `1..9999`). The tag stays `v<VERSION_NAME>-BUILD_<N>`. The uploaded versionCode is
 `channel × 10 000 + N`, with channel 2 for internal tracks and 1 for closed tracks (the Dev app has one
@@ -62,13 +65,15 @@ Closed and production commits use `changesInReviewBehavior: ERROR_IF_IN_REVIEW`;
 commits use the default, as internal uploads never enter review. A re-run is idempotent: a versionCode
 already on the target track is a success (the stage is skipped), one on a different track of the same app
 is an error, and a bundle an earlier attempt uploaded but never released is released without a new upload.
+Since [ADR 0032](0032-config-revision-release.md), such a stage also raises a visible run warning.
 
 ### Resuming a run
 
 A failed or rejected stage is resumed with *Re-run failed jobs*, which repeats only that stage and the ones
 after it. *Re-run all jobs* is also safe: `compile` reuses the run's `release-base` artifact instead of
 rebuilding (compile once holds across attempts), and stages already on Play are skipped. A new run on the
-same tag recompiles, so a re-run is preferred; re-runs are possible for 30 days.
+same tag recompiles and, since [ADR 0032](0032-config-revision-release.md), is a new config revision with new
+versionCodes, so use a re-run to resume; re-runs are possible for 30 days.
 
 ### Distribution modes
 
