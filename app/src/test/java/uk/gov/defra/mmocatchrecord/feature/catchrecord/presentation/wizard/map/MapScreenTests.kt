@@ -7,9 +7,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -648,7 +652,7 @@ class MapScreenTests {
     // --- Autocomplete suggestions ---------------------------------------------------------------------
 
     @Test
-    fun autocompleteScreenDoesNotShowCentreOfAreaForAnExactlyMatchedCode() {
+    fun autocompleteScreenExactCodeSuggestionRowTextIsExactlyTheCode() {
         composeTestRule.setContent {
             WizardTestTheme {
                 MapScreen(
@@ -664,7 +668,10 @@ class MapScreenTests {
         composeTestRule.onNodeWithTag("${MapScreenTestTags.RADIO_OPTION_PREFIX}_0").performScrollTo().performClick()
         composeTestRule.onNodeWithTag(MapScreenTestTags.AUTOCOMPLETE_FIELD).performScrollTo().performTextInput("38E95")
 
-        composeTestRule.onNodeWithText("Centre of area", substring = true).assertDoesNotExist()
+        composeTestRule
+            .onNodeWithTag("${MapScreenTestTags.SUGGESTION_PREFIX}_0")
+            .assertTextEquals("38E95")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
     }
 
     @Test
@@ -684,8 +691,10 @@ class MapScreenTests {
         composeTestRule.onNodeWithTag("${MapScreenTestTags.RADIO_OPTION_PREFIX}_0").performScrollTo().performClick()
         composeTestRule.onNodeWithTag(MapScreenTestTags.AUTOCOMPLETE_FIELD).performScrollTo().performTextInput("38E9")
 
-        composeTestRule.onNodeWithText("38E95").assertIsDisplayed()
-        composeTestRule.onNodeWithText("ICES rectangle Test area, centre 55.00°N, 0.00°E").assertDoesNotExist()
+        composeTestRule
+            .onNodeWithTag("${MapScreenTestTags.SUGGESTION_PREFIX}_0")
+            .assertTextEquals("38E95")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
     }
 
     // --- Defensive fallback -----------------------------------------------------------------------------

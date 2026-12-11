@@ -183,6 +183,10 @@ MapData: land=7 (skipped 0), subrects=3465 (skipped 0, reprojected-coords=17325,
 
 ## Update (CRAR Track B: coordinates and ICES rectangle display)
 
+> **Amended (CRAR-445):** the suggestion secondary line, "Centre of area" text and its live region are no longer
+> displayed; suggestions show only the code. Centre coordinates are still persisted. See ADR-0017 (approval: to be
+> confirmed by product owner).
+
 `StatisticalSubRectangle` now carries the generated dataset's `centroidLatitude`/`centroidLongitude`/
 `icesRectangleName` (via `MapSupport.toStatisticalSubRectangle`), so the "Other" autocomplete search
 (screen 3) shows each suggestion's ICES rectangle and centre coordinates (FR5), displays the matched code's

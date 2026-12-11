@@ -2,9 +2,13 @@
 
 package uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.map
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -456,10 +460,10 @@ class MapScreenTest {
             .assertIsDisplayed()
     }
 
-    // --- Autocomplete suggestions -------------------------------------
+    // --- Autocomplete suggestions -------------------------------------------------------------------
 
     @Test
-    fun autocompleteScreenShowsOnlyTheCodeInSuggestionsAndNoCentreOfAreaForAMatchedCode() {
+    fun autocompleteScreenSuggestionRowTextIsExactlyTheCodeForPartialAndExactInput() {
         composeTestRule.setContent {
             WizardTestTheme {
                 MapScreen(
@@ -476,11 +480,17 @@ class MapScreenTest {
         composeTestRule.onNodeWithTag(MapScreenTestTags.AUTOCOMPLETE_FIELD).performScrollTo().performTextInput("38E9")
 
         // Suggestions render inline below the field, so on-device they can sit under the IME/fold.
-        composeTestRule.onNodeWithText("38E95").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithText("ICES rectangle Test area, centre 55.00°N, 0.00°E").assertDoesNotExist()
+        composeTestRule
+            .onNodeWithTag("${MapScreenTestTags.SUGGESTION_PREFIX}_0")
+            .performScrollTo()
+            .assertTextEquals("38E95")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
 
         composeTestRule.onNodeWithTag(MapScreenTestTags.AUTOCOMPLETE_FIELD).performTextReplacement("38E95")
-        composeTestRule.onNodeWithText("Centre of area", substring = true).assertDoesNotExist()
+        composeTestRule
+            .onNodeWithTag("${MapScreenTestTags.SUGGESTION_PREFIX}_0")
+            .assertTextEquals("38E95")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
     }
 
     // --- Defensive fallback -----------------------------------------------------------------------------
