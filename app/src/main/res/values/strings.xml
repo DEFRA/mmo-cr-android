@@ -366,4 +366,12 @@
     <string name="submission_failed_body_not_authorised">You do not have permission to submit a catch record for this vessel. Contact your administrator for help.</string>
     <string name="submission_failed_body_rejected">There is a problem with the information in your catch record. Check your answers, then try again.</string>
     <string name="submission_failed_body_too_large">Your catch record is too large to send. Contact support for help.</string>
+    <string name="submission_notification_single_title">Catch Records - Record Submitted</string>
+    <string name="submission_notification_single_body">Your catch record has been submitted.</string>
+    <string name="submission_notification_multiple_title">Catch Records - Records Submitted</string>
+    <string name="submission_notification_multiple_body">Your catch records have been submitted.</string>
+    <string name="notification_channel_submissions_name">Catch record submissions</string>
+    <string name="notification_channel_submissions_description">Tells you when a catch record saved on this device has been sent.</string>
+    <string name="notification_permission_rationale">Turn on notifications to be told when your catch record has been sent.</string>
+    <string name="notification_permission_action">Turn on notifications</string>
 </resources>

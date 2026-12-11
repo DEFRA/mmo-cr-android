@@ -22,10 +22,14 @@ import uk.gov.defra.mmocatchrecord.core.security.OfflineGracePolicy
 import uk.gov.defra.mmocatchrecord.core.security.ReentryDecision
 import uk.gov.defra.mmocatchrecord.core.security.SessionStore
 import uk.gov.defra.mmocatchrecord.core.security.SessionWriteException
+import uk.gov.defra.mmocatchrecord.core.session.CurrentUserProvider
+import uk.gov.defra.mmocatchrecord.core.session.StubCurrentUserProvider
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordPullScheduler
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.DownloadedRecordsCleaner
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.NoOpCatchRecordPullScheduler
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.PendingSyncReconciler
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.OwedSubmissionNotificationClearer
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.SubmissionNotificationCanceller
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.ReferenceDataRefreshScheduler
 import uk.gov.defra.mmocatchrecord.feature.signin.domain.SessionRefreshResult
 import uk.gov.defra.mmocatchrecord.feature.signin.domain.SessionRefresher
@@ -96,6 +100,9 @@ class SessionCoordinator
         private val pullScheduler: CatchRecordPullScheduler = NoOpCatchRecordPullScheduler,
         private val downloadedRecordsCleaner: DownloadedRecordsCleaner = DownloadedRecordsCleaner {},
         private val pendingSyncReconciler: PendingSyncReconciler = PendingSyncReconciler {},
+        private val notificationCanceller: SubmissionNotificationCanceller = SubmissionNotificationCanceller {},
+        private val owedNotificationClearer: OwedSubmissionNotificationClearer = OwedSubmissionNotificationClearer {},
+        private val currentUserProvider: CurrentUserProvider = StubCurrentUserProvider(),
         private val offlineGracePolicy: OfflineGracePolicy = OfflineGracePolicy(),
         private val connectivityObserver: ConnectivityObserver = NeverOnlineConnectivityObserver,
         private val sessionRefresher: SessionRefresher = SessionRefresher { SessionRefreshResult.TRANSIENT },
@@ -189,10 +196,26 @@ class SessionCoordinator
             }
         }
 
-        private suspend fun cancelPullAndClearDownloadedRecordsSafely() {
+        // Deliberately broad: failing to identify the owner must never block sign-out.
+        @Suppress("TooGenericExceptionCaught")
+        private suspend fun currentOwnerKeySafely(): String? =
+            try {
+                currentUserProvider.currentOwnerKey()
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                Timber.w("SessionCoordinator: could not read owner key (%s)", error::class.simpleName)
+                null
+            }
+
+        private suspend fun runSignOutCleanupSafely(ownerKey: String?) {
             lastPullScheduledAtMillis = null
             runSignOutStepSafely("cancel record pull") { pullScheduler.cancelAll() }
             runSignOutStepSafely("clear downloaded records") { downloadedRecordsCleaner.clear() }
+            runSignOutStepSafely("cancel submission notification") { notificationCanceller.cancelSuccessNotification() }
+            if (ownerKey != null) {
+                runSignOutStepSafely("clear owed flags") { owedNotificationClearer.clearOwedFor(ownerKey) }
+            }
         }
 
         // Deliberately broad: a step failure is logged and never fails sign-in or sign-out.
@@ -241,17 +264,19 @@ class SessionCoordinator
 
         /** Signs out of MSAL then ends the local session; the caller holds [sessionMutex]. */
         private suspend fun signOutAndEndSession() {
+            // Read the owner before MSAL sign-out drops the cached account.
+            val ownerKey = currentOwnerKeySafely()
             // User intent to sign out always wins locally; a failed MSAL clear is logged, never fails open.
             if (!signOutRepository.signOut()) {
                 Timber.w("SessionCoordinator: native-auth sign-out failed; clearing app session anyway")
             }
-            endSessionLocally()
+            endSessionLocally(ownerKey)
         }
 
         /** Ends the local session (sign-out or rejected refresh); drafts and queued submissions are untouched. */
-        private suspend fun endSessionLocally() {
+        private suspend fun endSessionLocally(ownerKey: String?) {
             sessionGeneration.incrementAndGet()
-            cancelPullAndClearDownloadedRecordsSafely()
+            runSignOutCleanupSafely(ownerKey)
             try {
                 sessionStore.clear()
             } catch (error: SessionWriteException) {
