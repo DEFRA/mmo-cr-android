@@ -76,10 +76,14 @@ This is a **small team practising trunk-based development**. The model is delibe
   [`version.properties`](../../version.properties), the single source read by Gradle, the shell scripts and
   Fastlane (`CrRelease::Version`). Every non-Dependabot PR must raise `VERSION_CODE` (it never resets) and
   must not lower `VERSION_NAME`; `check-version-bump.sh` enforces this.
-- **`N` is 1..9999.** The versionCode actually **uploaded** is `channel × 10 000 + N` (ADR 0022): channel 2
-  for internal tracks, 1 for closed tracks (the Dev app uses 1). Example for N = 15: dev 10015, test 20015,
-  perf-test 10015, ext-test 20015, pre-prod 10015; `production` promotes pre-prod's code. Within one app the
-  internal channel is always higher than the closed one.
+- **`N` is 1..9999.** The versionCode actually **uploaded** is `channel × 1 000 000 + N × 100 + R` (ADR 0022,
+  amended by ADR 0032): channel 2 for internal tracks, 1 for closed tracks (the Dev app uses 1), and **R** is
+  the config revision (0..99). Example for N = 15, R = 0: dev 1001500, test 2001500, perf-test 1001500,
+  ext-test 2001500, pre-prod 1001500; `production` promotes pre-prod's code. Within one app the internal
+  channel is always higher than the closed one.
+  - **R** is resolved once per run in the `compile` job (`resolve-config-revision.sh`). It is the count of
+    earlier release runs on the same tag, so a configuration-only release is a new run on the existing tag.
+    The optional `config_revision` input overrides R for recovery only.
   - Gradle compiles the base bundle with `versionCode = N`; it is never uploaded. The repackaging step
     rewrites it per environment (ADR 0023), so app code must **never** read `BuildConfig.VERSION_CODE` or
     `BuildConfig.APPLICATION_ID` (a unit test guards this).
@@ -319,7 +323,7 @@ Record at least these as ADRs under `docs/adr/`:
 - [ ] Workflow YAML is valid, least-privilege (`permissions:`), and pins Actions (full commit SHA) + tool versions
 - [ ] Secrets are Environment-scoped per stage, never committed, never logged; workflow inputs never interpolated into `run:`
 - [ ] Trunk-based/tag-driven model preserved — no release branch introduced; tags created on `main` only
-- [ ] Version from `version.properties` (`N` ≤ 9999); uploaded code = `channel × 10 000 + N`; no Play API query to choose a version; `GIT_COMMIT_SHA` is traceability only
+- [ ] Version from `version.properties` (`N` ≤ 9999); uploaded code = `channel × 1 000 000 + N × 100 + R` (R = config revision, ADR 0032); no Play API query to choose a version; `GIT_COMMIT_SHA` is traceability only
 - [ ] The gated Environments (`test`, `perf-test`, `ext-test`, `pre-prod`, `production`) remain gated by required reviewers with self-review prevented (`dev` is ungated); all deploy only from `v*` tags
 - [ ] One compiled base repackaged per environment; `release-tools verify` and the `UPLOAD_CERT_SHA256` check pass; app code does not use `BuildConfig.APPLICATION_ID` / `VERSION_CODE`
 - [ ] Non-internal Play commits use `ERROR_IF_IN_REVIEW`; `production` promotes the `pre-prod` code and never uploads
