@@ -28,7 +28,7 @@ governing standards and ADRs 0022/0023 for the design.
                     N = VERSION_CODE in version.properties (1..9999); no Play API query
                     GIT_COMMIT_SHA = read-only BuildConfig metadata (traceability only)
 
-4. Release        Android Release (workflow_dispatch on the tag; inputs dev / test / prod, distribution manual|play)
+4. Release        Android Release (workflow_dispatch on the tag; inputs dev / test / prod, distribution manual|play, config_revision)
                   [compile — no gate] one unsigned, config-free base bundle, repackaged per environment
 
 5. Dev / Test     [env: dev — no gate]   Dev app  · internal    (code 1·10⁶+N·100+R)

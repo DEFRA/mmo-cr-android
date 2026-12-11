@@ -87,7 +87,8 @@ restate or fork it. Your primary standards reference is
 > verify), configuration from `CR_APP_CFG_*` Environment variables. **Versioning:** `version.properties`
 > `VERSION_CODE` = build number N (1..9999), uploaded code = `channel × 1 000 000 + N × 100 + R` (R = config revision, ADR 0032) (internal 2, closed 1),
 > tag `v<VERSION_NAME>-BUILD_<N>` created on `main` by `android-ci.yml`. `android-release.yml` is a
-> `workflow_dispatch` on a tag (inputs `dev` / `test` / `prod`, `distribution` manual|play); lanes
+> `workflow_dispatch` on a tag (inputs `dev` / `test` / `prod`, `distribution` manual|play, optional
+> `config_revision`; a new run on a tag is a config revision, ADR 0032, confirmed 2026-12-10); lanes
 > `compile_release`, `release_environment`, `promote_production`; `production` promotes the `pre-prod`
 > versionCode and never uploads; Publish changes is a manual Play Console click. **Signing:** Play App
 > Signing + upload keys (non-prod key for dev/test/perf-test, Prod key for ext-test/pre-prod;

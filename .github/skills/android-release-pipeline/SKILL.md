@@ -86,18 +86,22 @@ run the scan in `android-ci.yml`. The SonarCloud quality gate is the coverage/qu
 it as a required check on `main`.
 
 ### 4. Release workflow — `.github/workflows/android-release.yml`
-- Trigger: `workflow_dispatch` on a `v*` tag with boolean inputs `dev`, `test`, `prod` (default true) and
-  `distribution` (`manual` | `play`, default `play`). `permissions: contents: read`; `concurrency` with
+- Trigger: `workflow_dispatch` on a `v*` tag with boolean inputs `dev`, `test`, `prod` (default true),
+  `distribution` (`manual` | `play`, default `play`) and optional `config_revision` (empty = automatic,
+  ADR 0032). `permissions: contents: read` (plus `actions: read` on `compile` only); `concurrency` with
   `cancel-in-progress: false`.
 - Jobs: `compile` (no Environment) → `dev` → `test` → `perf-test` → `ext-test` → `pre-prod` → `production`.
   Each Environment job runs only if `compile` succeeded, its input is true and the previous job succeeded or
   was skipped; `perf-test` needs `test` = success, `pre-prod` needs `ext-test` = success, `production` needs
   `pre-prod` = success. There is **no go-live job** (Publish changes is a manual Play Console click).
-  - `compile`: validate the tag, `bundle exec fastlane compile_release` (one unsigned, config-free
+  - `compile`: validate the tag, resolve the config revision R (`resolve-config-revision.sh`, job output
+    `config_revision`), `bundle exec fastlane compile_release` (one unsigned, config-free
     `bundleRelease` + the `release-tools` CLI), upload the `release-base` artifact (35 days).
   - Environment jobs: download `release-base`, `bundle exec fastlane release_environment env:… distribution:…`
+    with `CONFIG_REVISION` from `compile`
     (repackage → sign → check `UPLOAD_CERT_SHA256` → `release-tools verify` → upload, or keep the AAB as a
-    7-day artifact in `manual` mode), then `cleanup-signing-assets.sh` with `if: always()`.
+    7-day artifact in `manual` mode), then `cleanup-signing-assets.sh` with `if: always()`. A stage already
+    on Play is skipped with a `::warning` and **⚠️ SKIPPED** in the summary.
   - `production`: `bundle exec fastlane promote_production distribution:…` — promotes the versionCode already
     on `pre-prod`; never uploads.
 - Version from `version.properties`: N = `VERSION_CODE` (≤ 9999), uploaded code = `channel × 1 000 000 + N × 100 + R` (R = config revision, ADR 0032),
