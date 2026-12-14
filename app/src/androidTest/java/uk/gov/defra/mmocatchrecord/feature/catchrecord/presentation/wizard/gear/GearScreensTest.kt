@@ -164,7 +164,7 @@ class GearScreensTest {
     }
 
     @Test
-    fun gearSearchScreenShowsWhatGearDidYouUseHeadingWhenDraftHasNoGearYet() {
+    fun gearSearchScreenShowsEnterGearHeadingWhenDraftHasNoGearYet() {
         val draft = sampleDraft(emptyList())
         val state = CatchRecordFlowViewState(status = UiStatus.Content(draft), gearTypes = gearTypes)
         composeTestRule.setContent {
@@ -173,11 +173,11 @@ class GearScreensTest {
             }
         }
 
-        composeTestRule.onNodeWithText("What gear did you use?").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Enter the gear you want to add to your list").assertIsDisplayed()
     }
 
     @Test
-    fun gearSearchScreenShowsAddGearToYourListHeadingWhenAddingAnotherGear() {
+    fun gearSearchScreenShowsEnterGearHeadingWhenAddingAnotherGear() {
         val draft = sampleDraft(listOf(gearUseSeineNets))
         val state = CatchRecordFlowViewState(status = UiStatus.Content(draft), gearTypes = gearTypes)
         composeTestRule.setContent {
@@ -186,7 +186,7 @@ class GearScreensTest {
             }
         }
 
-        composeTestRule.onNodeWithText("Add gear to your list").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Enter the gear you want to add to your list").assertIsDisplayed()
     }
 
     @Test

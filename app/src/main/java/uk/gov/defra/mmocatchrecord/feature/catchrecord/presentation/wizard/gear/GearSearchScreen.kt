@@ -49,15 +49,7 @@ object GearSearchScreenTestTags {
     const val ERROR_MESSAGE = "gear_search_error_message"
 }
 
-/**
- * "What gear did you use?" — reuses the exact same accessible autocomplete pattern as port search. The
- * heading varies by entry context (mirroring the ports first-time-vs-repeat pattern): the first gear added
- * to a trip sees "What gear did you use?", while every subsequent "Add another gear" loop back into this
- * same screen sees "Add gear to your list" (confirmed screenshot) — derived from whether the draft already
- * has any [uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.GearUse]s, not from separate
- * ViewModel state, since re-entering this screen is a pure navigation loop (see [GearSummaryScreen]'s
- * "Add another gear" action).
- */
+/** "Enter the gear you want to add to your list" - same title on first entry and every "Add another gear" loop. */
 @Suppress("FunctionNaming")
 @Composable
 fun GearSearchScreen(
@@ -88,16 +80,9 @@ internal fun GearSearchScreen(
     modifier: Modifier = Modifier,
     onRetry: () -> Unit = {},
 ) {
-    val isFirstGear =
-        (state.status as? UiStatus.Content<CatchRecordDraft>)?.value?.gearUses?.isEmpty() ?: true
     CatchRecordWizardScaffold(
         screenTestTag = GearSearchScreenTestTags.SCREEN,
-        title =
-            if (isFirstGear) {
-                stringResource(R.string.gear_search_title)
-            } else {
-                stringResource(R.string.gear_search_title_add_another)
-            },
+        title = stringResource(R.string.gear_search_title),
         onBack = onBack,
         modifier = modifier,
         referenceNumber = state.catchRecordReference,
