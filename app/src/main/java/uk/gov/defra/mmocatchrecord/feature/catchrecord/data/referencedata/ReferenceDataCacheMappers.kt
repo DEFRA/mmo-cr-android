@@ -44,7 +44,11 @@ internal fun List<ReferenceDataGearEntity>.toDomainGearTypes(
         GearType(
             id = gear.id,
             name = gear.name,
-            measurementFields = measurementsByGearId[gear.id].orEmpty().filterNot { it.label.isTimesShotLabel() }.map { it.toDomain() },
+            measurementFields =
+                measurementsByGearId[gear.id]
+                    .orEmpty()
+                    .filterNot { it.label.isTimesShotLabel() }
+                    .map { it.toDomain() },
             code = gear.code,
         )
     }
