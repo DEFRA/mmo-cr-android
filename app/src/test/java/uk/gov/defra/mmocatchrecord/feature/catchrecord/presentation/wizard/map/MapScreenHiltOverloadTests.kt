@@ -205,7 +205,6 @@ class MapScreenHiltOverloadTests {
         composeTestRule.onNodeWithTag(MapScreenTestTags.MAP).performTouchInput { click() }
         // Robolectric only runs Compose's Canvas draw phase on captureToImage() — see MapCanvasTests.
         composeTestRule.onNodeWithTag(MapScreenTestTags.MAP).captureToImage()
-        composeTestRule.onNodeWithTag(MapScreenTestTags.GRID_SAVE_ACTION).performScrollTo().performClick()
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             draftRepository
@@ -235,7 +234,6 @@ class MapScreenHiltOverloadTests {
 
         composeTestRule.onNodeWithTag(MapScreenTestTags.MAP).performTouchInput { click() }
         composeTestRule.onNodeWithTag(MapScreenTestTags.MAP).captureToImage()
-        composeTestRule.onNodeWithTag(MapScreenTestTags.GRID_SAVE_ACTION).performScrollTo().performClick()
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) { navigatedStep == WizardStep.CheckYourAnswers }
         assertEquals(WizardStep.CheckYourAnswers, navigatedStep)

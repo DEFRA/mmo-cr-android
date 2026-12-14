@@ -99,9 +99,7 @@ object MapScreenTestTags {
     const val MAP_ERROR = "gear_stat_rectangle_map_error"
     const val MAP_SELECTED_TEXT = "gear_stat_rectangle_map_selected_text"
     const val GRID_OTHER_ACTION = "gear_stat_rectangle_grid_other_action"
-    const val GRID_SAVE_ACTION = "gear_stat_rectangle_grid_save_action"
     const val RADIO_OPTION_PREFIX = "gear_stat_rectangle_radio_option"
-    const val RADIO_SAVE_ACTION = "gear_stat_rectangle_radio_save_action"
     const val AUTOCOMPLETE_FIELD = "gear_stat_rectangle_autocomplete_field"
     const val LIVE_REGION = "gear_stat_rectangle_live_region"
     const val SUGGESTION_PREFIX = "gear_stat_rectangle_suggestion"
@@ -257,10 +255,7 @@ fun MapScreenContent(
 
 /**
  * Screen 1: the real offline fisheries map (see [MapCanvas]) — replaces the previous schematic
- * [uk.gov.defra.mmocatchrecord.common.design.GdsStatisticalRectangleGrid]. The confirmed screenshots show no explicit "Save and continue" button here
- * (just "tap to select" + an "Other" link) — a Save action is added anyway as a deliberate, flagged
- * deviation: auto-navigating on tap is a poor pattern for screen-reader/switch-access users, and every
- * other selection screen in this wizard requires an explicit confirmation action.
+ * [uk.gov.defra.mmocatchrecord.common.design.GdsStatisticalRectangleGrid]. Tapping an area submits it immediately (no "Save and continue" button), per the confirmed design.
  */
 @Suppress("FunctionNaming")
 @Composable
@@ -275,7 +270,6 @@ private fun MapGridContent(
 ) {
     var selectedCode by
         rememberSaveable(gearUse.id) { mutableStateOf(gearUse.statisticalSubRectangleCode) }
-    var showError by rememberSaveable(gearUse.id) { mutableStateOf(false) }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
         Text(
@@ -290,14 +284,6 @@ private fun MapGridContent(
             text = stringResource(R.string.gear_stat_rectangle_body_other_hint),
             style = MaterialTheme.typography.bodyLarge,
         )
-        if (showError) {
-            Text(
-                text = stringResource(R.string.gear_stat_rectangle_error_area_required),
-                color = MmoColors.ErrorRed,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.testTag(MapScreenTestTags.ERROR_MESSAGE),
-            )
-        }
         when (mapDataState.mapStatus) {
             UiStatus.Idle, UiStatus.Loading -> WizardLoadingState()
             is UiStatus.Error ->
@@ -326,7 +312,7 @@ private fun MapGridContent(
                         selection =
                             MapSelectionState(selectedCode) {
                                 selectedCode = it
-                                showError = false
+                                it?.let(onSubmit)
                             },
                         modifier = Modifier.fillMaxWidth(),
                         onChooseFromListRequested = onOtherSelected,
@@ -364,18 +350,6 @@ private fun MapGridContent(
                         .testTag(MapScreenTestTags.GRID_OTHER_ACTION),
             )
         }
-        PrimaryActionButton(
-            text = stringResource(R.string.save_and_continue),
-            onClick = {
-                val code = selectedCode
-                if (code == null) {
-                    showError = true
-                } else {
-                    onSubmit(code)
-                }
-            },
-            modifier = Modifier.testTag(MapScreenTestTags.GRID_SAVE_ACTION),
-        )
     }
 }
 
@@ -395,7 +369,6 @@ private fun MapRadioListContent(
 ) {
     var selectedOptionId by
         rememberSaveable(gearUse.id) { mutableStateOf(gearUse.statisticalSubRectangleCode) }
-    var showError by rememberSaveable(gearUse.id) { mutableStateOf(false) }
     val options =
         remember(nearbyRectangles) {
             nearbyRectangles.map { GdsRadioOption(it.code, it.code) } +
@@ -411,37 +384,15 @@ private fun MapRadioListContent(
             text = stringResource(R.string.gear_stat_rectangle_body_select_other),
             style = MaterialTheme.typography.bodyLarge,
         )
-        if (showError) {
-            Text(
-                text = stringResource(R.string.gear_stat_rectangle_error_area_required),
-                color = MmoColors.ErrorRed,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.testTag(MapScreenTestTags.ERROR_MESSAGE),
-            )
-        }
         val otherLabel = stringResource(R.string.gear_stat_rectangle_other_option)
         GdsRadioGroup(
             options = options.map { if (it.id == OTHER_OPTION_ID) it.copy(label = otherLabel) else it },
             selectedOptionId = selectedOptionId,
             onOptionSelected = {
                 selectedOptionId = it
-                showError = false
-                if (it == OTHER_OPTION_ID) {
-                    onOtherSelected()
-                }
+                if (it == OTHER_OPTION_ID) onOtherSelected() else it?.let(onSubmit)
             },
             optionTestTagPrefix = MapScreenTestTags.RADIO_OPTION_PREFIX,
-        )
-        PrimaryActionButton(
-            text = stringResource(R.string.save_and_continue),
-            onClick = {
-                when (val id = selectedOptionId) {
-                    null -> showError = true
-                    OTHER_OPTION_ID -> onOtherSelected()
-                    else -> onSubmit(id)
-                }
-            },
-            modifier = Modifier.testTag(MapScreenTestTags.RADIO_SAVE_ACTION),
         )
     }
 }
