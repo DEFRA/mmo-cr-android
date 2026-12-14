@@ -111,7 +111,7 @@ private fun RemoveSpeciesScreen(
                 )
             is UiStatus.Content ->
                 if (draft == null || gearUse == null) {
-                    // Defensive only — see the equivalent branch in GearSpeciesChecklistScreen.
+                    // Defensive only â€” see the equivalent branch in GearSpeciesChecklistScreen.
                     WizardErrorState(
                         stringResource(R.string.remove_species_title_fallback),
                         RemoveSpeciesScreenTestTags.ERROR_MESSAGE,
@@ -168,7 +168,7 @@ fun RemoveSpeciesScreenContent(
             optionTestTagPrefix = RemoveSpeciesScreenTestTags.CHECKBOX_PREFIX,
         )
         PrimaryActionButton(
-            text = stringResource(R.string.delete_action),
+            text = stringResource(R.string.remove_species_continue_action),
             onClick = {
                 if (checkedIds.isEmpty()) {
                     showError = true
