@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -423,7 +424,7 @@ class MapScreenTest {
     }
 
     @Test
-    fun autocompleteScreenWithBlankInputShowsRequiredErrorSummary() {
+    fun autocompleteScreenWithBlankInputShowsRequiredError() {
         composeTestRule.setContent {
             WizardTestTheme {
                 MapScreen(state = stateWith(pendingGearUse()), onSubmit = {}, onBack = {})
@@ -435,14 +436,14 @@ class MapScreenTest {
 
         composeTestRule.onNodeWithTag(MapScreenTestTags.AUTOCOMPLETE_SAVE_ACTION).performClick()
 
-        composeTestRule.onNodeWithTag(MapScreenTestTags.ERROR_SUMMARY).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(MapScreenTestTags.ERROR_SUMMARY).assertIsDisplayed().assertHasNoClickAction()
         composeTestRule
             .onNodeWithText("Select the statistical subrectangle where the majority of your catch was caught")
             .assertIsDisplayed()
     }
 
     @Test
-    fun autocompleteScreenWithIncorrectlyFormattedInputShowsFormatErrorSummary() {
+    fun autocompleteScreenWithIncorrectlyFormattedInputShowsFormatError() {
         composeTestRule.setContent {
             WizardTestTheme {
                 MapScreen(state = stateWith(pendingGearUse()), onSubmit = {}, onBack = {})
@@ -458,6 +459,8 @@ class MapScreenTest {
         composeTestRule
             .onNodeWithText("Enter a statistical sub area in the correct format, for example 38E84")
             .assertIsDisplayed()
+            .assertHasNoClickAction()
+        composeTestRule.onNodeWithTag(MapScreenTestTags.ERROR_SUMMARY).assertIsDisplayed()
     }
 
     // --- Autocomplete suggestions -------------------------------------------------------------------

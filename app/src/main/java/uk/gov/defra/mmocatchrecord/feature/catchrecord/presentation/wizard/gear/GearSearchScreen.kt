@@ -4,8 +4,6 @@ package uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.gear
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,7 +19,7 @@ import uk.gov.defra.mmocatchrecord.R
 import uk.gov.defra.mmocatchrecord.common.design.AppLanguageProvider
 import uk.gov.defra.mmocatchrecord.common.design.GdsAutocompleteField
 import uk.gov.defra.mmocatchrecord.common.design.GdsAutocompleteOption
-import uk.gov.defra.mmocatchrecord.common.design.MmoColors
+import uk.gov.defra.mmocatchrecord.common.design.GdsErrorMessage
 import uk.gov.defra.mmocatchrecord.common.design.MmoTheme
 import uk.gov.defra.mmocatchrecord.common.design.PrimaryActionButton
 import uk.gov.defra.mmocatchrecord.common.design.Spacing
@@ -144,10 +142,8 @@ fun GearSearchScreenContent(
             noMatchesText = stringResource(R.string.gear_search_no_matches_found),
         )
         if (showError) {
-            Text(
+            GdsErrorMessage(
                 text = stringResource(R.string.gear_selection_error),
-                color = MmoColors.ErrorRed,
-                style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.testTag(GearSearchScreenTestTags.ERROR_MESSAGE),
             )
         }

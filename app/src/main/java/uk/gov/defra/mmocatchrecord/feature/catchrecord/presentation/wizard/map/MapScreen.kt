@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,7 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -51,8 +51,6 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.CatchRecordFlowViewState
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.CatchRecordWizardScaffold
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardErrorState
-import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardErrorSummary
-import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardErrorSummaryItem
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardLoadingState
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardStep
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.catchRecordReference
@@ -449,10 +447,7 @@ private fun MapRadioListContent(
 }
 
 /**
- * Screen 3: free-text search over the full/global rectangle code list. Unlike the grid/radio-list, this
- * validates the raw typed text against [MapRectangleFormatValidator] (required + format, plus existence
- * when [validateExistence] is true — FR8) via [WizardErrorSummary] — matching
- * [uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.gear.GearMeasurementScreenContent]'s pattern for free-text/numeric input.
+ * Screen 3: free-text rectangle search, validated on save; errors show as red bold text on the field.
  */
 @Suppress("FunctionNaming")
 @Composable
@@ -465,7 +460,6 @@ private fun MapAutocompleteContent(
 ) {
     var searchQuery by rememberSaveable(gearUse.id) { mutableStateOf(gearUse.statisticalSubRectangleCode.orEmpty()) }
     var error by remember(gearUse.id) { mutableStateOf<MapRectangleInputError?>(null) }
-    val summaryFocusRequester = remember { FocusRequester() }
     val fieldFocusRequester = remember { FocusRequester() }
     val suggestions =
         remember(
@@ -479,31 +473,14 @@ private fun MapAutocompleteContent(
             if (validateExistence) allRectangles.map { it.code.uppercase() }.toSet() else null
         }
 
+    LaunchedEffect(error) { if (error != null) fieldFocusRequester.requestFocus() }
+
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-        error?.let { currentError ->
-            WizardErrorSummary(
-                title = stringResource(R.string.error_summary_title),
-                items =
-                    listOf(
-                        WizardErrorSummaryItem(
-                            message =
-                                stringResource(
-                                    when (currentError) {
-                                        MapRectangleInputError.Format -> R.string.gear_stat_rectangle_error_format
-                                        MapRectangleInputError.NotFound -> R.string.gear_stat_rectangle_error_not_found
-                                        MapRectangleInputError.Required ->
-                                            R.string.gear_stat_rectangle_error_subrectangle_required
-                                    },
-                                ),
-                            onClick = { fieldFocusRequester.requestFocus() },
-                        ),
-                    ),
-                focusRequester = summaryFocusRequester,
-                testTag = MapScreenTestTags.ERROR_SUMMARY,
-            )
-        }
         GdsAutocompleteField(
             placeholder = stringResource(R.string.autocomplete_search_placeholder),
+            errorText = error?.let { stringResource(it.messageRes()) },
+            errorTestTag = MapScreenTestTags.ERROR_SUMMARY,
+            focusRequester = fieldFocusRequester,
             value = searchQuery,
             options =
                 suggestions.map {
@@ -525,7 +502,6 @@ private fun MapAutocompleteContent(
             suggestionTestTagPrefix = MapScreenTestTags.SUGGESTION_PREFIX,
             noMatchesTestTag = MapScreenTestTags.NO_MATCHES,
             noMatchesText = stringResource(R.string.gear_stat_rectangle_no_matches_found),
-            modifier = Modifier.focusRequester(fieldFocusRequester),
         )
         PrimaryActionButton(
             text = stringResource(R.string.save_and_continue),
@@ -543,6 +519,13 @@ private fun MapAutocompleteContent(
         )
     }
 }
+
+private fun MapRectangleInputError.messageRes(): Int =
+    when (this) {
+        MapRectangleInputError.Format -> R.string.gear_stat_rectangle_error_format
+        MapRectangleInputError.NotFound -> R.string.gear_stat_rectangle_error_not_found
+        MapRectangleInputError.Required -> R.string.gear_stat_rectangle_error_subrectangle_required
+    }
 
 @Preview(showBackground = true, backgroundColor = 0xFFFFFFFF)
 @Suppress("FunctionNaming")

@@ -1,16 +1,20 @@
 package uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.gear
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.filterToOne
-import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -274,7 +278,7 @@ class GearMeasurementScreenContentFieldLabelsTests {
     }
 
     @Test
-    fun measurementScreenWithMissingRequiredValueShowsErrorSummaryAndDoesNotSubmit() {
+    fun measurementScreenWithMissingRequiredValueShowsInlineErrorAndDoesNotSubmit() {
         var submitted: Map<String, MeasurementValue>? = null
         composeTestRule.setContent {
             MmoTheme {
@@ -283,7 +287,8 @@ class GearMeasurementScreenContentFieldLabelsTests {
         }
 
         composeTestRule.onNodeWithTag(GearMeasurementScreenTestTags.SAVE_ACTION).performClick()
-        composeTestRule.onNodeWithTag(GearMeasurementScreenTestTags.ERROR_SUMMARY).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("${GearMeasurementScreenTestTags.FIELD_ERROR_PREFIX}_0").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("There is a problem").assertCountEquals(0)
         assertNull(submitted)
     }
 
@@ -304,7 +309,7 @@ class GearMeasurementScreenContentFieldLabelsTests {
 
     /** A lone decimal point reaches the Decimal numeric validator only with a synthetic Decimal gear type. */
     @Test
-    fun measurementScreenWithALoneDecimalPointShowsErrorSummaryAndDoesNotSubmit() {
+    fun measurementScreenWithALoneDecimalPointShowsInlineErrorAndDoesNotSubmit() {
         val syntheticDecimalGearType =
             GearType(
                 id = "gear-synthetic-decimal",
@@ -327,23 +332,58 @@ class GearMeasurementScreenContentFieldLabelsTests {
 
         composeTestRule.onNodeWithTag("${GearMeasurementScreenTestTags.FIELD_PREFIX}_0").performTextInput(".")
         composeTestRule.onNodeWithTag(GearMeasurementScreenTestTags.SAVE_ACTION).performClick()
-        composeTestRule.onNodeWithTag(GearMeasurementScreenTestTags.ERROR_SUMMARY).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("${GearMeasurementScreenTestTags.FIELD_ERROR_PREFIX}_0").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("There is a problem").assertCountEquals(0)
         assertNull(submitted)
     }
 
-    /** Clicking an error-summary item's link focuses the corresponding field - covers the summary's
-     *  per-item onClick wiring (fieldFocusRequesters). */
+    /** Each design-specified required message appears inline on its own field, with no error summary. */
     @Test
-    fun clickingAnErrorSummaryItemRequestsFocusOnItsField() {
+    fun requiredErrorsUseTheDesignWordingInlinePerMeasurement() {
+        val expected =
+            mapOf(
+                GearMeasurementFieldKeys.NUMBER_OF_TRAWL_NETS to "Enter the number of beams or trawls",
+                GearMeasurementFieldKeys.NUMBER_OF_RODS_AND_LINES to
+                    "Enter the number of rods and lines used on the trip",
+                GearMeasurementFieldKeys.TOTAL_HOOKS_HAULED to
+                    "Enter the total number of hooks hauled during the trip",
+                GearMeasurementFieldKeys.TOTAL_POTS_OR_TRAPS_HAULED to
+                    "Enter the total number of pots or traps hauled during the trip",
+                GearMeasurementFieldKeys.TOTAL_LENGTH_OF_NETS_HAULED_M to
+                    "Enter the total length of net hauled during the trip, in metres",
+                GearMeasurementFieldKeys.TOTAL_HOOKS_LEFT_IN_WATER to
+                    "Enter the total number of hooks left in the water at the end of the trip",
+                GearMeasurementFieldKeys.TOTAL_POTS_OR_TRAPS_LEFT_IN_WATER to
+                    "Enter the total number of pots or traps left in the water at the end of the trip",
+                GearMeasurementFieldKeys.TOTAL_LENGTH_OF_NETS_LEFT_IN_WATER_M to
+                    "Enter the total length of nets left in the water at the end of the trip, in metres",
+            )
+        val gearType =
+            GearType(
+                id = "gear-all-fields",
+                name = "All fields",
+                measurementFields =
+                    expected.keys.map {
+                        GearMeasurementField(key = it, label = it, type = GearMeasurementFieldType.Integer)
+                    },
+            )
         composeTestRule.setContent {
             MmoTheme {
-                GearMeasurementScreenContent(gearType = seineNetsWithSchema, onSubmit = {})
+                GearMeasurementScreenContent(
+                    gearType = gearType,
+                    onSubmit = {},
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                )
             }
         }
 
-        composeTestRule.onNodeWithTag(GearMeasurementScreenTestTags.SAVE_ACTION).performClick()
-        composeTestRule.onNodeWithTag(GearMeasurementScreenTestTags.ERROR_SUMMARY).assertIsDisplayed()
-        composeTestRule.onAllNodesWithText("Enter Mesh size (mm)").filterToOne(hasClickAction()).performClick()
+        composeTestRule.onNodeWithTag(GearMeasurementScreenTestTags.SAVE_ACTION).performScrollTo().performClick()
+        expected.values.forEachIndexed { index, message ->
+            composeTestRule
+                .onNodeWithTag("${GearMeasurementScreenTestTags.FIELD_ERROR_PREFIX}_$index")
+                .assertTextEquals(message)
+        }
+        composeTestRule.onAllNodesWithText("There is a problem").assertCountEquals(0)
     }
 
     @Test

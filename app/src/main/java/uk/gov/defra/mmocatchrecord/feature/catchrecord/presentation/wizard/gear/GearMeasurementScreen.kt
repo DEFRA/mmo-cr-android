@@ -40,8 +40,6 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.CatchRecordFlowViewState
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.CatchRecordWizardScaffold
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardErrorState
-import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardErrorSummary
-import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardErrorSummaryItem
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardLoadingState
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardStep
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardUnsavedChangesConfig
@@ -49,7 +47,7 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.
 
 object GearMeasurementScreenTestTags {
     const val SCREEN = "gear_measurement_screen"
-    const val ERROR_SUMMARY = "gear_measurement_error_summary"
+    const val FIELD_ERROR_PREFIX = "gear_measurement_field_error"
     const val INSTRUCTION = "gear_measurement_instruction"
     const val FIELD_PREFIX = "gear_measurement_field"
     const val SAVE_ACTION = "gear_measurement_save_action"
@@ -195,8 +193,7 @@ fun GearMeasurementScreenContent(
             mutableStateOf(GearMeasurementSupport.rawValuesFor(gearType, initialMeasurements))
         }
     var errors by remember(gearType.id) { mutableStateOf<Map<String, GearMeasurementFieldError>>(emptyMap()) }
-    var focusSummary by remember { mutableStateOf(false) }
-    val summaryFocusRequester = remember { FocusRequester() }
+    var focusFirstInvalid by remember { mutableStateOf(false) }
     val fieldFocusRequesters =
         remember(gearType.id) { gearType.measurementFields.associate { it.key to FocusRequester() } }
     // BR-XX (ADR 0014, Phase D): recomputes the baseline from the *current* initialMeasurements each time,
@@ -211,29 +208,16 @@ fun GearMeasurementScreenContent(
         }
     LaunchedEffect(isDirty) { onDirtyChanged(isDirty) }
 
-    LaunchedEffect(focusSummary) {
-        if (focusSummary) {
-            summaryFocusRequester.requestFocus()
-            focusSummary = false
+    LaunchedEffect(focusFirstInvalid) {
+        if (focusFirstInvalid) {
+            gearType.measurementFields.firstOrNull { it.key in errors }?.let {
+                fieldFocusRequesters[it.key]?.requestFocus()
+            }
+            focusFirstInvalid = false
         }
     }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-        if (errors.isNotEmpty()) {
-            WizardErrorSummary(
-                title = stringResource(R.string.error_summary_title),
-                items =
-                    gearType.measurementFields.mapNotNull { field ->
-                        val error = errors[field.key] ?: return@mapNotNull null
-                        WizardErrorSummaryItem(
-                            message = gearMeasurementErrorMessage(field, error),
-                            onClick = { fieldFocusRequesters[field.key]?.requestFocus() },
-                        )
-                    },
-                focusRequester = summaryFocusRequester,
-                testTag = GearMeasurementScreenTestTags.ERROR_SUMMARY,
-            )
-        }
         Text(
             text = stringResource(R.string.gear_measurement_whole_number_instruction),
             style = MaterialTheme.typography.bodyMedium,
@@ -257,6 +241,7 @@ fun GearMeasurementScreenContent(
                         GdsNumericFieldKind.Decimal
                     },
                 errorText = errors[field.key]?.let { gearMeasurementErrorMessage(field, it) },
+                errorTestTag = "${GearMeasurementScreenTestTags.FIELD_ERROR_PREFIX}_$index",
                 modifier = Modifier.focusRequester(fieldFocusRequesters.getValue(field.key)),
             )
         }
@@ -269,7 +254,7 @@ fun GearMeasurementScreenContent(
                     onSubmit(result.measurements)
                 } else {
                     errors = result.errors
-                    focusSummary = true
+                    focusFirstInvalid = true
                 }
             },
             modifier = Modifier.testTag(GearMeasurementScreenTestTags.SAVE_ACTION),
@@ -317,10 +302,32 @@ private fun gearMeasurementErrorMessage(
 ): String {
     val label = gearMeasurementFieldLabel(field)
     return when (error) {
-        GearMeasurementFieldError.Required -> stringResource(R.string.gear_measurement_error_required, label)
+        GearMeasurementFieldError.Required ->
+            requiredMessageRes(field.key)?.let { stringResource(it) }
+                ?: stringResource(R.string.gear_measurement_error_required, label)
         GearMeasurementFieldError.Numeric -> stringResource(R.string.gear_measurement_error_numeric, label)
     }
 }
+
+// Per-measurement "required" wording from the design; null falls back to the generic message.
+private fun requiredMessageRes(key: String): Int? =
+    when (key) {
+        GearMeasurementFieldKeys.NUMBER_OF_TRAWL_NETS -> R.string.gear_measurement_error_required_number_of_trawl_nets
+        GearMeasurementFieldKeys.NUMBER_OF_RODS_AND_LINES ->
+            R.string.gear_measurement_error_required_number_of_rods_and_lines
+        GearMeasurementFieldKeys.TOTAL_HOOKS_HAULED -> R.string.gear_measurement_error_required_total_hooks_hauled
+        GearMeasurementFieldKeys.TOTAL_POTS_OR_TRAPS_HAULED ->
+            R.string.gear_measurement_error_required_total_pots_or_traps_hauled
+        GearMeasurementFieldKeys.TOTAL_LENGTH_OF_NETS_HAULED_M ->
+            R.string.gear_measurement_error_required_total_length_of_nets_hauled_m
+        GearMeasurementFieldKeys.TOTAL_HOOKS_LEFT_IN_WATER ->
+            R.string.gear_measurement_error_required_total_hooks_left_in_water
+        GearMeasurementFieldKeys.TOTAL_POTS_OR_TRAPS_LEFT_IN_WATER ->
+            R.string.gear_measurement_error_required_total_pots_or_traps_left_in_water
+        GearMeasurementFieldKeys.TOTAL_LENGTH_OF_NETS_LEFT_IN_WATER_M ->
+            R.string.gear_measurement_error_required_total_length_of_nets_left_in_water_m
+        else -> null
+    }
 
 @Preview(showBackground = true, backgroundColor = 0xFFFFFFFF)
 @Suppress("FunctionNaming")

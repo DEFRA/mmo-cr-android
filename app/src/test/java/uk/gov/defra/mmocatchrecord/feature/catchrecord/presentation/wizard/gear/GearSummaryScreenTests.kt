@@ -54,7 +54,6 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardStep
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardTestTheme
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.nextWizardStepForDraft
-import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.resolveSubmissionStep
 
 /** JVM coverage for gear-summary checklist and Hilt-backed wrapper paths. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -164,6 +163,53 @@ class GearSummaryScreenTests {
         val gearUse = submittedDraft!!.gearUses.single()
         assertTrue(gearUse.confirmedUsedOnTrip)
         assertEquals(3, gearUse.numberOfShots)
+    }
+
+    @Test
+    fun saveWithNoGearTickedShowsTheErrorAndDoesNotSubmit() {
+        var submitted = false
+        composeTestRule.setContent {
+            MmoTheme {
+                GearSummaryScreenContent(
+                    draft = sampleDraft(listOf(gearUseSeineNets)),
+                    gearTypes = gearTypes,
+                    onRemoveGear = {},
+                    onAddAnotherGear = {},
+                    onSubmit = { submitted = true },
+                )
+            }
+        }
+
+        composeTestRule.onAllNodesWithTag(GearSummaryScreenTestTags.NONE_SELECTED_ERROR).assertCountEquals(0)
+        composeTestRule.onNodeWithTag(GearSummaryScreenTestTags.SAVE_ACTION).performClick()
+
+        composeTestRule.onNodeWithTag(GearSummaryScreenTestTags.NONE_SELECTED_ERROR).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Select the gear used on this trip").assertIsDisplayed()
+        assertTrue(!submitted)
+    }
+
+    @Test
+    fun tickingAGearClearsTheNoneSelectedErrorAndSaveThenSubmits() {
+        var submitted = false
+        composeTestRule.setContent {
+            MmoTheme {
+                GearSummaryScreenContent(
+                    draft = sampleDraft(listOf(gearUseSeineNets)),
+                    gearTypes = gearTypes,
+                    onRemoveGear = {},
+                    onAddAnotherGear = {},
+                    onSubmit = { submitted = true },
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag(GearSummaryScreenTestTags.SAVE_ACTION).performClick()
+        composeTestRule.onNodeWithTag(GearSummaryScreenTestTags.NONE_SELECTED_ERROR).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("${GearSummaryScreenTestTags.CHECKBOX_PREFIX}_0").performClick()
+        composeTestRule.onAllNodesWithTag(GearSummaryScreenTestTags.NONE_SELECTED_ERROR).assertCountEquals(0)
+        composeTestRule.onNodeWithTag(GearSummaryScreenTestTags.SAVE_ACTION).performClick()
+
+        assertTrue(submitted)
     }
 
     @Test
@@ -371,7 +417,7 @@ class GearSummaryScreenTests {
         }
 
     @Test
-    fun viewModelBackedScreenWithZeroConfirmedGearNavigatesViaTheSubmissionResolver() =
+    fun viewModelBackedScreenWithNoGearTickedShowsTheErrorAndDoesNotNavigate() =
         runTest {
             val dispatcher = StandardTestDispatcher(testScheduler)
             val repository = FakeCatchRecordDraftRepository(idFactory = { "draft-1" })
@@ -400,10 +446,8 @@ class GearSummaryScreenTests {
             testScheduler.advanceUntilIdle()
             composeTestRule.waitForIdle()
 
-            val draft = (viewModel.state.value.status as UiStatus.Content<CatchRecordDraft>).value
-            assertTrue(draft.gearUses.none { it.confirmedUsedOnTrip })
-            assertEquals(resolveSubmissionStep(draft), navigatedStep)
-            assertEquals(WizardStep.CheckYourAnswers, navigatedStep)
+            composeTestRule.onNodeWithTag(GearSummaryScreenTestTags.NONE_SELECTED_ERROR).assertIsDisplayed()
+            assertEquals(null, navigatedStep)
         }
 
     @Test

@@ -135,7 +135,8 @@
     <string name="phase_three_complete_body">Vessel, trip timing, dates, ports and gear are now saved. Statistical sub-rectangle, species, landing storage and review steps are still out of scope for this phase.</string>
     <string name="gear_search_title">Enter the gear you want to add to your list</string>
     <string name="gear_search_no_matches_found">No matching gear types found</string>
-    <string name="gear_selection_error">Select a gear type or choose one from the list</string>
+    <string name="gear_selection_error">Select the gear you want to add</string>
+    <string name="gear_summary_error_none_selected">Select the gear used on this trip</string>
     <string name="gear_measurement_title">Enter the measurements for %1$s</string>
     <string name="gear_measurement_title_fallback">Enter the measurements for this gear</string>
     <string name="gear_measurement_missing_gear_type">Unable to load this gear\'s measurements. Please go back and select the gear again.</string>
@@ -150,6 +151,14 @@
     <string name="gear_measurement_field_total_length_of_nets_hauled_m">Total length of nets hauled (m)</string>
     <string name="gear_measurement_field_total_length_of_nets_left_in_water_m">Total length of nets left in water (m)</string>
     <string name="gear_measurement_error_required">Enter %1$s</string>
+    <string name="gear_measurement_error_required_number_of_trawl_nets">Enter the number of beams or trawls</string>
+    <string name="gear_measurement_error_required_number_of_rods_and_lines">Enter the number of rods and lines used on the trip</string>
+    <string name="gear_measurement_error_required_total_hooks_hauled">Enter the total number of hooks hauled during the trip</string>
+    <string name="gear_measurement_error_required_total_pots_or_traps_hauled">Enter the total number of pots or traps hauled during the trip</string>
+    <string name="gear_measurement_error_required_total_length_of_nets_hauled_m">Enter the total length of net hauled during the trip, in metres</string>
+    <string name="gear_measurement_error_required_total_hooks_left_in_water">Enter the total number of hooks left in the water at the end of the trip</string>
+    <string name="gear_measurement_error_required_total_pots_or_traps_left_in_water">Enter the total number of pots or traps left in the water at the end of the trip</string>
+    <string name="gear_measurement_error_required_total_length_of_nets_left_in_water_m">Enter the total length of nets left in the water at the end of the trip, in metres</string>
     <string name="gear_measurement_error_numeric">%1$s must be a number</string>
     <string name="gear_summary_title">What gear did you use?</string>
     <string name="gear_summary_instruction">Select all the gears used on your vessel.</string>

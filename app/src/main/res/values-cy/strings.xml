@@ -148,6 +148,7 @@
     <string name="gear_search_title">Rhowch yr offer rydych am ei ychwanegu at eich rhestr</string>
     <string name="gear_search_no_matches_found">Ni chanfuwyd mathau o offer cyfatebol</string>
     <string name="gear_selection_error">Dewiswch fath o offer neu ddewiswch un o\'r rhestr</string>
+    <string name="gear_summary_error_none_selected">Dewiswch yr offer a ddefnyddiwyd ar y daith hon</string>
     <string name="gear_measurement_title">Rhowch y mesuriadau ar gyfer %1$s</string>
     <string name="gear_measurement_title_fallback">Rhowch y mesuriadau ar gyfer yr offer hwn</string>
     <string name="gear_measurement_missing_gear_type">Methu llwytho mesuriadau\'r offer hwn. Ewch yn ôl a dewiswch yr offer eto.</string>
@@ -162,6 +163,14 @@
     <string name="gear_measurement_field_total_length_of_nets_hauled_m">Cyfanswm hyd y rhwydi a dynnwyd (m)</string>
     <string name="gear_measurement_field_total_length_of_nets_left_in_water_m">Cyfanswm hyd y rhwydi a adawyd yn y dŵr (m)</string>
     <string name="gear_measurement_error_required">Rhowch %1$s</string>
+    <string name="gear_measurement_error_required_number_of_trawl_nets">Rhowch nifer y rhwydi llusgo</string>
+    <string name="gear_measurement_error_required_number_of_rods_and_lines">Rhowch nifer y gwiail a\'r llinynnau</string>
+    <string name="gear_measurement_error_required_total_hooks_hauled">Rhowch gyfanswm y bachau a dynnwyd</string>
+    <string name="gear_measurement_error_required_total_pots_or_traps_hauled">Rhowch gyfanswm y potiau neu\'r trapiau a dynnwyd</string>
+    <string name="gear_measurement_error_required_total_length_of_nets_hauled_m">Rhowch gyfanswm hyd y rhwydi a dynnwyd (m)</string>
+    <string name="gear_measurement_error_required_total_hooks_left_in_water">Rhowch gyfanswm y bachau a adawyd yn y dŵr</string>
+    <string name="gear_measurement_error_required_total_pots_or_traps_left_in_water">Rhowch gyfanswm y potiau neu\'r trapiau a adawyd yn y dŵr</string>
+    <string name="gear_measurement_error_required_total_length_of_nets_left_in_water_m">Rhowch gyfanswm hyd y rhwydi a adawyd yn y dŵr (m)</string>
     <string name="gear_measurement_error_numeric">Rhaid i %1$s fod yn rif</string>
     <string name="gear_summary_title">Pa offer wnaethoch chi ei ddefnyddio?</string>
     <string name="gear_summary_instruction">Dewiswch yr holl offer a ddefnyddiwyd ar eich llong.</string>
