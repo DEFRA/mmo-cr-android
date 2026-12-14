@@ -75,3 +75,15 @@ feature — ADR 0003's choice of Room as the persistence layer stands, but its s
   **Update (2026-11-02):** nothing ever referenced it, so the dependency and both version-catalog entries
   were removed under ADR 0019. The AES-GCM pattern described above now lives in the shared
   `core/security/KeystoreAesGcmCipher` and is reused by `DataStoreSessionStore`.
+
+**Update (2026-12-14) - stat-rectangle change keeps species and flags them for review (FR10):**
+changing a gear use's statistical sub-rectangle (non-null A -> non-null B) no longer deletes its species/weight
+rows. `DraftInvalidation.reconcile` keeps them and sets `SpeciesWeightEntry.needsReview = true` (idempotent; not
+set on the first-time selection or an unchanged rectangle; A -> B -> A keeps the flag). Unconfirming a gear or an
+unknown live gear type still clears them. `catch_record_species_weight.needsReview` (v17) persists the flag,
+which is local only and never sent in the submission payload. `DraftSubmissionIssue.SpeciesNeedsReview` blocks
+submission and the sync worker, and `isSpeciesPending` routes the user to the species checklist, where a
+successful Save clears the flag. Trip-level not-landed entries are not flagged (they are pruned only when their
+species is no longer confirmed). The checklist shows a bespoke GOV.UK-style notification banner and a "Needs
+review" tag (icon plus text) with no Figma design: a recorded deviation for Delivery Architecture governance. The
+Welsh strings are English placeholders pending translation and content sign-off.

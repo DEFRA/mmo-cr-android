@@ -203,6 +203,10 @@
     <string name="gear_species_search_no_matches_found">Dim rhywogaethau cyfatebol wedi\'u canfod</string>
     <string name="gear_species_search_error_empty">Nodwch y rhywogaeth rydych am ei hychwanegu</string>
     <string name="gear_species_search_error_no_selection">Dewiswch rywogaeth i\'w hychwanegu</string>
+    <!-- TODO(translation): English text pending human Welsh translation and content sign-off. -->
+    <string name="species_needs_review_banner_title">Check your species and weights</string>
+    <string name="species_needs_review_banner_body">You changed the fishing area for this gear. Check each species and weight is still correct, then select Save and continue.</string>
+    <string name="species_needs_review_tag">Needs review</string>
     <string name="gear_species_checklist_instruction">Dewiswch bob rhywogaeth a ddaliwyd gennych, gyda neu heb gwotâu dal. Yna nodwch bwysau byw amcangyfrifedig. Gellir trosi pwysau glanio yn bwysau byw drwy eu lluosi â ffactor trosi.</string>
     <string name="weight_above_minimum_size_label">Pwysau uwchlaw\'r maint lleiaf a gedwir (kg)</string>
     <string name="add_weight_below_minimum_size_action">Ychwanegu pwysau islaw\'r maint lleiaf a gedwir (kg)</string>

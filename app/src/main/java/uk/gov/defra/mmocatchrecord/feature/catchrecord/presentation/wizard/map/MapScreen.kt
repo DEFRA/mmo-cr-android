@@ -134,6 +134,14 @@ fun MapScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val mapDataState = rememberMapDataUiState()
+    var awaitingEditResult by rememberSaveable { mutableStateOf(false) }
+    // Navigate to the VM-resolved step (checklist if species were flagged, else CYA) once the save lands.
+    LaunchedEffect(awaitingEditResult, state.status) {
+        if (awaitingEditResult && state.status !is UiStatus.Loading) {
+            awaitingEditResult = false
+            if (state.status is UiStatus.Content) onNavigate(state.currentStep)
+        }
+    }
     MapScreen(
         state = state,
         editGearUseId = editGearUseId,
@@ -151,7 +159,8 @@ fun MapScreen(
                         ),
                     )
                 }
-                onNavigate(WizardStep.CheckYourAnswers)
+                awaitingEditResult = newCode != null
+                if (newCode == null) onNavigate(WizardStep.CheckYourAnswers)
             } else {
                 val nextStep = nextWizardStepForDraft(updatedDraft)
                 viewModel.dispatch(CatchRecordFlowEvent.SaveAndContinue(updatedDraft, nextStep))

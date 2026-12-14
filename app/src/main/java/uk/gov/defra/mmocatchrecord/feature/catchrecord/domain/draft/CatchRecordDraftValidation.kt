@@ -20,6 +20,9 @@ enum class DraftSubmissionIssue {
     /** A confirmed-caught species has no [SpeciesWeightEntry.weightAboveMinimumSizeKg] recorded. */
     SpeciesMissingAboveMinimumWeight,
 
+    /** A confirmed gear use has a species entry still flagged [SpeciesWeightEntry.needsReview] (area changed). */
+    SpeciesNeedsReview,
+
     /** [CatchRecordDraft.notLandedStraightAway] has not been answered. */
     NotLandedDecisionUnanswered,
 
@@ -91,6 +94,9 @@ object CatchRecordDraftValidation {
         if (confirmedGearUses.any { it.hasConfirmedSpeciesMissingAboveMinimumWeight() }) {
             issues += DraftSubmissionIssue.SpeciesMissingAboveMinimumWeight
         }
+        if (confirmedGearUses.any { it.hasSpeciesNeedingReview() }) {
+            issues += DraftSubmissionIssue.SpeciesNeedsReview
+        }
         if (draft.notLandedStraightAway == null) {
             issues += DraftSubmissionIssue.NotLandedDecisionUnanswered
         }
@@ -104,3 +110,6 @@ object CatchRecordDraftValidation {
 /** True when a ticked species on this gear use has no "weight above minimum size retained". */
 fun GearUse.hasConfirmedSpeciesMissingAboveMinimumWeight(): Boolean =
     speciesWeights.any { it.confirmedCaught && it.weightAboveMinimumSizeKg == null }
+
+/** True when any species entry on this gear use is flagged for review after a stat-rectangle change. */
+fun GearUse.hasSpeciesNeedingReview(): Boolean = speciesWeights.any { it.needsReview }

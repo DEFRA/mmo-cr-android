@@ -2,8 +2,14 @@
 
 package uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.gear
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,12 +22,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import uk.gov.defra.mmocatchrecord.R
 import uk.gov.defra.mmocatchrecord.common.design.AppLanguageProvider
+import uk.gov.defra.mmocatchrecord.common.design.CustomWarningIcon
 import uk.gov.defra.mmocatchrecord.common.design.GdsCheckboxGroup
 import uk.gov.defra.mmocatchrecord.common.design.GdsLinkAction
 import uk.gov.defra.mmocatchrecord.common.design.GdsNumericField
@@ -30,12 +41,14 @@ import uk.gov.defra.mmocatchrecord.common.design.MmoColors
 import uk.gov.defra.mmocatchrecord.common.design.MmoTheme
 import uk.gov.defra.mmocatchrecord.common.design.PrimaryActionButton
 import uk.gov.defra.mmocatchrecord.common.design.Spacing
+import uk.gov.defra.mmocatchrecord.common.design.govukFocusIndicator
 import uk.gov.defra.mmocatchrecord.core.architecture.UiStatus
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraft
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.DraftStatus
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.GearUse
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.MeasurementValue
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.SpeciesWeightEntry
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.hasSpeciesNeedingReview
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.GearMeasurementFieldKeys
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.GearType
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.Species
@@ -79,6 +92,7 @@ object GearSpeciesChecklistScreenTestTags {
     const val ADD_SPECIES_ACTION = "gear_species_checklist_add_species_action"
     const val REMOVE_SPECIES_ACTION = "gear_species_checklist_remove_species_action"
     const val SAVE_ACTION = "gear_species_checklist_save_action"
+    const val NEEDS_REVIEW_BANNER = "gear_species_checklist_needs_review_banner"
 }
 
 /**
@@ -249,9 +263,17 @@ fun GearSpeciesChecklistScreenContent(
         }
     LaunchedEffect(isDirty) { onDirtyChanged(isDirty) }
 
-    val options = GearSpeciesChecklistSupport.checkboxOptionsFor(gearUse, speciesList)
+    val options =
+        GearSpeciesChecklistSupport.checkboxOptionsFor(
+            gearUse,
+            speciesList,
+            needsReviewTag = stringResource(R.string.species_needs_review_tag),
+        )
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+        if (gearUse.hasSpeciesNeedingReview()) {
+            SpeciesNeedsReviewBanner(requestFocus = errors.isEmpty() && !focusSummary)
+        }
         if (errors.isNotEmpty()) {
             SpeciesChecklistErrorSummary(
                 errors = errors,
@@ -341,6 +363,56 @@ fun GearSpeciesChecklistScreenContent(
             },
             modifier = Modifier.testTag(GearSpeciesChecklistScreenTestTags.SAVE_ACTION),
         )
+    }
+}
+
+/**
+ * Bespoke GOV.UK-style notification banner (no Figma design; see ADR 0006): one merged node. Focus
+ * moves to it once on entry (no live region, to avoid a double announcement) unless [requestFocus] is false.
+ */
+@Suppress("FunctionNaming")
+@Composable
+internal fun SpeciesNeedsReviewBanner(
+    modifier: Modifier = Modifier,
+    requestFocus: Boolean = true,
+) {
+    val focusRequester = remember { FocusRequester() }
+    var hasFocus by remember { mutableStateOf(false) }
+    var focusRequested by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(requestFocus) {
+        if (requestFocus && !focusRequested) {
+            focusRequested = true
+            focusRequester.requestFocus()
+        }
+    }
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .border(width = Spacing.xxs, color = MmoColors.GovBlue)
+                .padding(Spacing.s)
+                .focusRequester(focusRequester)
+                .onFocusChanged { hasFocus = it.isFocused }
+                .then(if (hasFocus) Modifier.govukFocusIndicator() else Modifier)
+                .focusable()
+                .semantics(mergeDescendants = true) {}
+                .testTag(GearSpeciesChecklistScreenTestTags.NEEDS_REVIEW_BANNER),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+    ) {
+        CustomWarningIcon(tint = MmoColors.GovBlue, modifier = Modifier.size(Spacing.l))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Text(
+                text = stringResource(R.string.species_needs_review_banner_title),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = MmoColors.Text,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                text = stringResource(R.string.species_needs_review_banner_body),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MmoColors.Text,
+            )
+        }
     }
 }
 

@@ -309,4 +309,44 @@ class WizardStepTests {
         val options = navOptions { applySubmissionResultNavOptions(WizardStep.CheckYourAnswers) }
         assertNull(options.popUpToRoute)
     }
+
+    @Test
+    fun `a flagged species entry routes back to the species checklist and never to check your answers`() {
+        val flagged = confirmedSpecies("cod").copy(needsReview = true)
+        val theDraft =
+            draft(
+                gearUses =
+                    listOf(
+                        gearUse(
+                            "gear-use-1",
+                            confirmedUsedOnTrip = true,
+                            statisticalSubRectangleCode = "38E95",
+                            speciesWeights = listOf(flagged),
+                        ),
+                    ),
+                notLandedStraightAway = false,
+            )
+
+        assertEquals("gear-use-1", nextGearUsePendingSpecies(theDraft)?.id)
+        assertEquals(WizardStep.GearSpeciesChecklist, nextWizardStepForDraft(theDraft))
+    }
+
+    @Test
+    fun `a reconfirmed species entry no longer blocks check your answers`() {
+        val theDraft =
+            draft(
+                gearUses =
+                    listOf(
+                        gearUse(
+                            "gear-use-1",
+                            confirmedUsedOnTrip = true,
+                            statisticalSubRectangleCode = "38E95",
+                            speciesWeights = listOf(confirmedSpecies("cod")),
+                        ),
+                    ),
+                notLandedStraightAway = false,
+            )
+
+        assertEquals(WizardStep.CheckYourAnswers, nextWizardStepForDraft(theDraft))
+    }
 }

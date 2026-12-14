@@ -227,4 +227,17 @@ class CatchRecordSubmissionPayloadMapperTests {
             Locale.setDefault(originalDefault)
         }
     }
+
+    @Test
+    fun `toReplacePayload never serialises the needsReview flag`() {
+        val flagged =
+            confirmedGearUse().let { gear ->
+                gear.copy(speciesWeights = gear.speciesWeights.map { it.copy(needsReview = true) })
+            }
+
+        val encoded = json.encodeToString(replace(fixtureDraft(gearUses = listOf(flagged))))
+
+        assertEquals(EXPECTED_REPLACE_JSON, encoded)
+        assertEquals(false, encoded.contains("needsReview"))
+    }
 }

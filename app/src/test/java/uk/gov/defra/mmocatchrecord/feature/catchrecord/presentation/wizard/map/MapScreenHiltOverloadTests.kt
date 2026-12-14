@@ -27,6 +27,7 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.GearUse
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.MeasurementValue
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.PortSelection
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.PortSelectionMode
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.SpeciesWeightEntry
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.GearMeasurementFieldKeys
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.CatchRecordFlowEvent
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.CatchRecordFlowViewModel
@@ -222,6 +223,29 @@ class MapScreenHiltOverloadTests {
                 ?.statisticalSubRectangleCode,
         )
         assertTrue("onNavigate must be invoked with the draft's resolved next wizard step", navigatedStep != null)
+    }
+
+    @Test
+    fun editPathChangingAnAlreadySetRectangleWithSpeciesNavigatesToTheSpeciesChecklist() {
+        val gear =
+            pendingGearUse().copy(
+                statisticalSubRectangleCode = "10A1",
+                speciesWeights =
+                    listOf(
+                        SpeciesWeightEntry(id = "sw-1", speciesId = "species-cod", confirmedCaught = true),
+                    ),
+            )
+        val draftRepository = FakeDraftRepository(draftWith(gear))
+        val viewModel = buildViewModel(draftRepository)
+        var navigatedStep: WizardStep? = null
+
+        launchMapScreen(viewModel, editGearUseId = "gear-use-1", onNavigate = { navigatedStep = it })
+
+        composeTestRule.onNodeWithTag(MapScreenTestTags.MAP).performTouchInput { click() }
+        composeTestRule.onNodeWithTag(MapScreenTestTags.MAP).captureToImage()
+
+        composeTestRule.waitUntil(timeoutMillis = 5_000) { navigatedStep != null }
+        assertEquals(WizardStep.GearSpeciesChecklist, navigatedStep)
     }
 
     @Test

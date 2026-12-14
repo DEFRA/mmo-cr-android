@@ -498,4 +498,41 @@ class GearSpeciesChecklistScreenTest {
 
         assertTrue(navigated)
     }
+
+    @Test
+    fun needsReviewBannerAndTagAreShownForAFlaggedSpeciesAndSaveClearsTheFlag() {
+        var submitted: CatchRecordDraft? = null
+        val base = gearUseWithAddedSpecies(listOf(cod.id))
+        val gearUse =
+            base.copy(
+                speciesWeights =
+                    base.speciesWeights.map {
+                        it.copy(confirmedCaught = true, weightAboveMinimumSizeKg = 5.0, needsReview = true)
+                    },
+            )
+        composeTestRule.setContent {
+            MmoTheme {
+                GearSpeciesChecklistScreenContent(
+                    draft = draftWith(gearUse),
+                    gearUse = gearUse,
+                    speciesList = speciesList,
+                    onRemoveSpeciesRequested = {},
+                    onAddAnotherSpecies = {},
+                    onSubmit = { submitted = it },
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag(GearSpeciesChecklistScreenTestTags.NEEDS_REVIEW_BANNER).assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Needs review").onFirst().assertIsDisplayed()
+        composeTestRule.onNodeWithTag(GearSpeciesChecklistScreenTestTags.SAVE_ACTION).performClick()
+
+        assertTrue(
+            submitted
+                ?.gearUses
+                ?.single()
+                ?.speciesWeights
+                ?.none { it.needsReview } == true,
+        )
+    }
 }

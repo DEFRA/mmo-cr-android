@@ -69,3 +69,8 @@ producing two active drafts for the same vessel with no error.
 - `FR10`-style dependent-data invalidation (clearing a gear's stat-rectangle/species when it is unconfirmed or
   its rectangle changes) remains the wizard flow `ViewModel`'s reducer responsibility per ADR 0007 — this ADR
   only concerns schema evolution and the active-draft uniqueness constraint, not invalidation semantics.
+
+**Update (2026-12-14):** `MIGRATION_16_17` adds `catch_record_species_weight.needsReview INTEGER NOT NULL
+DEFAULT 0` (additive, no destructive migration; existing rows are not flagged). Database version is now 17 and
+`schemas/.../17.json` is committed. The "FR10 invalidation is not a schema concern" statement above is unchanged:
+the keep-and-flag semantics are described in ADR 0006.

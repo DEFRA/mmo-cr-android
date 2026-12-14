@@ -189,6 +189,9 @@
     <string name="gear_species_search_no_matches_found">No matching species found</string>
     <string name="gear_species_search_error_empty">Enter the species you want to add</string>
     <string name="gear_species_search_error_no_selection">Select a species to add</string>
+    <string name="species_needs_review_banner_title">Check your species and weights</string>
+    <string name="species_needs_review_banner_body">You changed the fishing area for this gear. Check each species and weight is still correct, then select Save and continue.</string>
+    <string name="species_needs_review_tag">Needs review</string>
     <string name="gear_species_checklist_instruction">Select all the species you caught, with or without catch limits. Then enter estimated live weights. Landed weights can be converted to live weights by multiplying them by a conversion factor.</string>
     <string name="weight_above_minimum_size_label">Weight above minimum size retained (kg)</string>
     <string name="add_weight_below_minimum_size_action">Add weight below minimum size retained (kg)</string>

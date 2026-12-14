@@ -56,6 +56,7 @@ internal object GearSpeciesChecklistSupport {
         val errors: Map<String, SpeciesWeightFieldError>,
     )
 
+    /** Save clears needsReview on all entries; unchecked ones also become unconfirmed (dropped from payload). */
     @Suppress("LongParameterList")
     fun validateChecklist(
         draft: CatchRecordDraft,
@@ -70,11 +71,12 @@ internal object GearSpeciesChecklistSupport {
             gearUse.speciesWeights.map { entry ->
                 val species =
                     speciesList.firstOrNull { it.id == entry.speciesId }?.takeIf { entry.speciesId in checkedIds }
-                        ?: return@map entry
+                        ?: return@map entry.copy(confirmedCaught = false, needsReview = false)
                 val result = validateSpeciesRow(draft, gearUse, species, rawValues, disclosed)
                 validationErrors += result.errors.mapKeys { (kind, _) -> rawValueKey(entry.speciesId, kind) }
                 entry.copy(
                     confirmedCaught = true,
+                    needsReview = false,
                     weightAboveMinimumSizeKg = result.values[SpeciesWeightFieldKind.AboveMinimumSize],
                     weightBelowMinimumSizeKg = result.values[SpeciesWeightFieldKind.BelowMinimumSize],
                     weightLegallyDiscardedKg = result.values[SpeciesWeightFieldKind.LegallyDiscarded],
@@ -122,9 +124,14 @@ internal object GearSpeciesChecklistSupport {
     fun checkboxOptionsFor(
         gearUse: GearUse,
         speciesList: List<Species>,
+        needsReviewTag: String? = null,
     ): List<GdsCheckboxOption> =
         gearUse.speciesWeights.map { entry ->
             val species = speciesList.firstOrNull { it.id == entry.speciesId }
-            GdsCheckboxOption(id = entry.speciesId, label = species?.name ?: entry.speciesId)
+            GdsCheckboxOption(
+                id = entry.speciesId,
+                label = species?.name ?: entry.speciesId,
+                statusTag = needsReviewTag?.takeIf { entry.needsReview },
+            )
         }
 }
