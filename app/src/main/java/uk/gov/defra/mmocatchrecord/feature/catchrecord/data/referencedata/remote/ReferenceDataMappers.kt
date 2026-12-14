@@ -1,5 +1,6 @@
 package uk.gov.defra.mmocatchrecord.feature.catchrecord.data.referencedata.remote
 
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.referencedata.isTimesShotLabel
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.GearMeasurementField
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.GearMeasurementFieldKeys
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.GearMeasurementFieldType
@@ -80,9 +81,6 @@ internal fun GearMeasurementDto.toDomain(): GearMeasurementField =
         id = id,
     )
 
-/** Times-shot is asked per trip on the gear checklist, so the measurements screen must not show it. */
-private fun GearMeasurementDto.isTimesShotOnTrip(): Boolean = label.contains("times gear was shot", ignoreCase = true)
-
 /**
  * Resolves this gear's fields from the *same band response*'s measurement catalogue, required-then-
  * variable; an id absent from [measurementsById] (a different band) is skipped — how banding applies.
@@ -90,6 +88,6 @@ private fun GearMeasurementDto.isTimesShotOnTrip(): Boolean = label.contains("ti
 internal fun GearMobileDto.toDomain(measurementsById: Map<String, GearMeasurementDto>): GearType {
     val orderedIds = requiredMeasurementIds + variableMeasurementIds
     val fields =
-        orderedIds.mapNotNull { measurementsById[it] }.filterNot { it.isTimesShotOnTrip() }.map { it.toDomain() }
+        orderedIds.mapNotNull { measurementsById[it] }.filterNot { it.label.isTimesShotLabel() }.map { it.toDomain() }
     return GearType(id = id, name = name, measurementFields = fields, code = code)
 }
