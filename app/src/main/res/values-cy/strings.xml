@@ -369,7 +369,6 @@
     <string name="pdf_download_action">Lawrlwytho PDF</string>
     <string name="pdf_download_in_progress">Yn lawrlwytho eich PDF</string>
     <string name="pdf_download_saving">Yn cadw eich PDF</string>
-    <string name="pdf_download_saved">Cadwyd y PDF</string>
     <string name="pdf_error_offline">Rydych all-lein. Cysylltwch â\'r rhyngrwyd a rhowch gynnig arall arni.</string>
     <string name="pdf_error_session_expired">Mae eich sesiwn wedi dod i ben. Caewch ac ailagorwch yr ap i fewngofnodi eto, yna lawrlwythwch y PDF.</string>
     <string name="pdf_error_forbidden">Nid oes gennych ganiatâd i lawrlwytho\'r cofnod dalfa hwn.</string>

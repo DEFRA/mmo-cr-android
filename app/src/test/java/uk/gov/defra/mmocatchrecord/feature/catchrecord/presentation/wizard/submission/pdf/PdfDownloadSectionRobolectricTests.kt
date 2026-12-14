@@ -288,14 +288,10 @@ class PdfDownloadSectionRobolectricTests {
     }
 
     @Test
-    fun `saved shows pdf saved with only the download button and no open action`() {
+    fun `saved shows no message, only the download button and no open action`() {
         showContent(PdfDownloadState.Saved(savedUri))
 
-        composeTestRule
-            .onNodeWithTag(
-                PdfDownloadTestTags.STATUS,
-                useUnmergedTree = true,
-            ).assertTextEquals(string(R.string.pdf_download_saved))
+        composeTestRule.onNodeWithTag(PdfDownloadTestTags.STATUS, useUnmergedTree = true).assertDoesNotExist()
         composeTestRule.onNodeWithTag(PdfDownloadTestTags.DOWNLOAD_ACTION).assertIsEnabled()
         composeTestRule.onAllNodes(hasClickAction()).assertCountEquals(1)
     }

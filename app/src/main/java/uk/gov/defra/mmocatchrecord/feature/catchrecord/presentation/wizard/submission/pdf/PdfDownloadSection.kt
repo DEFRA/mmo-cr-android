@@ -94,10 +94,9 @@ fun PdfDownloadContent(
             verticalArrangement = Arrangement.spacedBy(Spacing.s),
         ) {
             when (state) {
-                PdfDownloadState.Idle, is PdfDownloadState.ReadyToSave -> Unit
+                PdfDownloadState.Idle, is PdfDownloadState.ReadyToSave, is PdfDownloadState.Saved -> Unit
                 PdfDownloadState.InProgress -> StatusText(R.string.pdf_download_in_progress)
                 PdfDownloadState.Saving -> StatusText(R.string.pdf_download_saving)
-                is PdfDownloadState.Saved -> StatusText(R.string.pdf_download_saved)
                 is PdfDownloadState.Error ->
                     GdsWarningText(
                         text = stringResource(state.messageRes),

@@ -341,7 +341,6 @@
     <string name="pdf_download_action">Download PDF</string>
     <string name="pdf_download_in_progress">Downloading your PDF</string>
     <string name="pdf_download_saving">Saving your PDF</string>
-    <string name="pdf_download_saved">PDF saved</string>
     <string name="pdf_error_offline">You are offline. Connect to the internet and try again.</string>
     <string name="pdf_error_session_expired">Your session has expired. Close and reopen the app to sign in again, then download the PDF.</string>
     <string name="pdf_error_forbidden">You do not have permission to download this catch record.</string>
