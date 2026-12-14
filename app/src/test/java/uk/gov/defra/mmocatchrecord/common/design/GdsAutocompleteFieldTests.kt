@@ -1,4 +1,4 @@
-package uk.gov.defra.mmocatchrecord.common.design
+﻿package uk.gov.defra.mmocatchrecord.common.design
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,7 +26,7 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.Port
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.trip.PortSearch
 
 /**
- * JVM/Robolectric port of the androidTest `GdsAutocompleteFieldTest` — see that file's package-level doc
+ * JVM/Robolectric port of the androidTest `GdsAutocompleteFieldTest` â€” see that file's package-level doc
  * comment on why a `testDebugUnitTest`-reachable equivalent is needed for the Kover/SonarCloud coverage
  * gate (`connectedDebugAndroidTest` coverage is not merged into `new_coverage`).
  */
@@ -245,76 +245,11 @@ class GdsAutocompleteFieldTests {
     }
 
     @Test
-    fun `a suggestion with a secondary label renders it on a second line below the primary label`() {
-        composeTestRule.setContent {
-            MmoTheme {
-                var value by remember { mutableStateOf("") }
-                GdsAutocompleteField(
-                    placeholder = "Enter area",
-                    value = value,
-                    options =
-                        listOf(
-                            GdsAutocompleteOption("area-1", "38E95", secondaryLabel = "50.9N 0.6E"),
-                        ),
-                    onValueChange = { value = it },
-                    onOptionSelected = {},
-                    fieldTestTag = "area_field",
-                    liveRegionTestTag = "area_live_region",
-                    suggestionTestTagPrefix = "area_suggestion",
-                    noMatchesTestTag = "area_no_matches",
-                )
-            }
-        }
-
-        composeTestRule.onNodeWithTag("area_field").performTextInput("38")
-        composeTestRule.onAllNodesWithText("38E95").assertCountEquals(1)
-        composeTestRule.onAllNodesWithText("50.9N 0.6E").assertCountEquals(1)
-    }
-
-    @Test
-    fun `a suggestion without a secondary label renders only its primary label line, unchanged from before`() {
+    fun `a matching suggestion renders its label exactly once`() {
         setPortAutocompleteContent()
 
         composeTestRule.onNodeWithTag("port_field").performTextInput("Ha")
         composeTestRule.onAllNodesWithText("Hastings").assertCountEquals(1)
-    }
-
-    @Test
-    fun `a suggestion's accessibility label overrides its merged-row TalkBack name`() {
-        composeTestRule.setContent {
-            MmoTheme {
-                var value by remember { mutableStateOf("") }
-                GdsAutocompleteField(
-                    placeholder = "Enter area",
-                    value = value,
-                    options =
-                        listOf(
-                            GdsAutocompleteOption(
-                                "area-1",
-                                "38E95",
-                                secondaryLabel = "50.9N 0.6E",
-                                accessibilityLabel = "38E95, 50.9 north, 0.6 east",
-                            ),
-                        ),
-                    onValueChange = { value = it },
-                    onOptionSelected = {},
-                    fieldTestTag = "area_field",
-                    liveRegionTestTag = "area_live_region",
-                    suggestionTestTagPrefix = "area_suggestion",
-                    noMatchesTestTag = "area_no_matches",
-                )
-            }
-        }
-
-        composeTestRule.onNodeWithTag("area_field").performTextInput("38")
-        composeTestRule
-            .onNodeWithTag("area_suggestion_0")
-            .assert(
-                SemanticsMatcher.expectValue(
-                    SemanticsProperties.ContentDescription,
-                    listOf("38E95, 50.9 north, 0.6 east"),
-                ),
-            )
     }
 
     private fun setPortAutocompleteContent(

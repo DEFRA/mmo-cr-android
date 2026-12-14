@@ -2,7 +2,6 @@
 
 package uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.map
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,17 +18,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.delay
 import uk.gov.defra.mmocatchrecord.R
 import uk.gov.defra.mmocatchrecord.common.design.AppLanguageProvider
 import uk.gov.defra.mmocatchrecord.common.design.GdsAutocompleteField
@@ -116,14 +109,7 @@ object MapScreenTestTags {
     const val SUGGESTION_PREFIX = "gear_stat_rectangle_suggestion"
     const val NO_MATCHES = "gear_stat_rectangle_no_matches"
     const val AUTOCOMPLETE_SAVE_ACTION = "gear_stat_rectangle_autocomplete_save_action"
-    const val AUTOCOMPLETE_COORDINATES = "gear_stat_rectangle_autocomplete_coordinates"
-    const val COORDINATES_LIVE_REGION = "gear_stat_rectangle_coordinates_live_region"
 }
-
-/** Debounce before the coordinates live region speaks (FR6) — avoids queueing a stale announcement
- *  behind every keystroke, and keeps it from colliding with [GdsAutocompleteField]'s own suggestion-count
- *  live region (see ADR 0017, risk R6). */
-private const val COORDINATE_LIVE_REGION_DEBOUNCE_MS = 400L
 
 /** The special "Other" radio option id on the radio-list sub-screen (screen 2) — not a real rectangle code. */
 private const val OTHER_OPTION_ID = "other"
@@ -308,7 +294,7 @@ private fun MapGridContent(
         )
         if (showError) {
             Text(
-                text = stringResource(R.string.gear_stat_rectangle_error_required),
+                text = stringResource(R.string.gear_stat_rectangle_error_area_required),
                 color = MmoColors.ErrorRed,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.testTag(MapScreenTestTags.ERROR_MESSAGE),
@@ -429,7 +415,7 @@ private fun MapRadioListContent(
         )
         if (showError) {
             Text(
-                text = stringResource(R.string.gear_stat_rectangle_error_required),
+                text = stringResource(R.string.gear_stat_rectangle_error_area_required),
                 color = MmoColors.ErrorRed,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.testTag(MapScreenTestTags.ERROR_MESSAGE),
@@ -462,146 +448,6 @@ private fun MapRadioListContent(
     }
 }
 
-/** A cardinal-direction string for a coordinate's sign, shared by the 4 label/text builders below. */
-@Composable
-private fun compassDirectionLabel(
-    isPrimary: Boolean,
-    @StringRes primaryRes: Int,
-    @StringRes secondaryRes: Int,
-): String = stringResource(if (isPrimary) primaryRes else secondaryRes)
-
-/** FR5: the search suggestion's second line — ICES rectangle name (where known) plus the sub-area's centre
- *  coordinates; `null` when [rectangle] has no known coordinates (stub-fallback path — the row renders
- *  exactly as it did before Track B). */
-@Composable
-private fun suggestionSecondaryLabel(rectangle: StatisticalSubRectangle): String? {
-    val latitude = rectangle.centroidLatitude ?: return null
-    val longitude = rectangle.centroidLongitude ?: return null
-    val latMagnitude = MapCoordinateFormat.magnitude(latitude)
-    val lonMagnitude = MapCoordinateFormat.magnitude(longitude)
-    val latDirection =
-        compassDirectionLabel(
-            MapCoordinateFormat.isNorth(latitude),
-            R.string.coordinate_north,
-            R.string.coordinate_south,
-        )
-    val lonDirection =
-        compassDirectionLabel(
-            MapCoordinateFormat.isEast(longitude),
-            R.string.coordinate_east,
-            R.string.coordinate_west,
-        )
-    return rectangle.icesRectangleName?.let { icesName ->
-        stringResource(
-            R.string.gear_stat_rectangle_suggestion_secondary,
-            icesName,
-            latMagnitude,
-            latDirection,
-            lonMagnitude,
-            lonDirection,
-        )
-    } ?: stringResource(
-        R.string.gear_stat_rectangle_suggestion_secondary_no_ices,
-        latMagnitude,
-        latDirection,
-        lonMagnitude,
-        lonDirection,
-    )
-}
-
-/** FR5's accessible name for the same suggestion row: code, then ICES rectangle, then coordinates spoken as
- *  full words (e.g. "north") rather than the visual "N"/"E" letters, which TalkBack mispronounces. */
-@Composable
-private fun suggestionAccessibilityLabel(rectangle: StatisticalSubRectangle): String? {
-    val latitude = rectangle.centroidLatitude ?: return null
-    val longitude = rectangle.centroidLongitude ?: return null
-    val latMagnitude = MapCoordinateFormat.magnitude(latitude)
-    val lonMagnitude = MapCoordinateFormat.magnitude(longitude)
-    val latDirection =
-        compassDirectionLabel(
-            MapCoordinateFormat.isNorth(latitude),
-            R.string.coordinate_north_spoken,
-            R.string.coordinate_south_spoken,
-        )
-    val lonDirection =
-        compassDirectionLabel(
-            MapCoordinateFormat.isEast(longitude),
-            R.string.coordinate_east_spoken,
-            R.string.coordinate_west_spoken,
-        )
-    return rectangle.icesRectangleName?.let { icesName ->
-        stringResource(
-            R.string.gear_stat_rectangle_suggestion_accessibility,
-            rectangle.code,
-            icesName,
-            latMagnitude,
-            latDirection,
-            lonMagnitude,
-            lonDirection,
-        )
-    } ?: stringResource(
-        R.string.gear_stat_rectangle_suggestion_accessibility_no_ices,
-        rectangle.code,
-        latMagnitude,
-        latDirection,
-        lonMagnitude,
-        lonDirection,
-    )
-}
-
-/** FR6's visible "Centre of area" text for [rectangle]; `null` when unselected/unmatched or coordinates
- *  aren't known — see [MapScreenTestTags.AUTOCOMPLETE_COORDINATES]. */
-@Composable
-private fun coordinatesVisibleText(rectangle: StatisticalSubRectangle?): String? {
-    val latitude = rectangle?.centroidLatitude ?: return null
-    val longitude = rectangle.centroidLongitude ?: return null
-    val latDirection =
-        compassDirectionLabel(
-            MapCoordinateFormat.isNorth(latitude),
-            R.string.coordinate_north,
-            R.string.coordinate_south,
-        )
-    val lonDirection =
-        compassDirectionLabel(
-            MapCoordinateFormat.isEast(longitude),
-            R.string.coordinate_east,
-            R.string.coordinate_west,
-        )
-    return stringResource(
-        R.string.gear_stat_rectangle_coordinates,
-        MapCoordinateFormat.magnitude(latitude),
-        latDirection,
-        MapCoordinateFormat.magnitude(longitude),
-        lonDirection,
-    )
-}
-
-/** FR6's debounced live-region announcement text — see [MapScreenTestTags.COORDINATES_LIVE_REGION]. */
-@Composable
-private fun coordinatesSpokenText(rectangle: StatisticalSubRectangle?): String? {
-    val latitude = rectangle?.centroidLatitude ?: return null
-    val longitude = rectangle.centroidLongitude ?: return null
-    val latDirection =
-        compassDirectionLabel(
-            MapCoordinateFormat.isNorth(latitude),
-            R.string.coordinate_north_spoken,
-            R.string.coordinate_south_spoken,
-        )
-    val lonDirection =
-        compassDirectionLabel(
-            MapCoordinateFormat.isEast(longitude),
-            R.string.coordinate_east_spoken,
-            R.string.coordinate_west_spoken,
-        )
-    return stringResource(
-        R.string.gear_stat_rectangle_coordinates_spoken,
-        MapCoordinateFormat.magnitude(latitude),
-        latDirection,
-        MapCoordinateFormat.magnitude(longitude),
-        lonDirection,
-    )
-}
-
 /**
  * Screen 3: free-text search over the full/global rectangle code list. Unlike the grid/radio-list, this
  * validates the raw typed text against [MapRectangleFormatValidator] (required + format, plus existence
@@ -632,23 +478,6 @@ private fun MapAutocompleteContent(
         remember(allRectangles, validateExistence) {
             if (validateExistence) allRectangles.map { it.code.uppercase() }.toSet() else null
         }
-    // FR6: resolved purely by exact code match (not the type-ahead's prefix [suggestions]) so the
-    // coordinates only ever reflect a complete, valid entry — never a partial/ambiguous one.
-    val matchedRectangle =
-        remember(searchQuery, allRectangles) {
-            allRectangles.firstOrNull { it.code.equals(searchQuery.trim(), ignoreCase = true) }
-        }
-    val coordinatesText = coordinatesVisibleText(matchedRectangle)
-    val coordinatesSpoken = coordinatesSpokenText(matchedRectangle)
-    var announcedCoordinates by remember(gearUse.id) { mutableStateOf<String?>(null) }
-    LaunchedEffect(matchedRectangle) {
-        if (coordinatesSpoken == null) {
-            announcedCoordinates = null
-        } else {
-            delay(COORDINATE_LIVE_REGION_DEBOUNCE_MS)
-            announcedCoordinates = coordinatesSpoken
-        }
-    }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
         error?.let { currentError ->
@@ -662,7 +491,8 @@ private fun MapAutocompleteContent(
                                     when (currentError) {
                                         MapRectangleInputError.Format -> R.string.gear_stat_rectangle_error_format
                                         MapRectangleInputError.NotFound -> R.string.gear_stat_rectangle_error_not_found
-                                        MapRectangleInputError.Required -> R.string.gear_stat_rectangle_error_required
+                                        MapRectangleInputError.Required ->
+                                            R.string.gear_stat_rectangle_error_subrectangle_required
                                     },
                                 ),
                             onClick = { fieldFocusRequester.requestFocus() },
@@ -680,8 +510,6 @@ private fun MapAutocompleteContent(
                     GdsAutocompleteOption(
                         id = it.id,
                         label = it.code,
-                        secondaryLabel = suggestionSecondaryLabel(it),
-                        accessibilityLabel = suggestionAccessibilityLabel(it),
                     )
                 },
             onValueChange = {
@@ -698,20 +526,6 @@ private fun MapAutocompleteContent(
             noMatchesTestTag = MapScreenTestTags.NO_MATCHES,
             noMatchesText = stringResource(R.string.gear_stat_rectangle_no_matches_found),
             modifier = Modifier.focusRequester(fieldFocusRequester),
-        )
-        Text(
-            text = coordinatesText ?: stringResource(R.string.gear_stat_rectangle_selected_area_none),
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.testTag(MapScreenTestTags.AUTOCOMPLETE_COORDINATES),
-        )
-        Text(
-            text = announcedCoordinates.orEmpty(),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier =
-                Modifier
-                    .alpha(0f)
-                    .testTag(MapScreenTestTags.COORDINATES_LIVE_REGION)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
         )
         PrimaryActionButton(
             text = stringResource(R.string.save_and_continue),

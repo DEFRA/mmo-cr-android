@@ -179,7 +179,9 @@
     <string name="gear_stat_rectangle_body_select_other">Dewiswch yr ardal lle cafodd y rhan fwyaf o\'ch dalfa ei dal. Os nad yw wedi\'i restru, dewiswch Arall i\'w nodi.</string>
     <string name="gear_stat_rectangle_other_option">Arall</string>
     <string name="gear_stat_rectangle_no_matches_found">Ni chanfuwyd is-ardaloedd ystadegol cyfatebol</string>
-    <string name="gear_stat_rectangle_error_required">Dewiswch is-ardal ystadegol</string>
+    <!-- TODO CRAR-445: Welsh translations needed for the two strings below -->
+    <string name="gear_stat_rectangle_error_area_required">Dewiswch is-ardal ystadegol</string>
+    <string name="gear_stat_rectangle_error_subrectangle_required">Dewiswch is-ardal ystadegol</string>
     <string name="gear_stat_rectangle_error_format">Nodwch is-ardal ystadegol yn y fformat cywir, er enghraifft 38E84</string>
     <string name="gear_stat_rectangle_error_not_found">Nodwch god is-ardal ystadegol dilys.</string>
     <string name="gear_stat_rectangle_selected_area">Ardal a ddewiswyd: %1$s</string>
@@ -188,21 +190,6 @@
     <string name="gear_stat_rectangle_map_content_description">Map o is-ardaloedd ystadegol pysgodfeydd ger eich porthladd ymadael. %1$s Llusgwch i banio a phinsiwch i chwyddo. Dewiswch Arall am restr y gallwch chwilio ynddi heb ddefnyddio\'r map.</string>
     <!-- Known limitation: machine-translated placeholder pending professional Welsh translation review. -->
     <string name="gear_stat_rectangle_map_choose_from_list_action">Dewiswch is-ardal ystadegol o restr</string>
-    <!-- Known limitation: machine-translated placeholder pending professional Welsh translation review. -->
-    <string name="coordinate_north">G</string>
-    <string name="coordinate_south">D</string>
-    <string name="coordinate_east">Dn</string>
-    <string name="coordinate_west">Gn</string>
-    <string name="coordinate_north_spoken">gogledd</string>
-    <string name="coordinate_south_spoken">de</string>
-    <string name="coordinate_east_spoken">dwyrain</string>
-    <string name="coordinate_west_spoken">gorllewin</string>
-    <string name="gear_stat_rectangle_coordinates">Canol yr ardal: %1$s°%2$s, %3$s°%4$s</string>
-    <string name="gear_stat_rectangle_coordinates_spoken">Canol yr ardal, %1$s gradd %2$s, %3$s gradd %4$s</string>
-    <string name="gear_stat_rectangle_suggestion_secondary">Petryal ICES %1$s, canol %2$s°%3$s, %4$s°%5$s</string>
-    <string name="gear_stat_rectangle_suggestion_secondary_no_ices">Canol %1$s°%2$s, %3$s°%4$s</string>
-    <string name="gear_stat_rectangle_suggestion_accessibility">%1$s, petryal ICES %2$s, canol %3$s gradd %4$s, %5$s gradd %6$s</string>
-    <string name="gear_stat_rectangle_suggestion_accessibility_no_ices">%1$s, canol %2$s gradd %3$s, %4$s gradd %5$s</string>
     <string name="gear_species_search_title">Pa rywogaethau wnaethoch chi ddal gyda %1$s?</string>
     <string name="gear_species_search_title_fallback">Pa rywogaethau wnaethoch chi ddal?</string>
     <string name="gear_species_search_no_matches_found">Dim rhywogaethau cyfatebol wedi\'u canfod</string>
@@ -304,7 +291,6 @@
     <string name="submission_pending_sync_body">Mae eich cofnod dalfa wedi\'i gadw a bydd yn cael ei anfon yn awtomatig y tro nesaf y bydd gennych signal symudol neu gysylltiad Wi-Fi.</string>
     <string name="submission_pending_sync_check_records">Gwiriwch eich cofnodion dalfa</string>
     <string name="submission_pending_sync_check_records_suffix">i wneud yn siŵr bod y statws yn newid i Wedi\'i Gyflwyno. Chi sy\'n gyfrifol am wneud yn siŵr ein bod yn ei dderbyn.</string>
-    <string name="submission_pending_sync_warning">Rhaid i chi gofnodi eich dalfa o fewn 24 awr i lanio.</string>
     <string name="wizard_error_retry_action">Rhowch gynnig arall arni</string>
     <string name="unsaved_changes_dialog_title">Mae gennych newidiadau heb eu cadw</string>
     <string name="unsaved_changes_dialog_body">Os byddwch yn gadael y dudalen hon, ni fydd y wybodaeth rydych wedi\'i nodi yn cael ei chadw.</string>
