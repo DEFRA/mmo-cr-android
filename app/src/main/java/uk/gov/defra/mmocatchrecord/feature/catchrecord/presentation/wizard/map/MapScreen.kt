@@ -399,7 +399,7 @@ private fun MapRadioListContent(
             selectedOptionId = selectedOptionId,
             onOptionSelected = {
                 selectedOptionId = it
-                if (it == OTHER_OPTION_ID) onOtherSelected() else it?.let(onSubmit)
+                if (it == OTHER_OPTION_ID) onOtherSelected() else onSubmit(it)
             },
             optionTestTagPrefix = MapScreenTestTags.RADIO_OPTION_PREFIX,
         )
