@@ -336,6 +336,22 @@ object CatchRecordMigrations {
             }
         }
 
+    /** v17 -> v18 (ADR 0033): additive notification_history table; no existing table is touched. */
+    val MIGRATION_17_18 =
+        object : Migration(17, 18) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `notification_history` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `ownerKey` TEXT NOT NULL, " +
+                        "`type` TEXT NOT NULL, `createdAtEpochMillis` INTEGER NOT NULL)",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_notification_history_ownerKey` " +
+                        "ON `notification_history` (`ownerKey`)",
+                )
+            }
+        }
+
     val ALL =
         arrayOf(
             MIGRATION_1_2,
@@ -354,5 +370,6 @@ object CatchRecordMigrations {
             MIGRATION_14_15,
             MIGRATION_15_16,
             MIGRATION_16_17,
+            MIGRATION_17_18,
         )
 }

@@ -496,6 +496,36 @@ class CatchRecordMigrationsJvmTests {
     }
 
     @Test
+    fun `MIGRATION_17_18 creates the owner-indexed notification_history table without touching drafts`() {
+        val db =
+            createDb(
+                17,
+                listOf(
+                    "CREATE TABLE catch_record_draft (id TEXT PRIMARY KEY NOT NULL)",
+                    "INSERT INTO catch_record_draft VALUES ('d1')",
+                ),
+            )
+
+        CatchRecordMigrations.MIGRATION_17_18.migrate(db)
+        db.execSQL("INSERT INTO notification_history (ownerKey, type, createdAtEpochMillis) VALUES ('o', 'X', 5)")
+
+        db.query("SELECT id, ownerKey, type, createdAtEpochMillis FROM notification_history").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(1, cursor.getInt(0))
+            assertEquals("o", cursor.getString(1))
+            assertEquals(5, cursor.getInt(3))
+        }
+        db.query("SELECT COUNT(*) FROM catch_record_draft").use {
+            assertTrue(it.moveToFirst())
+            assertEquals(1, it.getInt(0))
+        }
+        db.query("SELECT name FROM sqlite_master WHERE name = 'index_notification_history_ownerKey'").use {
+            assertTrue(it.moveToFirst())
+        }
+        db.close()
+    }
+
+    @Test
     fun `ALL contains every migration in ascending version order`() {
         val versions = CatchRecordMigrations.ALL.map { it.startVersion to it.endVersion }
 
@@ -517,6 +547,7 @@ class CatchRecordMigrationsJvmTests {
                 14 to 15,
                 15 to 16,
                 16 to 17,
+                17 to 18,
             ),
             versions,
         )

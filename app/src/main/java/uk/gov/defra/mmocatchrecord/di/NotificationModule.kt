@@ -10,6 +10,8 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.OwedS
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.SubmissionNotificationCanceller
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.SubmissionNotifier
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.SubmissionSuccessNotificationDispatcher
+import uk.gov.defra.mmocatchrecord.feature.notifications.data.RoomNotificationHistoryRepository
+import uk.gov.defra.mmocatchrecord.feature.notifications.domain.NotificationHistoryRepository
 
 /** Binds the submission-success notification collaborators (ADR 0030). */
 @Module
@@ -23,6 +25,9 @@ interface NotificationModule {
 
     @Binds
     fun bindDispatcher(impl: RoomSubmissionSuccessNotificationDispatcher): SubmissionSuccessNotificationDispatcher
+
+    @Binds
+    fun bindHistory(impl: RoomNotificationHistoryRepository): NotificationHistoryRepository
 
     @Binds
     fun bindOwedClearer(impl: RoomSubmissionSuccessNotificationDispatcher): OwedSubmissionNotificationClearer

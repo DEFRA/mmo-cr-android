@@ -33,6 +33,7 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.SpeciesWeigh
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.FakeSubmissionNotifier
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.SubmissionCount
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.FakeCatchRecordSubmissionRepository
+import uk.gov.defra.mmocatchrecord.feature.notifications.domain.FakeNotificationHistoryRepository
 
 /** Room-backed (in-memory) checks of the owed-notification flag lifecycle (ADR 0030). */
 @RunWith(RobolectricTestRunner::class)
@@ -172,7 +173,13 @@ class SubmissionNotificationFlagRoomTests {
             val pending = completePending(seed(DraftStatus.PendingSync))
             repository.saveDraft(pending).getOrThrow()
             val notifier = FakeSubmissionNotifier()
-            val dispatcher = RoomSubmissionSuccessNotificationDispatcher(Lazy { dao }, currentUser, notifier)
+            val dispatcher =
+                RoomSubmissionSuccessNotificationDispatcher(
+                    Lazy { dao },
+                    currentUser,
+                    notifier,
+                    FakeNotificationHistoryRepository(),
+                )
 
             val result = worker(pending.id, dispatcher).doWork()
             dispatcher.dispatchPending()

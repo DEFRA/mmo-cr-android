@@ -11,10 +11,12 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.OwedS
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.SubmissionCount
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.SubmissionNotifier
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.SubmissionSuccessNotificationDispatcher
+import uk.gov.defra.mmocatchrecord.feature.notifications.domain.NotificationHistoryRepository
+import uk.gov.defra.mmocatchrecord.feature.notifications.domain.NotificationType
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Reads the owed flags, posts one notification, then clears them (save, notify, clear — ADR 0030). */
+/** Reads owed flags, posts one notification, records history, then clears them (save, notify, clear — ADR 0030). */
 @Singleton
 class RoomSubmissionSuccessNotificationDispatcher
     @Inject
@@ -22,6 +24,7 @@ class RoomSubmissionSuccessNotificationDispatcher
         private val draftDao: Lazy<CatchRecordDraftDao>,
         private val currentUserProvider: CurrentUserProvider,
         private val notifier: SubmissionNotifier,
+        private val history: NotificationHistoryRepository,
     ) : SubmissionSuccessNotificationDispatcher,
         OwedSubmissionNotificationClearer {
         private val mutex = Mutex()
@@ -39,7 +42,13 @@ class RoomSubmissionSuccessNotificationDispatcher
         }
 
         override suspend fun clearOwedFor(ownerKey: String) {
-            mutex.withLock { draftDao.get().clearAwaitingSuccessNotificationForOwner(ownerKey) }
+            mutex.withLock {
+                try {
+                    draftDao.get().clearAwaitingSuccessNotificationForOwner(ownerKey)
+                } finally {
+                    history.clearFor(ownerKey)
+                }
+            }
         }
 
         private suspend fun dispatchLocked() {
@@ -47,10 +56,12 @@ class RoomSubmissionSuccessNotificationDispatcher
             val dao = draftDao.get()
             val ids = dao.findAwaitingSuccessNotificationIds(ownerKey)
             if (ids.isEmpty()) return
-            if (notifier.canNotify()) {
-                val multiple = ids.size > 1 || notifier.isSuccessNotificationShowing()
-                notifier.showSubmitted(if (multiple) SubmissionCount.Multiple else SubmissionCount.Single)
-            }
+            val multiple = ids.size > 1 || notifier.isSuccessNotificationShowing()
+            val count = if (multiple) SubmissionCount.Multiple else SubmissionCount.Single
+            if (notifier.canNotify()) notifier.showSubmitted(count)
+            // Recorded even when system notifications are off or muted (ADR 0033).
+            val type = if (multiple) NotificationType.SubmittedMultiple else NotificationType.SubmittedSingle
+            history.record(ownerKey, type)
             dao.clearAwaitingSuccessNotification(ids)
         }
     }

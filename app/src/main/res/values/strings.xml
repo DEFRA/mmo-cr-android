@@ -368,4 +368,11 @@
     <string name="notification_channel_submissions_description">Tells you when a catch record saved on this device has been sent.</string>
     <string name="notification_permission_rationale">Turn on notifications to be told when your catch record has been sent.</string>
     <string name="notification_permission_action">Turn on notifications</string>
+    <string name="notifications_intro">View updates about your catch records, submissions and sync status</string>
+    <string name="notifications_label_record_submitted">Record submitted</string>
+    <string name="notifications_connection_restored_title">Connection restored</string>
+    <string name="notifications_connection_restored_body">We\'re sending your catch records. One or more records may be submitted late.</string>
+    <string name="notifications_empty_title">You have no notifications yet</string>
+    <string name="notifications_empty_body">Updates about your catch records will appear here.</string>
+    <string name="notifications_load_error">We could not load your notifications. Try again later.</string>
 </resources>

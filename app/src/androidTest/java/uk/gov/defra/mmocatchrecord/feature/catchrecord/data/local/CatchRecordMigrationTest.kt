@@ -282,6 +282,27 @@ class CatchRecordMigrationTest {
         migrated.close()
     }
 
+    @Test
+    fun migrate17To18addsNotificationHistoryAndPreservesDrafts() {
+        helper.createDatabase(databaseName, VERSION_17).apply {
+            seedV11Draft("d1", "v1", null)
+            close()
+        }
+
+        val migrated =
+            helper.runMigrationsAndValidate(databaseName, VERSION_18, true, CatchRecordMigrations.MIGRATION_17_18)
+
+        migrated.query("SELECT COUNT(*) FROM catch_record_draft").use {
+            assertTrue(it.moveToFirst())
+            assertEquals(1, it.getInt(0))
+        }
+        migrated.query("SELECT COUNT(*) FROM notification_history").use {
+            assertTrue(it.moveToFirst())
+            assertEquals(0, it.getInt(0))
+        }
+        migrated.close()
+    }
+
     private fun SupportSQLiteDatabase.seedV12GearWithMeasurement(
         gearId: String,
         band: String,
@@ -533,6 +554,7 @@ class CatchRecordMigrationTest {
         const val VERSION_15 = 15
         const val VERSION_16 = 16
         const val VERSION_17 = 17
+        const val VERSION_18 = 18
         const val PARTIAL_UNIQUE_INDEX_SQL =
             "CREATE UNIQUE INDEX IF NOT EXISTS index_catch_record_draft_active_vessel " +
                 "ON catch_record_draft (vesselId) WHERE status IN ('Draft', 'ReadyToSubmit')"

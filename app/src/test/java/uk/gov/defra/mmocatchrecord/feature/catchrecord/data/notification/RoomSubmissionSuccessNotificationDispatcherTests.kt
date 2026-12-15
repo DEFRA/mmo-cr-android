@@ -16,6 +16,8 @@ import uk.gov.defra.mmocatchrecord.core.session.FakeCurrentUserProvider
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.CatchRecordDraftDao
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.FakeSubmissionNotifier
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.SubmissionCount
+import uk.gov.defra.mmocatchrecord.feature.notifications.domain.FakeNotificationHistoryRepository
+import uk.gov.defra.mmocatchrecord.feature.notifications.domain.NotificationType
 
 class RoomSubmissionSuccessNotificationDispatcherTests {
     private val owner = FakeCurrentUserProvider.TEST_OWNER_KEY
@@ -23,7 +25,9 @@ class RoomSubmissionSuccessNotificationDispatcherTests {
     private val notifier = FakeSubmissionNotifier()
     private val currentUser = FakeCurrentUserProvider()
 
-    private fun dispatcher() = RoomSubmissionSuccessNotificationDispatcher(Lazy { dao }, currentUser, notifier)
+    private val history = FakeNotificationHistoryRepository()
+
+    private fun dispatcher() = RoomSubmissionSuccessNotificationDispatcher(Lazy { dao }, currentUser, notifier, history)
 
     @Test
     fun `one owed record posts Single and clears its flag`() =
@@ -115,6 +119,59 @@ class RoomSubmissionSuccessNotificationDispatcherTests {
             dispatcher().clearOwedFor(owner)
 
             verify(dao).clearAwaitingSuccessNotificationForOwner(owner)
+        }
+
+    @Test
+    fun `a submitted notification is recorded in the history`() =
+        runTest {
+            whenever(dao.findAwaitingSuccessNotificationIds(owner)).thenReturn(listOf("d1"))
+
+            dispatcher().dispatchPending()
+
+            assertEquals(listOf(owner to NotificationType.SubmittedSingle), history.recorded)
+        }
+
+    @Test
+    fun `several owed records are recorded as one multiple entry`() =
+        runTest {
+            whenever(dao.findAwaitingSuccessNotificationIds(owner)).thenReturn(listOf("d1", "d2"))
+
+            dispatcher().dispatchPending()
+
+            assertEquals(listOf(owner to NotificationType.SubmittedMultiple), history.recorded)
+        }
+
+    @Test
+    fun `history is recorded even when system notifications are off`() =
+        runTest {
+            notifier.canNotifyResult = false
+            whenever(dao.findAwaitingSuccessNotificationIds(owner)).thenReturn(listOf("d1"))
+
+            dispatcher().dispatchPending()
+
+            assertTrue(notifier.shown.isEmpty())
+            assertEquals(1, history.recorded.size)
+        }
+
+    @Test
+    fun `a failed history write keeps the flag owed for the next dispatch`() =
+        runTest {
+            history.recordFailure = IllegalStateException("db")
+            whenever(dao.findAwaitingSuccessNotificationIds(owner)).thenReturn(listOf("d1"))
+
+            dispatcher().dispatchPending()
+
+            verify(dao, never()).clearAwaitingSuccessNotification(any())
+        }
+
+    @Test
+    fun `clearOwedFor also clears that owner's history even if the flag clear fails`() =
+        runTest {
+            whenever(dao.clearAwaitingSuccessNotificationForOwner(owner)).thenThrow(IllegalStateException("db"))
+
+            runCatching { dispatcher().clearOwedFor(owner) }
+
+            assertEquals(listOf(owner), history.cleared)
         }
 
     @Test

@@ -398,4 +398,11 @@
     <string name="notification_channel_submissions_description">Yn eich hysbysu pan fydd cofnod dalfa sydd wedi\'i gadw ar y ddyfais hon wedi\'i anfon.</string>
     <string name="notification_permission_rationale">Trowch hysbysiadau ymlaen i gael gwybod pan fydd eich cofnod dalfa wedi\'i anfon.</string>
     <string name="notification_permission_action">Troi hysbysiadau ymlaen</string>
+    <string name="notifications_intro">Gweld diweddariadau am eich cofnodion dalfa, cyflwyniadau a statws cysoni</string>
+    <string name="notifications_label_record_submitted">Cofnod wedi\'i gyflwyno</string>
+    <string name="notifications_connection_restored_title">Cysylltiad wedi\'i adfer</string>
+    <string name="notifications_connection_restored_body">Rydym yn anfon eich cofnodion dalfa. Efallai y bydd un neu fwy o gofnodion yn cael eu cyflwyno\'n hwyr.</string>
+    <string name="notifications_empty_title">Nid oes gennych unrhyw hysbysiadau eto</string>
+    <string name="notifications_empty_body">Bydd diweddariadau am eich cofnodion dalfa yn ymddangos yma.</string>
+    <string name="notifications_load_error">Nid oedd modd llwytho eich hysbysiadau. Rhowch gynnig arall arni yn nes ymlaen.</string>
 </resources>

@@ -55,6 +55,8 @@ import uk.gov.defra.mmocatchrecord.feature.home.data.FakeHomeRepository
 import uk.gov.defra.mmocatchrecord.feature.home.domain.CatchRecordSummary
 import uk.gov.defra.mmocatchrecord.feature.home.domain.HomeSummary
 import uk.gov.defra.mmocatchrecord.feature.home.domain.ObserveHomeSummaryUseCase
+import uk.gov.defra.mmocatchrecord.feature.notifications.domain.FakeNotificationHistoryRepository
+import uk.gov.defra.mmocatchrecord.feature.notifications.presentation.NotificationsViewModel
 
 /**
  * JVM/Robolectric Compose coverage for the Home records list and offline banner — required because
@@ -238,26 +240,6 @@ class HomeScreenRobolectricTests {
             .performScrollToNode(hasTestTag(HomeScreenTestTags.ERROR_MESSAGE))
         composeTestRule.onNodeWithTag(HomeScreenTestTags.ERROR_MESSAGE).assertIsDisplayed()
         composeTestRule.onNodeWithText("We could not load records").assertIsDisplayed()
-    }
-
-    @Test
-    fun `notifications tab shows the notifications tab content`() {
-        composeTestRule.setContent {
-            MmoTheme {
-                HomeScreenContent(
-                    state = HomeViewState(status = UiStatus.Content(HomeSummary(everyStatusRecords))),
-                    currentLanguage = "en",
-                    onLanguageToggle = {},
-                    isOffline = false,
-                    selectedTab = 1,
-                    onTabSelected = {},
-                    onSignOut = {},
-                    onCreateCatchRecord = {},
-                    onResumeDraft = {},
-                )
-            }
-        }
-        composeTestRule.onNodeWithTag(HomeScreenTestTags.NOTIFICATIONS_TAB_HEADING).assertIsDisplayed()
     }
 
     @Test
@@ -632,6 +614,7 @@ class HomeScreenRobolectricTests {
             val homeViewModel = buildHomeViewModel(repository, dispatcher = StandardTestDispatcher(testScheduler))
             val languageViewModel = AppLanguageViewModel(FakeAppLanguageRepository())
             val connectivityViewModel = ConnectivityViewModel(FakeConnectivityObserver(initiallyOnline = true)) { true }
+            val notificationsViewModel = NotificationsViewModel(FakeNotificationHistoryRepository())
             var signedOut = false
 
             composeTestRule.setContent {
@@ -643,6 +626,7 @@ class HomeScreenRobolectricTests {
                         viewModel = homeViewModel,
                         languageViewModel = languageViewModel,
                         connectivityViewModel = connectivityViewModel,
+                        notificationsViewModel = notificationsViewModel,
                     )
                 }
             }
@@ -670,6 +654,7 @@ class HomeScreenRobolectricTests {
             val homeViewModel = buildHomeViewModel(repository, dispatcher = StandardTestDispatcher(testScheduler))
             val languageViewModel = AppLanguageViewModel(FakeAppLanguageRepository())
             val connectivityViewModel = ConnectivityViewModel(FakeConnectivityObserver(initiallyOnline = true)) { true }
+            val notificationsViewModel = NotificationsViewModel(FakeNotificationHistoryRepository())
             var signedOut = false
 
             composeTestRule.setContent {
@@ -681,6 +666,7 @@ class HomeScreenRobolectricTests {
                         viewModel = homeViewModel,
                         languageViewModel = languageViewModel,
                         connectivityViewModel = connectivityViewModel,
+                        notificationsViewModel = notificationsViewModel,
                     )
                 }
             }
@@ -708,6 +694,7 @@ class HomeScreenRobolectricTests {
             val homeViewModel = buildHomeViewModel(repository, dispatcher = StandardTestDispatcher(testScheduler))
             val languageViewModel = AppLanguageViewModel(FakeAppLanguageRepository())
             val connectivityViewModel = ConnectivityViewModel(FakeConnectivityObserver(initiallyOnline = true)) { true }
+            val notificationsViewModel = NotificationsViewModel(FakeNotificationHistoryRepository())
 
             composeTestRule.setContent {
                 MmoTheme {
@@ -719,6 +706,7 @@ class HomeScreenRobolectricTests {
                         viewModel = homeViewModel,
                         languageViewModel = languageViewModel,
                         connectivityViewModel = connectivityViewModel,
+                        notificationsViewModel = notificationsViewModel,
                     )
                 }
             }
