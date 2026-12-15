@@ -17,8 +17,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import uk.gov.defra.mmocatchrecord.R
@@ -114,4 +119,24 @@ val GdsFieldCursorBrush: Brush = SolidColor(MmoColors.Text)
 fun gdsErrorAnnouncement(errorText: String?): String? {
     val prefix = stringResource(R.string.gds_error_prefix)
     return errorText?.let { "$prefix $it" }
+}
+
+/** GOV.UK inline error: bold red text, announced as "Error: ..." by TalkBack via a polite live region. */
+@Composable
+fun GdsErrorMessage(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    val announcement = gdsErrorAnnouncement(text)
+    Text(
+        text = text,
+        color = MmoColors.ErrorRed,
+        fontWeight = FontWeight.Bold,
+        style = MaterialTheme.typography.bodyMedium,
+        modifier =
+            modifier.semantics {
+                liveRegion = LiveRegionMode.Polite
+                if (announcement != null) contentDescription = announcement
+            },
+    )
 }

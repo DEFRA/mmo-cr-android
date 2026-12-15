@@ -188,4 +188,30 @@ class ReferenceDataMappersTests {
 
         assertEquals(0, gearType.measurementFields.size)
     }
+
+    @Test
+    fun `times gear was shot measurement is excluded from gear fields`() {
+        val shots =
+            GearMeasurementDto(
+                id = "mid-3",
+                code = "QG",
+                label = "Number of times gear was shot on trip",
+                kind = "number",
+                unit = "count",
+            )
+        val dredges =
+            GearMeasurementDto(id = "mid-4", code = "NN", label = "Number of dredges", kind = "number", unit = "count")
+        val gear =
+            GearMobileDto(
+                id = "g2",
+                code = "DRB",
+                name = "Dredge",
+                category = GearCategoryDto(id = "c2", code = "DREDGES", name = "Dredges"),
+                requiredMeasurementIds = listOf("mid-4", "mid-3"),
+            )
+
+        val gearType = gear.toDomain(mapOf("mid-3" to shots, "mid-4" to dredges))
+
+        assertEquals(listOf("api_gear_measurement_nn"), gearType.measurementFields.map { it.key })
+    }
 }

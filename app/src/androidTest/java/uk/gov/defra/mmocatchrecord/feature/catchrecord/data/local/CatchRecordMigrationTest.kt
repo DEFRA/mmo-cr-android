@@ -252,6 +252,36 @@ class CatchRecordMigrationTest {
         migrated.close()
     }
 
+    @Test
+    fun migrate16To17addsNeedsReviewDefaultFalseAndPreservesSpeciesRows() {
+        helper.createDatabase(databaseName, VERSION_16).apply {
+            seedV11Draft("d1", "v1", null)
+            execSQL(
+                "INSERT INTO catch_record_gear_use (id, draftId, gearTypeId, statisticalSubRectangleCode, " +
+                    "orderIndex, confirmedUsedOnTrip) VALUES ('g1', 'd1', 'gear-seine-nets', '38E95', 0, 1)",
+            )
+            execSQL(
+                "INSERT INTO catch_record_species_weight (id, gearUseId, speciesId, weightAboveMinimumSizeKg, " +
+                    "confirmedCaught) VALUES ('sw1', 'g1', 'species-cod', 12.5, 1)",
+            )
+            close()
+        }
+
+        val migrated =
+            helper.runMigrationsAndValidate(databaseName, VERSION_17, true, CatchRecordMigrations.MIGRATION_16_17)
+
+        migrated
+            .query(
+                "SELECT weightAboveMinimumSizeKg, confirmedCaught, needsReview FROM catch_record_species_weight",
+            ).use {
+                assertTrue(it.moveToFirst())
+                assertEquals(12.5, it.getDouble(0), 0.0)
+                assertEquals(1, it.getInt(1))
+                assertEquals("existing rows are not flagged", 0, it.getInt(2))
+            }
+        migrated.close()
+    }
+
     private fun SupportSQLiteDatabase.seedV12GearWithMeasurement(
         gearId: String,
         band: String,
@@ -502,6 +532,7 @@ class CatchRecordMigrationTest {
         const val VERSION_14 = 14
         const val VERSION_15 = 15
         const val VERSION_16 = 16
+        const val VERSION_17 = 17
         const val PARTIAL_UNIQUE_INDEX_SQL =
             "CREATE UNIQUE INDEX IF NOT EXISTS index_catch_record_draft_active_vessel " +
                 "ON catch_record_draft (vesselId) WHERE status IN ('Draft', 'ReadyToSubmit')"

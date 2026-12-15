@@ -10,10 +10,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -22,6 +30,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.Density
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -1089,4 +1098,123 @@ class GearSpeciesChecklistScreenTests {
             assertEquals(WizardStep.GearSpeciesSearch, navigatedStep)
             assertFalse(navigatedForGearCalled)
         }
+
+    private fun flaggedGearUse() =
+        gearUseWithAddedSpecies(listOf(cod.id, plaice.id)).let { gear ->
+            gear.copy(
+                speciesWeights =
+                    gear.speciesWeights.mapIndexed { index, entry ->
+                        entry.copy(
+                            confirmedCaught = true,
+                            weightAboveMinimumSizeKg = 5.0,
+                            needsReview = index == 0,
+                        )
+                    },
+            )
+        }
+
+    @Test
+    fun needsReviewBannerHasHeadingIsFocusedAndOnlyFlaggedRowsShowTheTag() {
+        val gearUse = flaggedGearUse()
+        composeTestRule.setContent {
+            MmoTheme {
+                GearSpeciesChecklistScreenContent(
+                    draft = draftWith(gearUse),
+                    gearUse = gearUse,
+                    speciesList = speciesList,
+                    onRemoveSpeciesRequested = {},
+                    onAddAnotherSpecies = {},
+                    onSubmit = {},
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(GearSpeciesChecklistScreenTestTags.NEEDS_REVIEW_BANNER).assertIsFocused()
+        composeTestRule
+            .onNode(hasTestTag(GearSpeciesChecklistScreenTestTags.NEEDS_REVIEW_BANNER))
+            .assert(hasText("Check your species and weights", substring = true))
+        composeTestRule
+            .onNode(
+                SemanticsMatcher.keyIsDefined(
+                    SemanticsProperties.Heading,
+                ) and hasText("Check your species and weights"),
+                useUnmergedTree = true,
+            ).assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Needs review").assertCountEquals(1)
+    }
+
+    @Test
+    fun noBannerOrTagIsShownWhenNothingNeedsReview() {
+        val gearUse = gearUseWithAddedSpecies(listOf(cod.id))
+        composeTestRule.setContent {
+            MmoTheme {
+                GearSpeciesChecklistScreenContent(
+                    draft = draftWith(gearUse),
+                    gearUse = gearUse,
+                    speciesList = speciesList,
+                    onRemoveSpeciesRequested = {},
+                    onAddAnotherSpecies = {},
+                    onSubmit = {},
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag(GearSpeciesChecklistScreenTestTags.NEEDS_REVIEW_BANNER).assertDoesNotExist()
+        composeTestRule.onAllNodesWithText("Needs review").assertCountEquals(0)
+    }
+
+    @Test
+    fun savingAFlaggedChecklistSubmitsEntriesWithTheFlagCleared() {
+        var submitted: CatchRecordDraft? = null
+        val gearUse = flaggedGearUse()
+        composeTestRule.setContent {
+            MmoTheme {
+                GearSpeciesChecklistScreenContent(
+                    draft = draftWith(gearUse),
+                    gearUse = gearUse,
+                    speciesList = speciesList,
+                    onRemoveSpeciesRequested = {},
+                    onAddAnotherSpecies = {},
+                    onSubmit = { submitted = it },
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag(GearSpeciesChecklistScreenTestTags.SAVE_ACTION).performScrollTo().performClick()
+
+        val entries =
+            submitted
+                ?.gearUses
+                ?.single()
+                ?.speciesWeights
+                .orEmpty()
+        assertEquals(2, entries.size)
+        assertTrue(entries.none { it.needsReview })
+    }
+
+    @Test
+    fun needsReviewBannerRemainsAMergedFocusedNodeAtTwoTimesFontScale() {
+        val gearUse = flaggedGearUse()
+        composeTestRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
+                MmoTheme {
+                    GearSpeciesChecklistScreenContent(
+                        draft = draftWith(gearUse),
+                        gearUse = gearUse,
+                        speciesList = speciesList,
+                        onRemoveSpeciesRequested = {},
+                        onAddAnotherSpecies = {},
+                        onSubmit = {},
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(GearSpeciesChecklistScreenTestTags.NEEDS_REVIEW_BANNER).assertIsFocused()
+        composeTestRule.onNodeWithTag(GearSpeciesChecklistScreenTestTags.NEEDS_REVIEW_BANNER).assertIsDisplayed()
+    }
 }

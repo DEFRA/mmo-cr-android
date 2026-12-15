@@ -29,7 +29,7 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.Spec
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.SpeciesWeightPrecision
 
 /**
- * JVM/Robolectric port of the androidTest `RemoveSpeciesScreenTest` — exercises the public,
+ * JVM/Robolectric port of the androidTest `RemoveSpeciesScreenTest` â€” exercises the public,
  * state-independent [RemoveSpeciesScreenContent] directly, for the `testDebugUnitTest` coverage gate.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -111,9 +111,9 @@ class RemoveSpeciesScreenTests {
         }
 
         composeTestRule
-            .onNodeWithText("Select the species you want to remove, then delete them.")
+            .onNodeWithText("Select the species you want to remove, then continue.")
             .assertIsDisplayed()
-        composeTestRule.onNodeWithTag(RemoveSpeciesScreenTestTags.DELETE_ACTION).assertTextEquals("Delete")
+        composeTestRule.onNodeWithTag(RemoveSpeciesScreenTestTags.DELETE_ACTION).assertTextEquals("Continue")
     }
 
     @Test

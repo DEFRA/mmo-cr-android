@@ -103,6 +103,11 @@ data class SpeciesWeightEntry(
     val weightBelowMinimumSizeKg: Double? = null,
     val weightLegallyDiscardedKg: Double? = null,
     val confirmedCaught: Boolean = false,
+    /**
+     * True when the gear use's statistical sub-rectangle changed after this entry was captured: the entry
+     * is kept but must be re-confirmed on the checklist before submission (FR10, ADR 0006). Local only.
+     */
+    val needsReview: Boolean = false,
 )
 
 /**

@@ -24,6 +24,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -35,6 +37,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -44,10 +47,6 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.trip.
 data class GdsAutocompleteOption(
     val id: String,
     val label: String,
-    /** An optional second line (e.g. coordinates/ICES rectangle) — `null` renders exactly as before. */
-    val secondaryLabel: String? = null,
-    /** Replaces the merged row's TalkBack name when the visual text alone reads poorly (e.g. coordinates). */
-    val accessibilityLabel: String? = null,
 )
 
 @Suppress("FunctionNaming", "LongParameterList", "LongMethod")
@@ -66,6 +65,8 @@ fun GdsAutocompleteField(
     // already serves as the GDS question/label for these single-question-per-page screens.
     placeholder: String? = null,
     errorText: String? = null,
+    errorTestTag: String? = null,
+    focusRequester: FocusRequester? = null,
     // Both default to the existing port-search behaviour so every current call site (port screens,
     // GdsAutocompleteFieldTest) is unaffected; gear search overrides only [noMatchesText] since the
     // "type more characters"/"N suggestions available" wording is already generic.
@@ -130,6 +131,7 @@ fun GdsAutocompleteField(
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                     .testTag(fieldTestTag)
                     .semantics {
                         // The in-box prompt is the field's only visible name, so it is spoken even once typed over.
@@ -163,8 +165,18 @@ fun GdsAutocompleteField(
             Text(
                 text = errorText,
                 color = MmoColors.ErrorRed,
+                fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = Spacing.xs),
+                modifier =
+                    Modifier.padding(top = Spacing.xs).then(
+                        if (errorTestTag !=
+                            null
+                        ) {
+                            Modifier.testTag(errorTestTag)
+                        } else {
+                            Modifier
+                        },
+                    ),
             )
         }
         Text(
@@ -230,25 +242,15 @@ private fun AutocompleteSuggestions(
                         ).testTag("${suggestionTestTagPrefix}_$index")
                         .semantics {
                             role = Role.Button
-                            option.accessibilityLabel?.let { contentDescription = it }
                         },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val textColor = if (isHighlighted) MmoColors.White else MmoColors.Text
-                Column {
-                    Text(
-                        text = option.label,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = textColor,
-                    )
-                    option.secondaryLabel?.let { secondaryLabel ->
-                        Text(
-                            text = secondaryLabel,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = textColor,
-                        )
-                    }
-                }
+                Text(
+                    text = option.label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = textColor,
+                )
             }
         }
     }

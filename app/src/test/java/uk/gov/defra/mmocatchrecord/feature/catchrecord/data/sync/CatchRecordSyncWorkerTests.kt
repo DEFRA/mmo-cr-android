@@ -283,6 +283,27 @@ class CatchRecordSyncWorkerTests {
         }
 
     @Test
+    fun `a draft with a species needing review fails terminally without a network call`() =
+        runTest {
+            val base = pendingDraft()
+            val flagged =
+                base.copy(
+                    gearUses =
+                        base.gearUses.map { gear ->
+                            gear.copy(speciesWeights = gear.speciesWeights.map { it.copy(needsReview = true) })
+                        },
+                )
+            draftRepository.saveDraft(flagged).getOrThrow()
+            val submissionRepository = FakeCatchRecordSubmissionRepository(shouldSucceed = true)
+            val worker = buildWorker(submissionRepository, draftId = flagged.id)
+
+            val result = worker.doWork()
+
+            assertEquals(ListenableWorker.Result.failure(), result)
+            assertEquals(0, submissionRepository.submittedDrafts.size)
+        }
+
+    @Test
     fun `a transient (IOException) failure requests a retry and leaves the draft pending sync`() =
         runTest {
             val draft = pendingDraft()

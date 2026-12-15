@@ -2,9 +2,14 @@
 
 package uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.map
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -144,8 +149,6 @@ class MapScreenTest {
         composeTestRule.onNodeWithTag(MapScreenTestTags.MAP).assertIsDisplayed()
         composeTestRule.onNodeWithTag(MapScreenTestTags.MAP).performTouchInput { click() }
         composeTestRule.onNodeWithTag(MapScreenTestTags.MAP_SELECTED_TEXT).assertTextContains("38E95", substring = true)
-        // With map data loaded the map pushes the Save action below the fold of the scrolling wizard column.
-        composeTestRule.onNodeWithTag(MapScreenTestTags.GRID_SAVE_ACTION).performScrollTo().performClick()
 
         assertEquals("38E95", submittedDraft?.gearUses?.single()?.statisticalSubRectangleCode)
     }
@@ -241,24 +244,6 @@ class MapScreenTest {
         composeTestRule
             .onNodeWithText("Where was the majority of your catch caught using seine nets?")
             .assertDoesNotExist()
-    }
-
-    @Test
-    fun gridScreenWithNoSelectionShowsRequiredErrorAndDoesNotSubmit() {
-        var submittedDraft: CatchRecordDraft? = null
-        composeTestRule.setContent {
-            WizardTestTheme {
-                MapScreen(
-                    state = stateWith(pendingGearUse()),
-                    onSubmit = { submittedDraft = it },
-                    onBack = {},
-                )
-            }
-        }
-
-        composeTestRule.onNodeWithTag(MapScreenTestTags.GRID_SAVE_ACTION).performClick()
-        composeTestRule.onNodeWithTag(MapScreenTestTags.ERROR_MESSAGE).assertIsDisplayed()
-        assertNull(submittedDraft)
     }
 
     /**
@@ -358,21 +343,8 @@ class MapScreenTest {
 
         composeTestRule.onNodeWithTag(MapScreenTestTags.GRID_OTHER_ACTION).performClick()
         composeTestRule.onNodeWithTag("${MapScreenTestTags.RADIO_OPTION_PREFIX}_1").performClick()
-        composeTestRule.onNodeWithTag(MapScreenTestTags.RADIO_SAVE_ACTION).performClick()
 
         assertEquals("38E98", submittedDraft?.gearUses?.single()?.statisticalSubRectangleCode)
-    }
-
-    @Test
-    fun radioListWithNoSelectionShowsRequiredError() {
-        var submittedDraft: CatchRecordDraft? = null
-        setMapScreen(onSubmit = { submittedDraft = it })
-
-        composeTestRule.onNodeWithTag(MapScreenTestTags.GRID_OTHER_ACTION).performClick()
-        composeTestRule.onNodeWithTag(MapScreenTestTags.RADIO_SAVE_ACTION).performClick()
-
-        composeTestRule.onNodeWithTag(MapScreenTestTags.ERROR_MESSAGE).assertIsDisplayed()
-        assertNull(submittedDraft)
     }
 
     // --- Screen 3: "Other" (again) -> autocomplete search ----------------------------------------------
@@ -416,7 +388,7 @@ class MapScreenTest {
     }
 
     @Test
-    fun autocompleteScreenWithBlankInputShowsRequiredErrorSummary() {
+    fun autocompleteScreenWithBlankInputShowsRequiredError() {
         composeTestRule.setContent {
             WizardTestTheme {
                 MapScreen(state = stateWith(pendingGearUse()), onSubmit = {}, onBack = {})
@@ -428,14 +400,14 @@ class MapScreenTest {
 
         composeTestRule.onNodeWithTag(MapScreenTestTags.AUTOCOMPLETE_SAVE_ACTION).performClick()
 
-        composeTestRule.onNodeWithTag(MapScreenTestTags.ERROR_SUMMARY).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(MapScreenTestTags.ERROR_SUMMARY).assertIsDisplayed().assertHasNoClickAction()
         composeTestRule
-            .onNodeWithText("Select the statistical sub area where the majority of your catch was caught.")
+            .onNodeWithText("Select the statistical subrectangle where the majority of your catch was caught")
             .assertIsDisplayed()
     }
 
     @Test
-    fun autocompleteScreenWithIncorrectlyFormattedInputShowsFormatErrorSummary() {
+    fun autocompleteScreenWithIncorrectlyFormattedInputShowsFormatError() {
         composeTestRule.setContent {
             WizardTestTheme {
                 MapScreen(state = stateWith(pendingGearUse()), onSubmit = {}, onBack = {})
@@ -451,12 +423,14 @@ class MapScreenTest {
         composeTestRule
             .onNodeWithText("Enter a statistical sub area in the correct format, for example 38E84")
             .assertIsDisplayed()
+            .assertHasNoClickAction()
+        composeTestRule.onNodeWithTag(MapScreenTestTags.ERROR_SUMMARY).assertIsDisplayed()
     }
 
-    // --- FR5/FR6: coordinates and ICES rectangle in search results -------------------------------------
+    // --- Autocomplete suggestions -------------------------------------------------------------------
 
     @Test
-    fun autocompleteScreenShowsCoordinatesAndIcesRectangleForAMatchedCode() {
+    fun autocompleteScreenSuggestionRowTextIsExactlyTheCodeForPartialAndExactInput() {
         composeTestRule.setContent {
             WizardTestTheme {
                 MapScreen(
@@ -474,15 +448,16 @@ class MapScreenTest {
 
         // Suggestions render inline below the field, so on-device they can sit under the IME/fold.
         composeTestRule
-            .onNodeWithText("ICES rectangle Test area, centre 55.00°N, 0.00°E")
+            .onNodeWithTag("${MapScreenTestTags.SUGGESTION_PREFIX}_0")
             .performScrollTo()
-            .assertIsDisplayed()
+            .assertTextEquals("38E95")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
 
         composeTestRule.onNodeWithTag(MapScreenTestTags.AUTOCOMPLETE_FIELD).performTextReplacement("38E95")
         composeTestRule
-            .onNodeWithTag(MapScreenTestTags.AUTOCOMPLETE_COORDINATES)
-            .performScrollTo()
-            .assertTextContains("Centre of area: 55.00°N, 0.00°E")
+            .onNodeWithTag("${MapScreenTestTags.SUGGESTION_PREFIX}_0")
+            .assertTextEquals("38E95")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
     }
 
     // --- Defensive fallback -----------------------------------------------------------------------------

@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +33,8 @@ data class GdsCheckboxOption(
     val label: String,
     /** Secondary, greyed summary line rendered under [label] (e.g. a gear's measurement summary). */
     val secondaryText: String? = null,
+    /** Optional status tag (text + icon, never colour alone) shown under [label], e.g. "Needs review". */
+    val statusTag: String? = null,
 )
 
 /**
@@ -115,6 +119,28 @@ private fun GdsCheckboxOptionRow(
                     color = MmoColors.Grey1,
                 )
             }
+            if (option.statusTag != null) {
+                StatusTag(text = option.statusTag)
+            }
+        }
+    }
+}
+
+/** Small status tag: warning icon plus white-on-GovBlue text (about 5.2:1), so meaning is never colour alone. */
+@Composable
+private fun StatusTag(text: String) {
+    Row(
+        modifier = Modifier.padding(top = Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        CustomWarningIcon(tint = MmoColors.GovBlue, modifier = Modifier.size(Spacing.m))
+        Surface(color = MmoColors.GovBlue) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyMedium.copy(color = MmoColors.White, fontWeight = FontWeight.Bold),
+                modifier = Modifier.padding(horizontal = Spacing.xs, vertical = Spacing.xxs),
+            )
         }
     }
 }

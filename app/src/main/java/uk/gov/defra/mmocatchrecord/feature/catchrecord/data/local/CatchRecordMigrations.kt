@@ -326,6 +326,16 @@ object CatchRecordMigrations {
             }
         }
 
+    /** v16 -> v17 (ADR 0006/0010): additive needsReview flag on species weights, default 0. */
+    val MIGRATION_16_17 =
+        object : Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE catch_record_species_weight ADD COLUMN needsReview INTEGER NOT NULL DEFAULT 0",
+                )
+            }
+        }
+
     val ALL =
         arrayOf(
             MIGRATION_1_2,
@@ -343,5 +353,6 @@ object CatchRecordMigrations {
             MIGRATION_13_14,
             MIGRATION_14_15,
             MIGRATION_15_16,
+            MIGRATION_16_17,
         )
 }

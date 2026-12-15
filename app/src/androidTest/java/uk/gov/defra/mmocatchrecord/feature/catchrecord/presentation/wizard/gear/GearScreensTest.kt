@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -164,7 +165,7 @@ class GearScreensTest {
     }
 
     @Test
-    fun gearSearchScreenShowsWhatGearDidYouUseHeadingWhenDraftHasNoGearYet() {
+    fun gearSearchScreenShowsEnterGearHeadingWhenDraftHasNoGearYet() {
         val draft = sampleDraft(emptyList())
         val state = CatchRecordFlowViewState(status = UiStatus.Content(draft), gearTypes = gearTypes)
         composeTestRule.setContent {
@@ -173,11 +174,11 @@ class GearScreensTest {
             }
         }
 
-        composeTestRule.onNodeWithText("What gear did you use?").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Enter the gear you want to add to your list").assertIsDisplayed()
     }
 
     @Test
-    fun gearSearchScreenShowsAddGearToYourListHeadingWhenAddingAnotherGear() {
+    fun gearSearchScreenShowsEnterGearHeadingWhenAddingAnotherGear() {
         val draft = sampleDraft(listOf(gearUseSeineNets))
         val state = CatchRecordFlowViewState(status = UiStatus.Content(draft), gearTypes = gearTypes)
         composeTestRule.setContent {
@@ -186,7 +187,7 @@ class GearScreensTest {
             }
         }
 
-        composeTestRule.onNodeWithText("Add gear to your list").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Enter the gear you want to add to your list").assertIsDisplayed()
     }
 
     @Test
@@ -373,7 +374,7 @@ class GearScreensTest {
     }
 
     @Test
-    fun measurementScreenWithMissingRequiredValueShowsErrorSummaryAndDoesNotSubmit() {
+    fun measurementScreenWithMissingRequiredValueShowsInlineErrorAndDoesNotSubmit() {
         var submitted: Map<String, MeasurementValue>? = null
         composeTestRule.setContent {
             MmoTheme {
@@ -382,7 +383,8 @@ class GearScreensTest {
         }
 
         composeTestRule.onNodeWithTag(GearMeasurementScreenTestTags.SAVE_ACTION).performClick()
-        composeTestRule.onNodeWithTag(GearMeasurementScreenTestTags.ERROR_SUMMARY).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("${GearMeasurementScreenTestTags.FIELD_ERROR_PREFIX}_0").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("There is a problem").assertCountEquals(0)
         assertNull(submitted)
     }
 
@@ -398,7 +400,7 @@ class GearScreensTest {
      * on top of it (that combination is what proved flaky here). The "Required"-vs-"Numeric" error paths
      * are exercised deterministically at the pure-validator level in the validator tests,
      * and the "Numeric" error path is exercised through a real, reachable UI input (a lone decimal point)
-     * in [measurementScreenWithALoneDecimalPointShowsErrorSummaryAndDoesNotSubmit] below.
+     * in [measurementScreenWithALoneDecimalPointShowsInlineErrorAndDoesNotSubmit] below.
      */
     @Test
     fun measurementScreenFiltersOutNonNumericCharactersAsTheyAreTyped() {
@@ -426,7 +428,7 @@ class GearScreensTest {
      * this UI-reachable "Numeric" error path covered for the schema type the validator still supports.
      */
     @Test
-    fun measurementScreenWithALoneDecimalPointShowsErrorSummaryAndDoesNotSubmit() {
+    fun measurementScreenWithALoneDecimalPointShowsInlineErrorAndDoesNotSubmit() {
         val syntheticDecimalGearType =
             GearType(
                 id = "gear-synthetic-decimal",
@@ -449,7 +451,8 @@ class GearScreensTest {
 
         composeTestRule.onNodeWithTag("${GearMeasurementScreenTestTags.FIELD_PREFIX}_0").performTextInput(".")
         composeTestRule.onNodeWithTag(GearMeasurementScreenTestTags.SAVE_ACTION).performClick()
-        composeTestRule.onNodeWithTag(GearMeasurementScreenTestTags.ERROR_SUMMARY).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("${GearMeasurementScreenTestTags.FIELD_ERROR_PREFIX}_0").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("There is a problem").assertCountEquals(0)
         assertNull(submitted)
     }
 
@@ -495,6 +498,52 @@ class GearScreensTest {
 
         composeTestRule.onNodeWithTag("${GearSummaryScreenTestTags.CHECKBOX_PREFIX}_0").assertIsOff()
         composeTestRule.onNodeWithTag("${GearSummaryScreenTestTags.CHECKBOX_PREFIX}_1").assertIsOff()
+    }
+
+    @Test
+    fun saveWithNoGearTickedShowsTheErrorAndDoesNotSubmit() {
+        var submitted = false
+        composeTestRule.setContent {
+            MmoTheme {
+                GearSummaryScreenContent(
+                    draft = sampleDraft(listOf(gearUseSeineNets)),
+                    gearTypes = gearTypes,
+                    onRemoveGear = {},
+                    onAddAnotherGear = {},
+                    onSubmit = { submitted = true },
+                )
+            }
+        }
+
+        composeTestRule.onAllNodesWithTag(GearSummaryScreenTestTags.NONE_SELECTED_ERROR).assertCountEquals(0)
+        composeTestRule.onNodeWithTag(GearSummaryScreenTestTags.SAVE_ACTION).performClick()
+
+        composeTestRule.onNodeWithTag(GearSummaryScreenTestTags.NONE_SELECTED_ERROR).assertIsDisplayed()
+        assertTrue(!submitted)
+    }
+
+    @Test
+    fun tickingAGearClearsTheNoneSelectedErrorAndSaveThenSubmits() {
+        var submitted = false
+        composeTestRule.setContent {
+            MmoTheme {
+                GearSummaryScreenContent(
+                    draft = sampleDraft(listOf(gearUseSeineNets)),
+                    gearTypes = gearTypes,
+                    onRemoveGear = {},
+                    onAddAnotherGear = {},
+                    onSubmit = { submitted = true },
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag(GearSummaryScreenTestTags.SAVE_ACTION).performClick()
+        composeTestRule.onNodeWithTag(GearSummaryScreenTestTags.NONE_SELECTED_ERROR).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("${GearSummaryScreenTestTags.CHECKBOX_PREFIX}_0").performClick()
+        composeTestRule.onAllNodesWithTag(GearSummaryScreenTestTags.NONE_SELECTED_ERROR).assertCountEquals(0)
+        composeTestRule.onNodeWithTag(GearSummaryScreenTestTags.SAVE_ACTION).performClick()
+
+        assertTrue(submitted)
     }
 
     @Test

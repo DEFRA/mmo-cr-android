@@ -105,6 +105,11 @@ for `10.0.2.2` and `localhost` (`includeSubdomains="false"`), with the same `cle
 has no `cleartextTrafficPermitted` attribute, so it cannot express a scoped cleartext exception; a
 debug-variant resource override is the correct mechanism here.
 
+The same debug-only file also trusts **user-installed CAs** via `<debug-overrides>` (effective only when
+`android:debuggable` is true), alongside system CAs, so debug builds work on emulators/devices behind corporate TLS-inspecting proxies (e.g.
+Zscaler) once the proxy's root CA is installed as a user certificate. Release builds use `main`'s config
+and continue to trust **system CAs only**.
+
 ### No certificate pinning (for now)
 
 Certificate pinning is not added in this phase. Rationale: DEV's chain terminates at a publicly-trusted,

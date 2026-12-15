@@ -6,6 +6,8 @@ Accepted (2026-12-02) for CRAR-441; route, identifier and filename handling alig
 merged web implementation (DEFRA/mmo-cr-external-frontend PR #55, CRAR-439). The feature still ships off
 behind the `ENABLE_RECORD_PDF` switch until the open items below are closed.
 
+Amended (2026-12-10): the "Open PDF" (`ACTION_VIEW`) action was removed; the success screen offers Download only.
+
 ## Context
 
 A signed-in user must be able to download a PDF of a submitted catch record, "the same as the web
@@ -22,8 +24,9 @@ service" (CRAR-441). The app has no on-device PDF renderer and the web service a
    (HTTP 200, `application/pdf`, `%PDF-` magic bytes, size cap), then atomically renamed to
    the allow-listed download file name (decision 9). Leftovers are removed before each download.
 4. **User chooses where it goes.** The cached file is copied through the system Save-as picker
-   (`ActivityResultContracts.CreateDocument("application/pdf")`): no storage permission. "Open PDF" then
-   uses `ACTION_VIEW` with `FLAG_GRANT_READ_URI_PERMISSION`. No notification and no WorkManager; the
+   (`ActivityResultContracts.CreateDocument("application/pdf")`): no storage permission. The app does not
+   open the saved file itself; the user opens it from the location they chose. No notification and no
+   WorkManager; the
    download is a foreground, user-initiated action. The cache copy is deleted after saving or cancelling.
 5. **Online only.** The use case checks connectivity before any request (offline means zero API calls).
    The button stays enabled offline so the user gets an explanation rather than a dead control.

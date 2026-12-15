@@ -211,7 +211,11 @@ fun MmoNavHost(
                 MapScreen(
                     viewModel = catchRecordFlowViewModel(navController, backStackEntry),
                     editGearUseId = editGearUseId,
-                    onNavigate = { navController.navigate(routeFor(it)) },
+                    onNavigate = {
+                        navController.navigate(
+                            if (editGearUseId != null) editRouteFor(it, editGearUseId) else routeFor(it),
+                        )
+                    },
                     onBack = { navController.popBackStack() },
                 )
             }

@@ -715,4 +715,39 @@ class RoomCatchRecordDraftRepositoryTests {
             repository.saveDraft(started.copy(vesselId = "vessel-hercules")).getOrThrow()
             assertEquals("owner-a", dao.findOwnerKey(started.id))
         }
+
+    @Test
+    fun `the needsReview flag round-trips and defaults to false`() =
+        runTest {
+            val started = repository.startDraft("vessel-hercules").getOrThrow()
+            val draft =
+                started.copy(
+                    gearUses =
+                        listOf(
+                            GearUse(
+                                id = "gear-1",
+                                gearTypeId = "gear-seine-nets",
+                                statisticalSubRectangleCode = "38E95",
+                                confirmedUsedOnTrip = true,
+                                speciesWeights =
+                                    listOf(
+                                        SpeciesWeightEntry(id = "sw-1", speciesId = "species-cod", needsReview = true),
+                                        SpeciesWeightEntry(id = "sw-2", speciesId = "species-plaice"),
+                                    ),
+                            ),
+                        ),
+                )
+            repository.saveDraft(draft).getOrThrow()
+
+            val entries =
+                repository
+                    .getDraftById(started.id)
+                    .getOrThrow()!!
+                    .gearUses
+                    .single()
+                    .speciesWeights
+
+            assertEquals(true, entries.first { it.id == "sw-1" }.needsReview)
+            assertEquals(false, entries.first { it.id == "sw-2" }.needsReview)
+        }
 }

@@ -145,10 +145,10 @@
     <string name="port_search_no_matches_found">Ni chanfuwyd porthladdoedd cyfatebol</string>
     <string name="phase_three_complete_title">Offer wedi\'u hychwanegu</string>
     <string name="phase_three_complete_body">Mae llong, amseriad y daith, dyddiadau, porthladdoedd ac offer y daith wedi\'u cadw bellach. Mae\'r camau ardal ystadegol, rhywogaethau, storio glanio ac adolygu yn parhau y tu allan i gwmpas y cam hwn.</string>
-    <string name="gear_search_title">Pa offer wnaethoch chi ei ddefnyddio?</string>
-    <string name="gear_search_title_add_another">Ychwanegu offer at eich rhestr</string>
+    <string name="gear_search_title">Rhowch yr offer rydych am ei ychwanegu at eich rhestr</string>
     <string name="gear_search_no_matches_found">Ni chanfuwyd mathau o offer cyfatebol</string>
     <string name="gear_selection_error">Dewiswch fath o offer neu ddewiswch un o\'r rhestr</string>
+    <string name="gear_summary_error_none_selected">Dewiswch yr offer a ddefnyddiwyd ar y daith hon</string>
     <string name="gear_measurement_title">Rhowch y mesuriadau ar gyfer %1$s</string>
     <string name="gear_measurement_title_fallback">Rhowch y mesuriadau ar gyfer yr offer hwn</string>
     <string name="gear_measurement_missing_gear_type">Methu llwytho mesuriadau\'r offer hwn. Ewch yn ôl a dewiswch yr offer eto.</string>
@@ -163,6 +163,14 @@
     <string name="gear_measurement_field_total_length_of_nets_hauled_m">Cyfanswm hyd y rhwydi a dynnwyd (m)</string>
     <string name="gear_measurement_field_total_length_of_nets_left_in_water_m">Cyfanswm hyd y rhwydi a adawyd yn y dŵr (m)</string>
     <string name="gear_measurement_error_required">Rhowch %1$s</string>
+    <string name="gear_measurement_error_required_number_of_trawl_nets">Rhowch nifer y rhwydi llusgo</string>
+    <string name="gear_measurement_error_required_number_of_rods_and_lines">Rhowch nifer y gwiail a\'r llinynnau</string>
+    <string name="gear_measurement_error_required_total_hooks_hauled">Rhowch gyfanswm y bachau a dynnwyd</string>
+    <string name="gear_measurement_error_required_total_pots_or_traps_hauled">Rhowch gyfanswm y potiau neu\'r trapiau a dynnwyd</string>
+    <string name="gear_measurement_error_required_total_length_of_nets_hauled_m">Rhowch gyfanswm hyd y rhwydi a dynnwyd (m)</string>
+    <string name="gear_measurement_error_required_total_hooks_left_in_water">Rhowch gyfanswm y bachau a adawyd yn y dŵr</string>
+    <string name="gear_measurement_error_required_total_pots_or_traps_left_in_water">Rhowch gyfanswm y potiau neu\'r trapiau a adawyd yn y dŵr</string>
+    <string name="gear_measurement_error_required_total_length_of_nets_left_in_water_m">Rhowch gyfanswm hyd y rhwydi a adawyd yn y dŵr (m)</string>
     <string name="gear_measurement_error_numeric">Rhaid i %1$s fod yn rif</string>
     <string name="gear_summary_title">Pa offer wnaethoch chi ei ddefnyddio?</string>
     <string name="gear_summary_instruction">Dewiswch yr holl offer a ddefnyddiwyd ar eich llong.</string>
@@ -179,7 +187,9 @@
     <string name="gear_stat_rectangle_body_select_other">Dewiswch yr ardal lle cafodd y rhan fwyaf o\'ch dalfa ei dal. Os nad yw wedi\'i restru, dewiswch Arall i\'w nodi.</string>
     <string name="gear_stat_rectangle_other_option">Arall</string>
     <string name="gear_stat_rectangle_no_matches_found">Ni chanfuwyd is-ardaloedd ystadegol cyfatebol</string>
-    <string name="gear_stat_rectangle_error_required">Dewiswch is-ardal ystadegol</string>
+    <!-- TODO CRAR-445: Welsh translations needed for the two strings below -->
+    <string name="gear_stat_rectangle_error_area_required">Dewiswch is-ardal ystadegol</string>
+    <string name="gear_stat_rectangle_error_subrectangle_required">Dewiswch is-ardal ystadegol</string>
     <string name="gear_stat_rectangle_error_format">Nodwch is-ardal ystadegol yn y fformat cywir, er enghraifft 38E84</string>
     <string name="gear_stat_rectangle_error_not_found">Nodwch god is-ardal ystadegol dilys.</string>
     <string name="gear_stat_rectangle_selected_area">Ardal a ddewiswyd: %1$s</string>
@@ -188,26 +198,15 @@
     <string name="gear_stat_rectangle_map_content_description">Map o is-ardaloedd ystadegol pysgodfeydd ger eich porthladd ymadael. %1$s Llusgwch i banio a phinsiwch i chwyddo. Dewiswch Arall am restr y gallwch chwilio ynddi heb ddefnyddio\'r map.</string>
     <!-- Known limitation: machine-translated placeholder pending professional Welsh translation review. -->
     <string name="gear_stat_rectangle_map_choose_from_list_action">Dewiswch is-ardal ystadegol o restr</string>
-    <!-- Known limitation: machine-translated placeholder pending professional Welsh translation review. -->
-    <string name="coordinate_north">G</string>
-    <string name="coordinate_south">D</string>
-    <string name="coordinate_east">Dn</string>
-    <string name="coordinate_west">Gn</string>
-    <string name="coordinate_north_spoken">gogledd</string>
-    <string name="coordinate_south_spoken">de</string>
-    <string name="coordinate_east_spoken">dwyrain</string>
-    <string name="coordinate_west_spoken">gorllewin</string>
-    <string name="gear_stat_rectangle_coordinates">Canol yr ardal: %1$s°%2$s, %3$s°%4$s</string>
-    <string name="gear_stat_rectangle_coordinates_spoken">Canol yr ardal, %1$s gradd %2$s, %3$s gradd %4$s</string>
-    <string name="gear_stat_rectangle_suggestion_secondary">Petryal ICES %1$s, canol %2$s°%3$s, %4$s°%5$s</string>
-    <string name="gear_stat_rectangle_suggestion_secondary_no_ices">Canol %1$s°%2$s, %3$s°%4$s</string>
-    <string name="gear_stat_rectangle_suggestion_accessibility">%1$s, petryal ICES %2$s, canol %3$s gradd %4$s, %5$s gradd %6$s</string>
-    <string name="gear_stat_rectangle_suggestion_accessibility_no_ices">%1$s, canol %2$s gradd %3$s, %4$s gradd %5$s</string>
     <string name="gear_species_search_title">Pa rywogaethau wnaethoch chi ddal gyda %1$s?</string>
     <string name="gear_species_search_title_fallback">Pa rywogaethau wnaethoch chi ddal?</string>
     <string name="gear_species_search_no_matches_found">Dim rhywogaethau cyfatebol wedi\'u canfod</string>
     <string name="gear_species_search_error_empty">Nodwch y rhywogaeth rydych am ei hychwanegu</string>
     <string name="gear_species_search_error_no_selection">Dewiswch rywogaeth i\'w hychwanegu</string>
+    <!-- TODO(translation): English text pending human Welsh translation and content sign-off. -->
+    <string name="species_needs_review_banner_title">Check your species and weights</string>
+    <string name="species_needs_review_banner_body">You changed the fishing area for this gear. Check each species and weight is still correct, then select Save and continue.</string>
+    <string name="species_needs_review_tag">Needs review</string>
     <string name="gear_species_checklist_instruction">Dewiswch bob rhywogaeth a ddaliwyd gennych, gyda neu heb gwotâu dal. Yna nodwch bwysau byw amcangyfrifedig. Gellir trosi pwysau glanio yn bwysau byw drwy eu lluosi â ffactor trosi.</string>
     <string name="weight_above_minimum_size_label">Pwysau uwchlaw\'r maint lleiaf a gedwir (kg)</string>
     <string name="add_weight_below_minimum_size_action">Ychwanegu pwysau islaw\'r maint lleiaf a gedwir (kg)</string>
@@ -221,9 +220,9 @@
     <string name="species_checklist_error_required">Dewiswch o leiaf un rhywogaeth</string>
     <string name="remove_species_title">Dileu rhywogaeth a ddaliwyd gyda %1$s</string>
     <string name="remove_species_title_fallback">Dileu rhywogaeth</string>
-    <string name="remove_species_instruction">Dewiswch y rhywogaethau rydych am eu dileu, yna dilëwch nhw.</string>
+    <string name="remove_species_instruction">Dewiswch y rhywogaethau rydych am eu dileu, yna parhewch.</string>
     <string name="remove_species_error_required">Dewiswch y rhywogaethau rydych am eu dileu</string>
-    <string name="delete_action">Dileu</string>
+    <string name="remove_species_continue_action">Parhau</string>
     <string name="species_weight_error_required_above_min">Nodwch y pwysau uwchlaw\'r maint lleiaf a gedwir</string>
     <string name="species_weight_error_required_kept_onboard">Nodwch y pwysau uwchlaw\'r maint lleiaf a gedwir ar y cwch neu mewn cewyll cadw mewn cilogramau</string>
     <!-- Known limitation: machine-translated placeholder pending professional Welsh translation review. -->
@@ -304,7 +303,6 @@
     <string name="submission_pending_sync_body">Mae eich cofnod dalfa wedi\'i gadw a bydd yn cael ei anfon yn awtomatig y tro nesaf y bydd gennych signal symudol neu gysylltiad Wi-Fi.</string>
     <string name="submission_pending_sync_check_records">Gwiriwch eich cofnodion dalfa</string>
     <string name="submission_pending_sync_check_records_suffix">i wneud yn siŵr bod y statws yn newid i Wedi\'i Gyflwyno. Chi sy\'n gyfrifol am wneud yn siŵr ein bod yn ei dderbyn.</string>
-    <string name="submission_pending_sync_warning">Rhaid i chi gofnodi eich dalfa o fewn 24 awr i lanio.</string>
     <string name="wizard_error_retry_action">Rhowch gynnig arall arni</string>
     <string name="unsaved_changes_dialog_title">Mae gennych newidiadau heb eu cadw</string>
     <string name="unsaved_changes_dialog_body">Os byddwch yn gadael y dudalen hon, ni fydd y wybodaeth rydych wedi\'i nodi yn cael ei chadw.</string>
@@ -375,8 +373,6 @@
     <string name="pdf_download_action">Lawrlwytho PDF</string>
     <string name="pdf_download_in_progress">Yn lawrlwytho eich PDF</string>
     <string name="pdf_download_saving">Yn cadw eich PDF</string>
-    <string name="pdf_download_saved">Cadwyd y PDF</string>
-    <string name="pdf_open_action">Agor y PDF</string>
     <string name="pdf_error_offline">Rydych all-lein. Cysylltwch â\'r rhyngrwyd a rhowch gynnig arall arni.</string>
     <string name="pdf_error_session_expired">Mae eich sesiwn wedi dod i ben. Caewch ac ailagorwch yr ap i fewngofnodi eto, yna lawrlwythwch y PDF.</string>
     <string name="pdf_error_forbidden">Nid oes gennych ganiatâd i lawrlwytho\'r cofnod dalfa hwn.</string>
@@ -384,7 +380,6 @@
     <string name="pdf_error_transient">Ni ellid lawrlwytho\'r PDF. Rhowch gynnig arall arni.</string>
     <string name="pdf_error_invalid">Nid oedd y ffeil a dderbyniwyd yn PDF dilys. Rhowch gynnig arall arni yn nes ymlaen.</string>
     <string name="pdf_error_save_failed">Ni ellid cadw\'r PDF. Rhowch gynnig arall arni.</string>
-    <string name="pdf_error_no_app">Nid oes ap ar y ddyfais hon sy\'n gallu agor PDFau.</string>
     <string name="pdf_error_not_configured">Nid yw lawrlwytho PDF ar gael eto.</string>
     <string name="submission_failed_banner_title">Methwyd anfon eich cofnod dalfa</string>
     <string name="submission_failed_body_title">Mae eich cofnod dalfa wedi\'i gadw o hyd ar y ddyfais hon</string>

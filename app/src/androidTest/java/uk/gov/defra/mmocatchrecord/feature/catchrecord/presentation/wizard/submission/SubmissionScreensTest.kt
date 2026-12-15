@@ -131,39 +131,10 @@ class SubmissionScreensTest {
             .performScrollTo()
             .assertIsDisplayed()
         composeTestRule
-            .onNodeWithTag(SubmissionPendingSyncScreenTestTags.WARNING)
-            .performScrollTo()
-            .assertIsDisplayed()
-        composeTestRule
             .onNodeWithText("You must record your catch within 24 hours of landing.")
-            .performScrollTo()
-            .assertIsDisplayed()
+            .assertDoesNotExist()
         composeTestRule
             .onNodeWithTag(SubmissionPendingSyncScreenTestTags.VIEW_RECORDS_ACTION)
-            .performScrollTo()
-            .assertIsDisplayed()
-    }
-
-    @Test
-    fun pendingSyncWarningConveysMeaningThroughTextNotIconOrColourAlone() {
-        // WCAG 2.2 AA: GdsWarningText pairs its triangle icon with bold text, never relying on the icon or
-        // any colour alone — the exact same information must be present as plain, readable text.
-        composeTestRule.setContent {
-            MmoTheme {
-                SubmissionPendingSyncScreenContent(
-                    draft = draft(),
-                    onViewRecords = {},
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                )
-            }
-        }
-
-        composeTestRule
-            .onNodeWithTag(SubmissionPendingSyncScreenTestTags.WARNING)
-            .performScrollTo()
-            .assertIsDisplayed()
-        composeTestRule
-            .onNodeWithText("You must record your catch within 24 hours of landing.")
             .performScrollTo()
             .assertIsDisplayed()
     }

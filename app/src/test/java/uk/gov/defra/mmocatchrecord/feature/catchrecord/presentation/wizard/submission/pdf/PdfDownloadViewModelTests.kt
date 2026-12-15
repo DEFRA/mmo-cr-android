@@ -312,16 +312,6 @@ class PdfDownloadViewModelTests {
         }
 
     @Test
-    fun `no app to open shows a non retryable message`() =
-        runTest(dispatcher) {
-            val vm = viewModel(FakeCatchRecordPdfRepository())
-
-            vm.dispatch(PdfDownloadEvent.NoAppToOpen)
-
-            assertEquals(PdfDownloadState.Error(R.string.pdf_error_no_app, false), vm.current())
-        }
-
-    @Test
     fun `clearing the view model deletes an unsaved cache file`() =
         runTest(dispatcher) {
             val pdf = cachedPdf()

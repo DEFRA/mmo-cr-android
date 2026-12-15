@@ -2,7 +2,6 @@
 
 package uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.map
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,17 +19,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.delay
 import uk.gov.defra.mmocatchrecord.R
 import uk.gov.defra.mmocatchrecord.common.design.AppLanguageProvider
 import uk.gov.defra.mmocatchrecord.common.design.GdsAutocompleteField
@@ -58,8 +51,6 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.CatchRecordFlowViewState
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.CatchRecordWizardScaffold
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardErrorState
-import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardErrorSummary
-import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardErrorSummaryItem
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardLoadingState
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardStep
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.catchRecordReference
@@ -108,22 +99,13 @@ object MapScreenTestTags {
     const val MAP_ERROR = "gear_stat_rectangle_map_error"
     const val MAP_SELECTED_TEXT = "gear_stat_rectangle_map_selected_text"
     const val GRID_OTHER_ACTION = "gear_stat_rectangle_grid_other_action"
-    const val GRID_SAVE_ACTION = "gear_stat_rectangle_grid_save_action"
     const val RADIO_OPTION_PREFIX = "gear_stat_rectangle_radio_option"
-    const val RADIO_SAVE_ACTION = "gear_stat_rectangle_radio_save_action"
     const val AUTOCOMPLETE_FIELD = "gear_stat_rectangle_autocomplete_field"
     const val LIVE_REGION = "gear_stat_rectangle_live_region"
     const val SUGGESTION_PREFIX = "gear_stat_rectangle_suggestion"
     const val NO_MATCHES = "gear_stat_rectangle_no_matches"
     const val AUTOCOMPLETE_SAVE_ACTION = "gear_stat_rectangle_autocomplete_save_action"
-    const val AUTOCOMPLETE_COORDINATES = "gear_stat_rectangle_autocomplete_coordinates"
-    const val COORDINATES_LIVE_REGION = "gear_stat_rectangle_coordinates_live_region"
 }
-
-/** Debounce before the coordinates live region speaks (FR6) — avoids queueing a stale announcement
- *  behind every keystroke, and keeps it from colliding with [GdsAutocompleteField]'s own suggestion-count
- *  live region (see ADR 0017, risk R6). */
-private const val COORDINATE_LIVE_REGION_DEBOUNCE_MS = 400L
 
 /** The special "Other" radio option id on the radio-list sub-screen (screen 2) — not a real rectangle code. */
 private const val OTHER_OPTION_ID = "other"
@@ -152,6 +134,14 @@ fun MapScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val mapDataState = rememberMapDataUiState()
+    var awaitingEditResult by rememberSaveable { mutableStateOf(false) }
+    // Navigate to the VM-resolved step (checklist if species were flagged, else CYA) once the save lands.
+    LaunchedEffect(awaitingEditResult, state.status) {
+        if (awaitingEditResult && state.status !is UiStatus.Loading) {
+            awaitingEditResult = false
+            if (state.status is UiStatus.Content) onNavigate(state.currentStep)
+        }
+    }
     MapScreen(
         state = state,
         editGearUseId = editGearUseId,
@@ -169,7 +159,8 @@ fun MapScreen(
                         ),
                     )
                 }
-                onNavigate(WizardStep.CheckYourAnswers)
+                awaitingEditResult = newCode != null
+                if (newCode == null) onNavigate(WizardStep.CheckYourAnswers)
             } else {
                 val nextStep = nextWizardStepForDraft(updatedDraft)
                 viewModel.dispatch(CatchRecordFlowEvent.SaveAndContinue(updatedDraft, nextStep))
@@ -273,10 +264,7 @@ fun MapScreenContent(
 
 /**
  * Screen 1: the real offline fisheries map (see [MapCanvas]) — replaces the previous schematic
- * [uk.gov.defra.mmocatchrecord.common.design.GdsStatisticalRectangleGrid]. The confirmed screenshots show no explicit "Save and continue" button here
- * (just "tap to select" + an "Other" link) — a Save action is added anyway as a deliberate, flagged
- * deviation: auto-navigating on tap is a poor pattern for screen-reader/switch-access users, and every
- * other selection screen in this wizard requires an explicit confirmation action.
+ * [uk.gov.defra.mmocatchrecord.common.design.GdsStatisticalRectangleGrid]. Tapping an area submits it immediately (no "Save and continue" button), per the confirmed design.
  */
 @Suppress("FunctionNaming")
 @Composable
@@ -291,7 +279,6 @@ private fun MapGridContent(
 ) {
     var selectedCode by
         rememberSaveable(gearUse.id) { mutableStateOf(gearUse.statisticalSubRectangleCode) }
-    var showError by rememberSaveable(gearUse.id) { mutableStateOf(false) }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
         Text(
@@ -306,14 +293,6 @@ private fun MapGridContent(
             text = stringResource(R.string.gear_stat_rectangle_body_other_hint),
             style = MaterialTheme.typography.bodyLarge,
         )
-        if (showError) {
-            Text(
-                text = stringResource(R.string.gear_stat_rectangle_error_required),
-                color = MmoColors.ErrorRed,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.testTag(MapScreenTestTags.ERROR_MESSAGE),
-            )
-        }
         when (mapDataState.mapStatus) {
             UiStatus.Idle, UiStatus.Loading -> WizardLoadingState()
             is UiStatus.Error ->
@@ -342,7 +321,7 @@ private fun MapGridContent(
                         selection =
                             MapSelectionState(selectedCode) {
                                 selectedCode = it
-                                showError = false
+                                it?.let(onSubmit)
                             },
                         modifier = Modifier.fillMaxWidth(),
                         onChooseFromListRequested = onOtherSelected,
@@ -380,18 +359,6 @@ private fun MapGridContent(
                         .testTag(MapScreenTestTags.GRID_OTHER_ACTION),
             )
         }
-        PrimaryActionButton(
-            text = stringResource(R.string.save_and_continue),
-            onClick = {
-                val code = selectedCode
-                if (code == null) {
-                    showError = true
-                } else {
-                    onSubmit(code)
-                }
-            },
-            modifier = Modifier.testTag(MapScreenTestTags.GRID_SAVE_ACTION),
-        )
     }
 }
 
@@ -411,7 +378,6 @@ private fun MapRadioListContent(
 ) {
     var selectedOptionId by
         rememberSaveable(gearUse.id) { mutableStateOf(gearUse.statisticalSubRectangleCode) }
-    var showError by rememberSaveable(gearUse.id) { mutableStateOf(false) }
     val options =
         remember(nearbyRectangles) {
             nearbyRectangles.map { GdsRadioOption(it.code, it.code) } +
@@ -427,186 +393,21 @@ private fun MapRadioListContent(
             text = stringResource(R.string.gear_stat_rectangle_body_select_other),
             style = MaterialTheme.typography.bodyLarge,
         )
-        if (showError) {
-            Text(
-                text = stringResource(R.string.gear_stat_rectangle_error_required),
-                color = MmoColors.ErrorRed,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.testTag(MapScreenTestTags.ERROR_MESSAGE),
-            )
-        }
         val otherLabel = stringResource(R.string.gear_stat_rectangle_other_option)
         GdsRadioGroup(
             options = options.map { if (it.id == OTHER_OPTION_ID) it.copy(label = otherLabel) else it },
             selectedOptionId = selectedOptionId,
             onOptionSelected = {
                 selectedOptionId = it
-                showError = false
-                if (it == OTHER_OPTION_ID) {
-                    onOtherSelected()
-                }
+                if (it == OTHER_OPTION_ID) onOtherSelected() else onSubmit(it)
             },
             optionTestTagPrefix = MapScreenTestTags.RADIO_OPTION_PREFIX,
-        )
-        PrimaryActionButton(
-            text = stringResource(R.string.save_and_continue),
-            onClick = {
-                when (val id = selectedOptionId) {
-                    null -> showError = true
-                    OTHER_OPTION_ID -> onOtherSelected()
-                    else -> onSubmit(id)
-                }
-            },
-            modifier = Modifier.testTag(MapScreenTestTags.RADIO_SAVE_ACTION),
         )
     }
 }
 
-/** A cardinal-direction string for a coordinate's sign, shared by the 4 label/text builders below. */
-@Composable
-private fun compassDirectionLabel(
-    isPrimary: Boolean,
-    @StringRes primaryRes: Int,
-    @StringRes secondaryRes: Int,
-): String = stringResource(if (isPrimary) primaryRes else secondaryRes)
-
-/** FR5: the search suggestion's second line — ICES rectangle name (where known) plus the sub-area's centre
- *  coordinates; `null` when [rectangle] has no known coordinates (stub-fallback path — the row renders
- *  exactly as it did before Track B). */
-@Composable
-private fun suggestionSecondaryLabel(rectangle: StatisticalSubRectangle): String? {
-    val latitude = rectangle.centroidLatitude ?: return null
-    val longitude = rectangle.centroidLongitude ?: return null
-    val latMagnitude = MapCoordinateFormat.magnitude(latitude)
-    val lonMagnitude = MapCoordinateFormat.magnitude(longitude)
-    val latDirection =
-        compassDirectionLabel(
-            MapCoordinateFormat.isNorth(latitude),
-            R.string.coordinate_north,
-            R.string.coordinate_south,
-        )
-    val lonDirection =
-        compassDirectionLabel(
-            MapCoordinateFormat.isEast(longitude),
-            R.string.coordinate_east,
-            R.string.coordinate_west,
-        )
-    return rectangle.icesRectangleName?.let { icesName ->
-        stringResource(
-            R.string.gear_stat_rectangle_suggestion_secondary,
-            icesName,
-            latMagnitude,
-            latDirection,
-            lonMagnitude,
-            lonDirection,
-        )
-    } ?: stringResource(
-        R.string.gear_stat_rectangle_suggestion_secondary_no_ices,
-        latMagnitude,
-        latDirection,
-        lonMagnitude,
-        lonDirection,
-    )
-}
-
-/** FR5's accessible name for the same suggestion row: code, then ICES rectangle, then coordinates spoken as
- *  full words (e.g. "north") rather than the visual "N"/"E" letters, which TalkBack mispronounces. */
-@Composable
-private fun suggestionAccessibilityLabel(rectangle: StatisticalSubRectangle): String? {
-    val latitude = rectangle.centroidLatitude ?: return null
-    val longitude = rectangle.centroidLongitude ?: return null
-    val latMagnitude = MapCoordinateFormat.magnitude(latitude)
-    val lonMagnitude = MapCoordinateFormat.magnitude(longitude)
-    val latDirection =
-        compassDirectionLabel(
-            MapCoordinateFormat.isNorth(latitude),
-            R.string.coordinate_north_spoken,
-            R.string.coordinate_south_spoken,
-        )
-    val lonDirection =
-        compassDirectionLabel(
-            MapCoordinateFormat.isEast(longitude),
-            R.string.coordinate_east_spoken,
-            R.string.coordinate_west_spoken,
-        )
-    return rectangle.icesRectangleName?.let { icesName ->
-        stringResource(
-            R.string.gear_stat_rectangle_suggestion_accessibility,
-            rectangle.code,
-            icesName,
-            latMagnitude,
-            latDirection,
-            lonMagnitude,
-            lonDirection,
-        )
-    } ?: stringResource(
-        R.string.gear_stat_rectangle_suggestion_accessibility_no_ices,
-        rectangle.code,
-        latMagnitude,
-        latDirection,
-        lonMagnitude,
-        lonDirection,
-    )
-}
-
-/** FR6's visible "Centre of area" text for [rectangle]; `null` when unselected/unmatched or coordinates
- *  aren't known — see [MapScreenTestTags.AUTOCOMPLETE_COORDINATES]. */
-@Composable
-private fun coordinatesVisibleText(rectangle: StatisticalSubRectangle?): String? {
-    val latitude = rectangle?.centroidLatitude ?: return null
-    val longitude = rectangle.centroidLongitude ?: return null
-    val latDirection =
-        compassDirectionLabel(
-            MapCoordinateFormat.isNorth(latitude),
-            R.string.coordinate_north,
-            R.string.coordinate_south,
-        )
-    val lonDirection =
-        compassDirectionLabel(
-            MapCoordinateFormat.isEast(longitude),
-            R.string.coordinate_east,
-            R.string.coordinate_west,
-        )
-    return stringResource(
-        R.string.gear_stat_rectangle_coordinates,
-        MapCoordinateFormat.magnitude(latitude),
-        latDirection,
-        MapCoordinateFormat.magnitude(longitude),
-        lonDirection,
-    )
-}
-
-/** FR6's debounced live-region announcement text — see [MapScreenTestTags.COORDINATES_LIVE_REGION]. */
-@Composable
-private fun coordinatesSpokenText(rectangle: StatisticalSubRectangle?): String? {
-    val latitude = rectangle?.centroidLatitude ?: return null
-    val longitude = rectangle.centroidLongitude ?: return null
-    val latDirection =
-        compassDirectionLabel(
-            MapCoordinateFormat.isNorth(latitude),
-            R.string.coordinate_north_spoken,
-            R.string.coordinate_south_spoken,
-        )
-    val lonDirection =
-        compassDirectionLabel(
-            MapCoordinateFormat.isEast(longitude),
-            R.string.coordinate_east_spoken,
-            R.string.coordinate_west_spoken,
-        )
-    return stringResource(
-        R.string.gear_stat_rectangle_coordinates_spoken,
-        MapCoordinateFormat.magnitude(latitude),
-        latDirection,
-        MapCoordinateFormat.magnitude(longitude),
-        lonDirection,
-    )
-}
-
 /**
- * Screen 3: free-text search over the full/global rectangle code list. Unlike the grid/radio-list, this
- * validates the raw typed text against [MapRectangleFormatValidator] (required + format, plus existence
- * when [validateExistence] is true — FR8) via [WizardErrorSummary] — matching
- * [uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.gear.GearMeasurementScreenContent]'s pattern for free-text/numeric input.
+ * Screen 3: free-text rectangle search, validated on save; errors show as red bold text on the field.
  */
 @Suppress("FunctionNaming")
 @Composable
@@ -619,7 +420,6 @@ private fun MapAutocompleteContent(
 ) {
     var searchQuery by rememberSaveable(gearUse.id) { mutableStateOf(gearUse.statisticalSubRectangleCode.orEmpty()) }
     var error by remember(gearUse.id) { mutableStateOf<MapRectangleInputError?>(null) }
-    val summaryFocusRequester = remember { FocusRequester() }
     val fieldFocusRequester = remember { FocusRequester() }
     val suggestions =
         remember(
@@ -632,56 +432,21 @@ private fun MapAutocompleteContent(
         remember(allRectangles, validateExistence) {
             if (validateExistence) allRectangles.map { it.code.uppercase() }.toSet() else null
         }
-    // FR6: resolved purely by exact code match (not the type-ahead's prefix [suggestions]) so the
-    // coordinates only ever reflect a complete, valid entry — never a partial/ambiguous one.
-    val matchedRectangle =
-        remember(searchQuery, allRectangles) {
-            allRectangles.firstOrNull { it.code.equals(searchQuery.trim(), ignoreCase = true) }
-        }
-    val coordinatesText = coordinatesVisibleText(matchedRectangle)
-    val coordinatesSpoken = coordinatesSpokenText(matchedRectangle)
-    var announcedCoordinates by remember(gearUse.id) { mutableStateOf<String?>(null) }
-    LaunchedEffect(matchedRectangle) {
-        if (coordinatesSpoken == null) {
-            announcedCoordinates = null
-        } else {
-            delay(COORDINATE_LIVE_REGION_DEBOUNCE_MS)
-            announcedCoordinates = coordinatesSpoken
-        }
-    }
+
+    LaunchedEffect(error) { if (error != null) fieldFocusRequester.requestFocus() }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-        error?.let { currentError ->
-            WizardErrorSummary(
-                title = stringResource(R.string.error_summary_title),
-                items =
-                    listOf(
-                        WizardErrorSummaryItem(
-                            message =
-                                stringResource(
-                                    when (currentError) {
-                                        MapRectangleInputError.Format -> R.string.gear_stat_rectangle_error_format
-                                        MapRectangleInputError.NotFound -> R.string.gear_stat_rectangle_error_not_found
-                                        MapRectangleInputError.Required -> R.string.gear_stat_rectangle_error_required
-                                    },
-                                ),
-                            onClick = { fieldFocusRequester.requestFocus() },
-                        ),
-                    ),
-                focusRequester = summaryFocusRequester,
-                testTag = MapScreenTestTags.ERROR_SUMMARY,
-            )
-        }
         GdsAutocompleteField(
             placeholder = stringResource(R.string.autocomplete_search_placeholder),
+            errorText = error?.let { stringResource(it.messageRes()) },
+            errorTestTag = MapScreenTestTags.ERROR_SUMMARY,
+            focusRequester = fieldFocusRequester,
             value = searchQuery,
             options =
                 suggestions.map {
                     GdsAutocompleteOption(
                         id = it.id,
                         label = it.code,
-                        secondaryLabel = suggestionSecondaryLabel(it),
-                        accessibilityLabel = suggestionAccessibilityLabel(it),
                     )
                 },
             onValueChange = {
@@ -697,21 +462,6 @@ private fun MapAutocompleteContent(
             suggestionTestTagPrefix = MapScreenTestTags.SUGGESTION_PREFIX,
             noMatchesTestTag = MapScreenTestTags.NO_MATCHES,
             noMatchesText = stringResource(R.string.gear_stat_rectangle_no_matches_found),
-            modifier = Modifier.focusRequester(fieldFocusRequester),
-        )
-        Text(
-            text = coordinatesText ?: stringResource(R.string.gear_stat_rectangle_selected_area_none),
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.testTag(MapScreenTestTags.AUTOCOMPLETE_COORDINATES),
-        )
-        Text(
-            text = announcedCoordinates.orEmpty(),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier =
-                Modifier
-                    .alpha(0f)
-                    .testTag(MapScreenTestTags.COORDINATES_LIVE_REGION)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
         )
         PrimaryActionButton(
             text = stringResource(R.string.save_and_continue),
@@ -729,6 +479,13 @@ private fun MapAutocompleteContent(
         )
     }
 }
+
+private fun MapRectangleInputError.messageRes(): Int =
+    when (this) {
+        MapRectangleInputError.Format -> R.string.gear_stat_rectangle_error_format
+        MapRectangleInputError.NotFound -> R.string.gear_stat_rectangle_error_not_found
+        MapRectangleInputError.Required -> R.string.gear_stat_rectangle_error_subrectangle_required
+    }
 
 @Preview(showBackground = true, backgroundColor = 0xFFFFFFFF)
 @Suppress("FunctionNaming")

@@ -54,6 +54,7 @@ object GearMeasurementFieldKeys {
     const val TOTAL_POTS_OR_TRAPS_HAULED = "total_pots_or_traps_hauled"
     const val TOTAL_POTS_OR_TRAPS_LEFT_IN_WATER = "total_pots_or_traps_left_in_water"
     const val NUMBER_OF_RODS_AND_LINES = "number_of_rods_and_lines"
+    const val NUMBER_OF_DREDGES = "number_of_dredges"
     const val TOTAL_HOOKS_HAULED = "total_hooks_hauled"
     const val TOTAL_HOOKS_LEFT_IN_WATER = "total_hooks_left_in_water"
     const val TOTAL_LENGTH_OF_NETS_HAULED_M = "total_length_of_nets_hauled_m"

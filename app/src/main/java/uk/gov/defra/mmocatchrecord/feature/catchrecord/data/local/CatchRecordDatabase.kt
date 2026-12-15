@@ -71,7 +71,7 @@ import androidx.room.RoomDatabase
         ReferenceDataMetadataEntity::class,
         RemoteCatchRecordSummaryEntity::class,
     ],
-    version = 16,
+    version = 17,
     exportSchema = true,
 )
 abstract class CatchRecordDatabase : RoomDatabase() {

@@ -134,6 +134,7 @@ private object DraftToEntityMapper {
                 weightBelowMinimumSizeKg = entry.weightBelowMinimumSizeKg,
                 weightLegallyDiscardedKg = entry.weightLegallyDiscardedKg,
                 confirmedCaught = entry.confirmedCaught,
+                needsReview = entry.needsReview,
             )
         }
 
@@ -239,6 +240,7 @@ private object EntityToDraftMapper {
                         weightBelowMinimumSizeKg = sw.weightBelowMinimumSizeKg,
                         weightLegallyDiscardedKg = sw.weightLegallyDiscardedKg,
                         confirmedCaught = sw.confirmedCaught,
+                        needsReview = sw.needsReview,
                     )
                 },
             numberOfShots = withChildren.gearUse.numberOfShots,

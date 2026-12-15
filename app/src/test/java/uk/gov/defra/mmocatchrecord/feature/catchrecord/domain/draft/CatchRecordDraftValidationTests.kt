@@ -198,4 +198,45 @@ class CatchRecordDraftValidationTests {
             issues.toSet(),
         )
     }
+
+    @Test
+    fun aConfirmedGearUseWithAFlaggedSpeciesIsRejectedAsSpeciesNeedsReview() {
+        val flagged =
+            confirmedCompleteGearUse(
+                speciesWeights =
+                    listOf(
+                        SpeciesWeightEntry(
+                            id = "sw-1",
+                            speciesId = "cod",
+                            confirmedCaught = true,
+                            weightAboveMinimumSizeKg = 5.0,
+                            needsReview = true,
+                        ),
+                    ),
+            )
+
+        val issues = issuesOf(completeDraft(gearUses = listOf(flagged)))
+
+        assertEquals(listOf(DraftSubmissionIssue.SpeciesNeedsReview), issues)
+        assertTrue(flagged.hasSpeciesNeedingReview())
+    }
+
+    @Test
+    fun aFlaggedSpeciesOnAnUnconfirmedGearUseIsIgnored() {
+        val unconfirmedFlagged =
+            GearUse(
+                id = "gear-use-2",
+                gearTypeId = "gear-seine-nets",
+                statisticalSubRectangleCode = "38E95",
+                speciesWeights = listOf(SpeciesWeightEntry(id = "sw-9", speciesId = "cod", needsReview = true)),
+                confirmedUsedOnTrip = false,
+            )
+
+        val result =
+            CatchRecordDraftValidation.validateForSubmission(
+                completeDraft(gearUses = listOf(confirmedCompleteGearUse(), unconfirmedFlagged)),
+            )
+
+        assertEquals(DraftSubmissionValidation.Valid, result)
+    }
 }

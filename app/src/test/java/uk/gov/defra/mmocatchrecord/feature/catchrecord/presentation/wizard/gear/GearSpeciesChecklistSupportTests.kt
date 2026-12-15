@@ -84,4 +84,117 @@ class GearSpeciesChecklistSupportTests {
             )
         }
     }
+
+    private val cod = Species(id = "species-cod", name = "Atlantic cod (COD)", faoCode = "COD")
+
+    private fun flaggedDraftAndGear(): Pair<CatchRecordDraft, GearUse> {
+        val flagged =
+            gearUse.copy(
+                speciesWeights =
+                    listOf(
+                        SpeciesWeightEntry(
+                            id = "sw-0",
+                            speciesId = "species-cod",
+                            confirmedCaught = true,
+                            needsReview = true,
+                        ),
+                        SpeciesWeightEntry(id = "sw-1", speciesId = "species-unknown", needsReview = true),
+                    ),
+            )
+        val draft =
+            CatchRecordDraft(
+                id = "draft-1",
+                vesselId = "vessel-1",
+                gearUses = listOf(flagged),
+                modifiedAtEpochMillis = 0L,
+                status = DraftStatus.Draft,
+            )
+        return draft to flagged
+    }
+
+    @Test
+    fun `a successful save clears needsReview on every returned entry`() {
+        val (draft, flagged) = flaggedDraftAndGear()
+
+        val result =
+            GearSpeciesChecklistSupport.validateChecklist(
+                draft = draft,
+                gearUse = flagged,
+                speciesList = listOf(cod),
+                checkedIds = setOf("species-cod"),
+                rawValues = mapOf("species-cod::AboveMinimumSize" to "5"),
+                disclosed = emptySet(),
+            )
+
+        assertEquals(emptyMap<String, SpeciesWeightFieldError>(), result.errors)
+        assertEquals(listOf(false, false), result.entries.map { it.needsReview })
+        assertEquals(5.0, result.entries.first().weightAboveMinimumSizeKg)
+    }
+
+    @Test
+    fun `an unticked flagged confirmed entry becomes unconfirmed and unflagged and is not submitted`() {
+        val (draft, flagged) = flaggedDraftAndGear()
+
+        val result =
+            GearSpeciesChecklistSupport.validateChecklist(
+                draft = draft,
+                gearUse = flagged,
+                speciesList = listOf(cod),
+                checkedIds = emptySet(),
+                rawValues = emptyMap(),
+                disclosed = emptySet(),
+            )
+
+        assertEquals(listOf(false, false), result.entries.map { it.confirmedCaught })
+        assertEquals(listOf(false, false), result.entries.map { it.needsReview })
+        assertEquals(0, result.entries.count { it.confirmedCaught })
+    }
+
+    @Test
+    fun `an invalid save returns errors and the source gear use stays flagged`() {
+        val (draft, flagged) = flaggedDraftAndGear()
+
+        val result =
+            GearSpeciesChecklistSupport.validateChecklist(
+                draft = draft,
+                gearUse = flagged,
+                speciesList = listOf(cod),
+                checkedIds = setOf("species-cod"),
+                rawValues = emptyMap(),
+                disclosed = emptySet(),
+            )
+
+        assertEquals(1, result.errors.size)
+        assertEquals(true, flagged.speciesWeights.all { it.needsReview })
+    }
+
+    @Test
+    fun `checkbox options carry the needs review tag only for flagged entries`() {
+        val (_, flagged) = flaggedDraftAndGear()
+        val partly =
+            flagged.copy(
+                speciesWeights =
+                    flagged.speciesWeights.mapIndexed { i, e ->
+                        e.copy(
+                            needsReview =
+                                i == 0,
+                        )
+                    },
+            )
+
+        val options =
+            GearSpeciesChecklistSupport.checkboxOptionsFor(
+                partly,
+                listOf(cod),
+                needsReviewTag = "Needs review",
+            )
+
+        assertEquals(listOf("Needs review", null), options.map { it.statusTag })
+        assertEquals(
+            listOf(null, null),
+            GearSpeciesChecklistSupport.checkboxOptionsFor(partly, listOf(cod)).map {
+                it.statusTag
+            },
+        )
+    }
 }

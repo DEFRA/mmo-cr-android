@@ -20,6 +20,7 @@ import uk.gov.defra.mmocatchrecord.R
 import uk.gov.defra.mmocatchrecord.common.design.AppLanguageProvider
 import uk.gov.defra.mmocatchrecord.common.design.GdsCheckboxGroup
 import uk.gov.defra.mmocatchrecord.common.design.GdsCheckboxOption
+import uk.gov.defra.mmocatchrecord.common.design.GdsErrorMessage
 import uk.gov.defra.mmocatchrecord.common.design.GdsLinkAction
 import uk.gov.defra.mmocatchrecord.common.design.GdsNumericField
 import uk.gov.defra.mmocatchrecord.common.design.GdsNumericFieldKind
@@ -43,7 +44,6 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardStep
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.catchRecordReference
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.nextWizardStepForDraft
-import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.resolveSubmissionStep
 
 object GearSummaryScreenTestTags {
     const val SCREEN = "gear_summary_screen"
@@ -53,6 +53,7 @@ object GearSummaryScreenTestTags {
     const val ADD_ANOTHER_ACTION = "gear_summary_add_another_action"
     const val SAVE_ACTION = "gear_summary_save_action"
     const val ERROR_MESSAGE = "gear_summary_error_message"
+    const val NONE_SELECTED_ERROR = "gear_summary_none_selected_error"
 }
 
 /**
@@ -81,19 +82,8 @@ fun GearSummaryScreen(
         onRemoveGear = { updatedDraft -> viewModel.dispatch(CatchRecordFlowEvent.GearRemoved(updatedDraft)) },
         onAddAnotherGear = { onNavigate(WizardStep.GearSearch) },
         onSubmit = { updatedDraft ->
-            // At least one confirmed gear routes into the general next-step resolver (Phase 4/5's
-            // per-gear loops); only an updated draft with zero confirmed gear (edge case: every gear left
-            // unticked) skips straight past every per-gear/trip-level step, since there is nothing to loop
-            // over — this is a deliberate, pre-existing asymmetry from [nextWizardStepForDraft]'s own
-            // fallback (which would otherwise route back to [WizardStep.GearSummary] for a "some gear,
-            // none confirmed" resume scenario), preserved unchanged from Phase 4. Routes via
-            // [resolveSubmissionStep] (not [WizardStep.LandingStorage]) since Phase 6 is not yet built.
-            val nextStep =
-                if (updatedDraft.gearUses.any { it.confirmedUsedOnTrip }) {
-                    nextWizardStepForDraft(updatedDraft)
-                } else {
-                    resolveSubmissionStep(updatedDraft)
-                }
+            // The content screen blocks submit with no gear ticked, so at least one gear is confirmed here.
+            val nextStep = nextWizardStepForDraft(updatedDraft)
             viewModel.dispatch(CatchRecordFlowEvent.SaveAndContinue(updatedDraft, nextStep))
             onNavigate(nextStep)
         },
@@ -169,6 +159,8 @@ fun GearSummaryScreenContent(
             mutableStateOf(draft.gearUses.associate { it.id to (it.numberOfShots?.toString() ?: "") })
         }
 
+    var showNoneSelectedError by rememberSaveable(draft.id) { mutableStateOf(false) }
+
     val options =
         draft.gearUses.map { gearUse ->
             val gearType = gearTypes.firstOrNull { it.id == gearUse.gearTypeId }
@@ -181,11 +173,18 @@ fun GearSummaryScreenContent(
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
         Text(text = stringResource(R.string.gear_summary_instruction), style = MaterialTheme.typography.bodyLarge)
+        if (showNoneSelectedError) {
+            GdsErrorMessage(
+                text = stringResource(R.string.gear_summary_error_none_selected),
+                modifier = Modifier.testTag(GearSummaryScreenTestTags.NONE_SELECTED_ERROR),
+            )
+        }
         GdsCheckboxGroup(
             options = options,
             checkedOptionIds = checkedIds,
             onCheckedChange = { id, checked ->
                 checkedIds = if (checked) checkedIds + id else checkedIds - id
+                if (checked) showNoneSelectedError = false
             },
             optionTestTagPrefix = GearSummaryScreenTestTags.CHECKBOX_PREFIX,
             conditionalContent = { gearUseId ->
@@ -209,6 +208,10 @@ fun GearSummaryScreenContent(
         PrimaryActionButton(
             text = stringResource(R.string.save_and_continue),
             onClick = {
+                if (checkedIds.isEmpty()) {
+                    showNoneSelectedError = true
+                    return@PrimaryActionButton
+                }
                 val updatedDraft =
                     draft.copy(
                         gearUses =
