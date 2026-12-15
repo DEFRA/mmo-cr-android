@@ -4,8 +4,6 @@ package uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.gear
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,7 +19,7 @@ import uk.gov.defra.mmocatchrecord.R
 import uk.gov.defra.mmocatchrecord.common.design.AppLanguageProvider
 import uk.gov.defra.mmocatchrecord.common.design.GdsAutocompleteField
 import uk.gov.defra.mmocatchrecord.common.design.GdsAutocompleteOption
-import uk.gov.defra.mmocatchrecord.common.design.MmoColors
+import uk.gov.defra.mmocatchrecord.common.design.GdsErrorMessage
 import uk.gov.defra.mmocatchrecord.common.design.MmoTheme
 import uk.gov.defra.mmocatchrecord.common.design.PrimaryActionButton
 import uk.gov.defra.mmocatchrecord.common.design.Spacing
@@ -49,15 +47,7 @@ object GearSearchScreenTestTags {
     const val ERROR_MESSAGE = "gear_search_error_message"
 }
 
-/**
- * "What gear did you use?" — reuses the exact same accessible autocomplete pattern as port search. The
- * heading varies by entry context (mirroring the ports first-time-vs-repeat pattern): the first gear added
- * to a trip sees "What gear did you use?", while every subsequent "Add another gear" loop back into this
- * same screen sees "Add gear to your list" (confirmed screenshot) — derived from whether the draft already
- * has any [uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.GearUse]s, not from separate
- * ViewModel state, since re-entering this screen is a pure navigation loop (see [GearSummaryScreen]'s
- * "Add another gear" action).
- */
+/** "Enter the gear you want to add to your list" - same title on first entry and every "Add another gear" loop. */
 @Suppress("FunctionNaming")
 @Composable
 fun GearSearchScreen(
@@ -88,16 +78,9 @@ internal fun GearSearchScreen(
     modifier: Modifier = Modifier,
     onRetry: () -> Unit = {},
 ) {
-    val isFirstGear =
-        (state.status as? UiStatus.Content<CatchRecordDraft>)?.value?.gearUses?.isEmpty() ?: true
     CatchRecordWizardScaffold(
         screenTestTag = GearSearchScreenTestTags.SCREEN,
-        title =
-            if (isFirstGear) {
-                stringResource(R.string.gear_search_title)
-            } else {
-                stringResource(R.string.gear_search_title_add_another)
-            },
+        title = stringResource(R.string.gear_search_title),
         onBack = onBack,
         modifier = modifier,
         referenceNumber = state.catchRecordReference,
@@ -159,10 +142,8 @@ fun GearSearchScreenContent(
             noMatchesText = stringResource(R.string.gear_search_no_matches_found),
         )
         if (showError) {
-            Text(
+            GdsErrorMessage(
                 text = stringResource(R.string.gear_selection_error),
-                color = MmoColors.ErrorRed,
-                style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.testTag(GearSearchScreenTestTags.ERROR_MESSAGE),
             )
         }

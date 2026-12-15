@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -148,8 +149,6 @@ class MapScreenTest {
         composeTestRule.onNodeWithTag(MapScreenTestTags.MAP).assertIsDisplayed()
         composeTestRule.onNodeWithTag(MapScreenTestTags.MAP).performTouchInput { click() }
         composeTestRule.onNodeWithTag(MapScreenTestTags.MAP_SELECTED_TEXT).assertTextContains("38E95", substring = true)
-        // With map data loaded the map pushes the Save action below the fold of the scrolling wizard column.
-        composeTestRule.onNodeWithTag(MapScreenTestTags.GRID_SAVE_ACTION).performScrollTo().performClick()
 
         assertEquals("38E95", submittedDraft?.gearUses?.single()?.statisticalSubRectangleCode)
     }
@@ -245,24 +244,6 @@ class MapScreenTest {
         composeTestRule
             .onNodeWithText("Where was the majority of your catch caught using seine nets?")
             .assertDoesNotExist()
-    }
-
-    @Test
-    fun gridScreenWithNoSelectionShowsRequiredErrorAndDoesNotSubmit() {
-        var submittedDraft: CatchRecordDraft? = null
-        composeTestRule.setContent {
-            WizardTestTheme {
-                MapScreen(
-                    state = stateWith(pendingGearUse()),
-                    onSubmit = { submittedDraft = it },
-                    onBack = {},
-                )
-            }
-        }
-
-        composeTestRule.onNodeWithTag(MapScreenTestTags.GRID_SAVE_ACTION).performClick()
-        composeTestRule.onNodeWithTag(MapScreenTestTags.ERROR_MESSAGE).assertIsDisplayed()
-        assertNull(submittedDraft)
     }
 
     /**
@@ -362,24 +343,8 @@ class MapScreenTest {
 
         composeTestRule.onNodeWithTag(MapScreenTestTags.GRID_OTHER_ACTION).performClick()
         composeTestRule.onNodeWithTag("${MapScreenTestTags.RADIO_OPTION_PREFIX}_1").performClick()
-        composeTestRule.onNodeWithTag(MapScreenTestTags.RADIO_SAVE_ACTION).performClick()
 
         assertEquals("38E98", submittedDraft?.gearUses?.single()?.statisticalSubRectangleCode)
-    }
-
-    @Test
-    fun radioListWithNoSelectionShowsRequiredError() {
-        var submittedDraft: CatchRecordDraft? = null
-        setMapScreen(onSubmit = { submittedDraft = it })
-
-        composeTestRule.onNodeWithTag(MapScreenTestTags.GRID_OTHER_ACTION).performClick()
-        composeTestRule.onNodeWithTag(MapScreenTestTags.RADIO_SAVE_ACTION).performClick()
-
-        composeTestRule.onNodeWithTag(MapScreenTestTags.ERROR_MESSAGE).assertIsDisplayed()
-        composeTestRule
-            .onNodeWithText("Select the area where the majority of your catch was caught")
-            .assertIsDisplayed()
-        assertNull(submittedDraft)
     }
 
     // --- Screen 3: "Other" (again) -> autocomplete search ----------------------------------------------
@@ -423,7 +388,7 @@ class MapScreenTest {
     }
 
     @Test
-    fun autocompleteScreenWithBlankInputShowsRequiredErrorSummary() {
+    fun autocompleteScreenWithBlankInputShowsRequiredError() {
         composeTestRule.setContent {
             WizardTestTheme {
                 MapScreen(state = stateWith(pendingGearUse()), onSubmit = {}, onBack = {})
@@ -435,14 +400,14 @@ class MapScreenTest {
 
         composeTestRule.onNodeWithTag(MapScreenTestTags.AUTOCOMPLETE_SAVE_ACTION).performClick()
 
-        composeTestRule.onNodeWithTag(MapScreenTestTags.ERROR_SUMMARY).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(MapScreenTestTags.ERROR_SUMMARY).assertIsDisplayed().assertHasNoClickAction()
         composeTestRule
             .onNodeWithText("Select the statistical subrectangle where the majority of your catch was caught")
             .assertIsDisplayed()
     }
 
     @Test
-    fun autocompleteScreenWithIncorrectlyFormattedInputShowsFormatErrorSummary() {
+    fun autocompleteScreenWithIncorrectlyFormattedInputShowsFormatError() {
         composeTestRule.setContent {
             WizardTestTheme {
                 MapScreen(state = stateWith(pendingGearUse()), onSubmit = {}, onBack = {})
@@ -458,6 +423,8 @@ class MapScreenTest {
         composeTestRule
             .onNodeWithText("Enter a statistical sub area in the correct format, for example 38E84")
             .assertIsDisplayed()
+            .assertHasNoClickAction()
+        composeTestRule.onNodeWithTag(MapScreenTestTags.ERROR_SUMMARY).assertIsDisplayed()
     }
 
     // --- Autocomplete suggestions -------------------------------------------------------------------

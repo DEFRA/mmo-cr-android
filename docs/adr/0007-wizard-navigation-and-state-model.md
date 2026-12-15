@@ -52,3 +52,8 @@ back-stack-entry helper), instead of one `ViewModel` per wizard screen.
   logic directly, to keep it unit-testable and within the ≥95% core-business-logic coverage target.
 - The nested navigation graph and `WizardStep` sealed model are scaffolded now (Phase 0); later phases add
   the real screens and fill in placeholder `WizardStep` entries without needing further plumbing changes.
+
+**Update (2026-12-14):** the FR10 rule for a changed stat-rectangle is now "keep and flag" rather than
+"clear": species entries are retained with `needsReview = true`, `isSpeciesPending` routes back to
+`GearSpeciesChecklist`, and `DraftSubmissionIssue.SpeciesNeedsReview` is a terminal validation failure at the
+submission boundary. Unconfirming a gear still clears its dependent data. See ADR 0006.

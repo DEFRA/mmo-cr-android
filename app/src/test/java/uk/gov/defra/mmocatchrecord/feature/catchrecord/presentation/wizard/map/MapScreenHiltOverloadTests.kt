@@ -27,6 +27,7 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.GearUse
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.MeasurementValue
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.PortSelection
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.PortSelectionMode
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.SpeciesWeightEntry
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.GearMeasurementFieldKeys
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.CatchRecordFlowEvent
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.CatchRecordFlowViewModel
@@ -205,7 +206,6 @@ class MapScreenHiltOverloadTests {
         composeTestRule.onNodeWithTag(MapScreenTestTags.MAP).performTouchInput { click() }
         // Robolectric only runs Compose's Canvas draw phase on captureToImage() — see MapCanvasTests.
         composeTestRule.onNodeWithTag(MapScreenTestTags.MAP).captureToImage()
-        composeTestRule.onNodeWithTag(MapScreenTestTags.GRID_SAVE_ACTION).performScrollTo().performClick()
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             draftRepository
@@ -226,6 +226,29 @@ class MapScreenHiltOverloadTests {
     }
 
     @Test
+    fun editPathChangingAnAlreadySetRectangleWithSpeciesNavigatesToTheSpeciesChecklist() {
+        val gear =
+            pendingGearUse().copy(
+                statisticalSubRectangleCode = "10A1",
+                speciesWeights =
+                    listOf(
+                        SpeciesWeightEntry(id = "sw-1", speciesId = "species-cod", confirmedCaught = true),
+                    ),
+            )
+        val draftRepository = FakeDraftRepository(draftWith(gear))
+        val viewModel = buildViewModel(draftRepository)
+        var navigatedStep: WizardStep? = null
+
+        launchMapScreen(viewModel, editGearUseId = "gear-use-1", onNavigate = { navigatedStep = it })
+
+        composeTestRule.onNodeWithTag(MapScreenTestTags.MAP).performTouchInput { click() }
+        composeTestRule.onNodeWithTag(MapScreenTestTags.MAP).captureToImage()
+
+        composeTestRule.waitUntil(timeoutMillis = 5_000) { navigatedStep != null }
+        assertEquals(WizardStep.GearSpeciesChecklist, navigatedStep)
+    }
+
+    @Test
     fun editPathTappingACellAndSavingDispatchesEditGearStatRectangleAndNavigatesToCheckYourAnswers() {
         val draftRepository = FakeDraftRepository(draftWith(pendingGearUse()))
         val viewModel = buildViewModel(draftRepository)
@@ -235,7 +258,6 @@ class MapScreenHiltOverloadTests {
 
         composeTestRule.onNodeWithTag(MapScreenTestTags.MAP).performTouchInput { click() }
         composeTestRule.onNodeWithTag(MapScreenTestTags.MAP).captureToImage()
-        composeTestRule.onNodeWithTag(MapScreenTestTags.GRID_SAVE_ACTION).performScrollTo().performClick()
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) { navigatedStep == WizardStep.CheckYourAnswers }
         assertEquals(WizardStep.CheckYourAnswers, navigatedStep)

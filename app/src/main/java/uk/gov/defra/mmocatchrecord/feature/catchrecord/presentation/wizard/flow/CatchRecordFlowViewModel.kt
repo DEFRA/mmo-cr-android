@@ -33,6 +33,7 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.GearUse
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.MissingVesselRegistrationException
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.SpeciesWeightEntry
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.SubmissionFailureReason
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.hasSpeciesNeedingReview
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.GearType
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.Port
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.ReferenceDataRepository
@@ -455,6 +456,7 @@ class CatchRecordFlowViewModel
             event: CatchRecordFlowEvent,
             gearUseId: String,
             nextStep: WizardStep,
+            resolveNextStep: (CatchRecordDraft) -> WizardStep = { nextStep },
             transform: (GearUse) -> GearUse,
         ) {
             if (!currentState.isDraftPersisted) return
@@ -467,7 +469,7 @@ class CatchRecordFlowViewModel
                 val reconciled = DraftInvalidation.reconcile(draft, updatedDraft)
                 draftRepository.saveDraft(reconciled).fold(
                     onSuccess = { saved ->
-                        setState { it.copy(status = UiStatus.Content(saved), currentStep = nextStep) }
+                        setState { it.copy(status = UiStatus.Content(saved), currentStep = resolveNextStep(saved)) }
                     },
                     onFailure = { emitLoadError(event, it) },
                 )
@@ -481,7 +483,17 @@ class CatchRecordFlowViewModel
         }
 
         private fun editGearStatRectangle(event: CatchRecordFlowEvent.EditGearStatRectangle) {
-            persistGearEdit(event, event.gearUseId, WizardStep.CheckYourAnswers) {
+            persistGearEdit(
+                event,
+                event.gearUseId,
+                WizardStep.CheckYourAnswers,
+                // FR10: a changed area flags the gear's species, so re-confirm them before CYA.
+                resolveNextStep = { saved ->
+                    val flagged =
+                        saved.gearUses.firstOrNull { it.id == event.gearUseId }?.hasSpeciesNeedingReview() == true
+                    if (flagged) WizardStep.GearSpeciesChecklist else WizardStep.CheckYourAnswers
+                },
+            ) {
                 it.copy(
                     statisticalSubRectangleCode = event.statisticalSubRectangleCode,
                     statisticalSubRectangleLatitude = event.statisticalSubRectangleLatitude,

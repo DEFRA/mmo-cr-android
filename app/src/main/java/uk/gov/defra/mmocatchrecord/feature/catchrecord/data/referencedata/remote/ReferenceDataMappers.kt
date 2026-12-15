@@ -1,5 +1,6 @@
 package uk.gov.defra.mmocatchrecord.feature.catchrecord.data.referencedata.remote
 
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.referencedata.isTimesShotLabel
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.GearMeasurementField
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.GearMeasurementFieldKeys
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.referencedata.GearMeasurementFieldType
@@ -86,6 +87,7 @@ internal fun GearMeasurementDto.toDomain(): GearMeasurementField =
  */
 internal fun GearMobileDto.toDomain(measurementsById: Map<String, GearMeasurementDto>): GearType {
     val orderedIds = requiredMeasurementIds + variableMeasurementIds
-    val fields = orderedIds.mapNotNull { measurementsById[it]?.toDomain() }
+    val fields =
+        orderedIds.mapNotNull { measurementsById[it] }.filterNot { it.label.isTimesShotLabel() }.map { it.toDomain() }
     return GearType(id = id, name = name, measurementFields = fields, code = code)
 }

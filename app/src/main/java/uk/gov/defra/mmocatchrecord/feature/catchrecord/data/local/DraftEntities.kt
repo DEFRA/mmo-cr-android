@@ -145,6 +145,8 @@ data class SpeciesWeightEntity(
     val weightBelowMinimumSizeKg: Double?,
     val weightLegallyDiscardedKg: Double?,
     val confirmedCaught: Boolean,
+    /** Added in v17: set when the gear's stat rectangle changed (FR10); NOT NULL DEFAULT 0 via migration. */
+    @ColumnInfo(defaultValue = "0") val needsReview: Boolean = false,
 )
 
 /**

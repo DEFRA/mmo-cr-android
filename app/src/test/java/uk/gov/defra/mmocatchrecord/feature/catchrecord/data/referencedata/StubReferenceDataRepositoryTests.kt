@@ -84,6 +84,13 @@ class StubReferenceDataRepositoryTests {
         }
 
     @Test
+    fun `dredge gear type has only a number of dredges field`() =
+        runTest {
+            val dredge = repository.getGearTypes().getOrThrow().first { it.id == "gear-dredge" }
+            assertEquals(listOf(GearMeasurementFieldKeys.NUMBER_OF_DREDGES), dredge.measurementFields.map { it.key })
+        }
+
+    @Test
     fun `gear types confirmed by name only have no measurement fields yet`() =
         runTest {
             val gearTypes = repository.getGearTypes().getOrThrow()
@@ -91,7 +98,6 @@ class StubReferenceDataRepositoryTests {
                 listOf(
                     "gear-beam-trawls-tbb",
                     "gear-diving",
-                    "gear-dredge",
                     "gear-nets-gillnets-trammels",
                     "gear-trawls-not-specified",
                 )

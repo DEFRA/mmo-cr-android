@@ -18,9 +18,8 @@ object DraftInvalidation {
      *
      * - A gear use that was confirmed and is no longer confirmed ("unconfirmed") has its statistical
      *   sub-rectangle and species/weight entries cleared — they only make sense for gear confirmed as used.
-     * - A gear use whose statistical sub-rectangle **changed** (was already set, and is now set to a
-     *   different value — i.e. an edit, not the first-time set) has its species/weight entries cleared,
-     *   since they were captured against the previous rectangle (ADR 0006).
+     * - A gear use whose sub-rectangle **changed** (an edit, not first set) keeps its species entries but
+     *   flags each [SpeciesWeightEntry.needsReview] (idempotent); see ADR 0006.
      * - A gear use removed entirely between [previous] and [next] needs no special handling here: it is
      *   simply absent from `next.gearUses`, and Room's `onDelete = CASCADE` foreign keys remove its
      *   persisted child rows.
@@ -57,7 +56,7 @@ object DraftInvalidation {
                 gearUse.statisticalSubRectangleCode != null &&
                 previousGearUse.statisticalSubRectangleCode != gearUse.statisticalSubRectangleCode
         if (statRectangleChanged) {
-            return gearUse.copy(speciesWeights = emptyList())
+            return gearUse.copy(speciesWeights = gearUse.speciesWeights.map { it.copy(needsReview = true) })
         }
 
         return gearUse

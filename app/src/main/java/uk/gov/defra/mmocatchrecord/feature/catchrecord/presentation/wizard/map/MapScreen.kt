@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,7 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -51,8 +51,6 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.CatchRecordFlowViewState
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.CatchRecordWizardScaffold
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardErrorState
-import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardErrorSummary
-import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardErrorSummaryItem
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardLoadingState
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.WizardStep
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.catchRecordReference
@@ -101,9 +99,7 @@ object MapScreenTestTags {
     const val MAP_ERROR = "gear_stat_rectangle_map_error"
     const val MAP_SELECTED_TEXT = "gear_stat_rectangle_map_selected_text"
     const val GRID_OTHER_ACTION = "gear_stat_rectangle_grid_other_action"
-    const val GRID_SAVE_ACTION = "gear_stat_rectangle_grid_save_action"
     const val RADIO_OPTION_PREFIX = "gear_stat_rectangle_radio_option"
-    const val RADIO_SAVE_ACTION = "gear_stat_rectangle_radio_save_action"
     const val AUTOCOMPLETE_FIELD = "gear_stat_rectangle_autocomplete_field"
     const val LIVE_REGION = "gear_stat_rectangle_live_region"
     const val SUGGESTION_PREFIX = "gear_stat_rectangle_suggestion"
@@ -138,6 +134,14 @@ fun MapScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val mapDataState = rememberMapDataUiState()
+    var awaitingEditResult by rememberSaveable { mutableStateOf(false) }
+    // Navigate to the VM-resolved step (checklist if species were flagged, else CYA) once the save lands.
+    LaunchedEffect(awaitingEditResult, state.status) {
+        if (awaitingEditResult && state.status !is UiStatus.Loading) {
+            awaitingEditResult = false
+            if (state.status is UiStatus.Content) onNavigate(state.currentStep)
+        }
+    }
     MapScreen(
         state = state,
         editGearUseId = editGearUseId,
@@ -155,7 +159,8 @@ fun MapScreen(
                         ),
                     )
                 }
-                onNavigate(WizardStep.CheckYourAnswers)
+                awaitingEditResult = newCode != null
+                if (newCode == null) onNavigate(WizardStep.CheckYourAnswers)
             } else {
                 val nextStep = nextWizardStepForDraft(updatedDraft)
                 viewModel.dispatch(CatchRecordFlowEvent.SaveAndContinue(updatedDraft, nextStep))
@@ -259,10 +264,7 @@ fun MapScreenContent(
 
 /**
  * Screen 1: the real offline fisheries map (see [MapCanvas]) — replaces the previous schematic
- * [uk.gov.defra.mmocatchrecord.common.design.GdsStatisticalRectangleGrid]. The confirmed screenshots show no explicit "Save and continue" button here
- * (just "tap to select" + an "Other" link) — a Save action is added anyway as a deliberate, flagged
- * deviation: auto-navigating on tap is a poor pattern for screen-reader/switch-access users, and every
- * other selection screen in this wizard requires an explicit confirmation action.
+ * [uk.gov.defra.mmocatchrecord.common.design.GdsStatisticalRectangleGrid]. Tapping an area submits it immediately (no "Save and continue" button), per the confirmed design.
  */
 @Suppress("FunctionNaming")
 @Composable
@@ -277,7 +279,6 @@ private fun MapGridContent(
 ) {
     var selectedCode by
         rememberSaveable(gearUse.id) { mutableStateOf(gearUse.statisticalSubRectangleCode) }
-    var showError by rememberSaveable(gearUse.id) { mutableStateOf(false) }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
         Text(
@@ -292,14 +293,6 @@ private fun MapGridContent(
             text = stringResource(R.string.gear_stat_rectangle_body_other_hint),
             style = MaterialTheme.typography.bodyLarge,
         )
-        if (showError) {
-            Text(
-                text = stringResource(R.string.gear_stat_rectangle_error_area_required),
-                color = MmoColors.ErrorRed,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.testTag(MapScreenTestTags.ERROR_MESSAGE),
-            )
-        }
         when (mapDataState.mapStatus) {
             UiStatus.Idle, UiStatus.Loading -> WizardLoadingState()
             is UiStatus.Error ->
@@ -328,7 +321,7 @@ private fun MapGridContent(
                         selection =
                             MapSelectionState(selectedCode) {
                                 selectedCode = it
-                                showError = false
+                                it?.let(onSubmit)
                             },
                         modifier = Modifier.fillMaxWidth(),
                         onChooseFromListRequested = onOtherSelected,
@@ -366,18 +359,6 @@ private fun MapGridContent(
                         .testTag(MapScreenTestTags.GRID_OTHER_ACTION),
             )
         }
-        PrimaryActionButton(
-            text = stringResource(R.string.save_and_continue),
-            onClick = {
-                val code = selectedCode
-                if (code == null) {
-                    showError = true
-                } else {
-                    onSubmit(code)
-                }
-            },
-            modifier = Modifier.testTag(MapScreenTestTags.GRID_SAVE_ACTION),
-        )
     }
 }
 
@@ -397,7 +378,6 @@ private fun MapRadioListContent(
 ) {
     var selectedOptionId by
         rememberSaveable(gearUse.id) { mutableStateOf(gearUse.statisticalSubRectangleCode) }
-    var showError by rememberSaveable(gearUse.id) { mutableStateOf(false) }
     val options =
         remember(nearbyRectangles) {
             nearbyRectangles.map { GdsRadioOption(it.code, it.code) } +
@@ -413,46 +393,21 @@ private fun MapRadioListContent(
             text = stringResource(R.string.gear_stat_rectangle_body_select_other),
             style = MaterialTheme.typography.bodyLarge,
         )
-        if (showError) {
-            Text(
-                text = stringResource(R.string.gear_stat_rectangle_error_area_required),
-                color = MmoColors.ErrorRed,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.testTag(MapScreenTestTags.ERROR_MESSAGE),
-            )
-        }
         val otherLabel = stringResource(R.string.gear_stat_rectangle_other_option)
         GdsRadioGroup(
             options = options.map { if (it.id == OTHER_OPTION_ID) it.copy(label = otherLabel) else it },
             selectedOptionId = selectedOptionId,
             onOptionSelected = {
                 selectedOptionId = it
-                showError = false
-                if (it == OTHER_OPTION_ID) {
-                    onOtherSelected()
-                }
+                if (it == OTHER_OPTION_ID) onOtherSelected() else onSubmit(it)
             },
             optionTestTagPrefix = MapScreenTestTags.RADIO_OPTION_PREFIX,
-        )
-        PrimaryActionButton(
-            text = stringResource(R.string.save_and_continue),
-            onClick = {
-                when (val id = selectedOptionId) {
-                    null -> showError = true
-                    OTHER_OPTION_ID -> onOtherSelected()
-                    else -> onSubmit(id)
-                }
-            },
-            modifier = Modifier.testTag(MapScreenTestTags.RADIO_SAVE_ACTION),
         )
     }
 }
 
 /**
- * Screen 3: free-text search over the full/global rectangle code list. Unlike the grid/radio-list, this
- * validates the raw typed text against [MapRectangleFormatValidator] (required + format, plus existence
- * when [validateExistence] is true — FR8) via [WizardErrorSummary] — matching
- * [uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.gear.GearMeasurementScreenContent]'s pattern for free-text/numeric input.
+ * Screen 3: free-text rectangle search, validated on save; errors show as red bold text on the field.
  */
 @Suppress("FunctionNaming")
 @Composable
@@ -465,7 +420,6 @@ private fun MapAutocompleteContent(
 ) {
     var searchQuery by rememberSaveable(gearUse.id) { mutableStateOf(gearUse.statisticalSubRectangleCode.orEmpty()) }
     var error by remember(gearUse.id) { mutableStateOf<MapRectangleInputError?>(null) }
-    val summaryFocusRequester = remember { FocusRequester() }
     val fieldFocusRequester = remember { FocusRequester() }
     val suggestions =
         remember(
@@ -479,31 +433,14 @@ private fun MapAutocompleteContent(
             if (validateExistence) allRectangles.map { it.code.uppercase() }.toSet() else null
         }
 
+    LaunchedEffect(error) { if (error != null) fieldFocusRequester.requestFocus() }
+
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-        error?.let { currentError ->
-            WizardErrorSummary(
-                title = stringResource(R.string.error_summary_title),
-                items =
-                    listOf(
-                        WizardErrorSummaryItem(
-                            message =
-                                stringResource(
-                                    when (currentError) {
-                                        MapRectangleInputError.Format -> R.string.gear_stat_rectangle_error_format
-                                        MapRectangleInputError.NotFound -> R.string.gear_stat_rectangle_error_not_found
-                                        MapRectangleInputError.Required ->
-                                            R.string.gear_stat_rectangle_error_subrectangle_required
-                                    },
-                                ),
-                            onClick = { fieldFocusRequester.requestFocus() },
-                        ),
-                    ),
-                focusRequester = summaryFocusRequester,
-                testTag = MapScreenTestTags.ERROR_SUMMARY,
-            )
-        }
         GdsAutocompleteField(
             placeholder = stringResource(R.string.autocomplete_search_placeholder),
+            errorText = error?.let { stringResource(it.messageRes()) },
+            errorTestTag = MapScreenTestTags.ERROR_SUMMARY,
+            focusRequester = fieldFocusRequester,
             value = searchQuery,
             options =
                 suggestions.map {
@@ -525,7 +462,6 @@ private fun MapAutocompleteContent(
             suggestionTestTagPrefix = MapScreenTestTags.SUGGESTION_PREFIX,
             noMatchesTestTag = MapScreenTestTags.NO_MATCHES,
             noMatchesText = stringResource(R.string.gear_stat_rectangle_no_matches_found),
-            modifier = Modifier.focusRequester(fieldFocusRequester),
         )
         PrimaryActionButton(
             text = stringResource(R.string.save_and_continue),
@@ -543,6 +479,13 @@ private fun MapAutocompleteContent(
         )
     }
 }
+
+private fun MapRectangleInputError.messageRes(): Int =
+    when (this) {
+        MapRectangleInputError.Format -> R.string.gear_stat_rectangle_error_format
+        MapRectangleInputError.NotFound -> R.string.gear_stat_rectangle_error_not_found
+        MapRectangleInputError.Required -> R.string.gear_stat_rectangle_error_subrectangle_required
+    }
 
 @Preview(showBackground = true, backgroundColor = 0xFFFFFFFF)
 @Suppress("FunctionNaming")

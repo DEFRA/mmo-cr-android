@@ -2106,6 +2106,57 @@ class CatchRecordFlowViewModelTests {
             assertEquals(initialStatus, viewModel.state.value.status)
             assertEquals(0, repository.startDraftCallCount)
         }
+
+    @Test
+    fun `editing a gear rectangle keeps its species and flags them, so submission is blocked`() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val repository = FakeCatchRecordDraftRepository(idFactory = { "draft-1" })
+            val started = repository.startDraft("vessel-achilles").getOrThrow()
+            val gearUse =
+                GearUse(
+                    id = "gear-use-1",
+                    gearTypeId = "gear-seine-nets",
+                    statisticalSubRectangleCode = "38E95",
+                    confirmedUsedOnTrip = true,
+                    speciesWeights =
+                        listOf(
+                            SpeciesWeightEntry(
+                                id = "sw-1",
+                                speciesId = "species-cod",
+                                weightAboveMinimumSizeKg = 5.0,
+                                confirmedCaught = true,
+                            ),
+                        ),
+                )
+            repository.saveDraft(started.copy(gearUses = listOf(gearUse))).getOrThrow()
+            val viewModel = buildViewModel(repository = repository, dispatcher = dispatcher)
+            viewModel.dispatch(CatchRecordFlowEvent.EnterFlowForDraft("draft-1"))
+            testScheduler.advanceUntilIdle()
+
+            viewModel.dispatch(
+                CatchRecordFlowEvent.EditGearStatRectangle(
+                    gearUseId = "gear-use-1",
+                    statisticalSubRectangleCode = "30F10",
+                    statisticalSubRectangleLatitude = null,
+                    statisticalSubRectangleLongitude = null,
+                ),
+            )
+            testScheduler.advanceUntilIdle()
+
+            val saved = (viewModel.state.value.status as UiStatus.Content<CatchRecordDraft>).value
+            val entry =
+                saved.gearUses
+                    .single()
+                    .speciesWeights
+                    .single()
+            assertEquals("30F10", saved.gearUses.single().statisticalSubRectangleCode)
+            assertEquals(true, entry.needsReview)
+            assertEquals(true, entry.confirmedCaught)
+            assertEquals(5.0, entry.weightAboveMinimumSizeKg)
+            assertEquals("gear-use-1", nextGearUsePendingSpecies(saved)?.id)
+            assertEquals(WizardStep.GearSpeciesChecklist, viewModel.state.value.currentStep)
+        }
 }
 
 /** Records every [getGearTypes] call's `vesselLengthMetres` argument (ADR 0016 band-selection wiring). */

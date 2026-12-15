@@ -136,7 +136,18 @@ class StubReferenceDataRepository : ReferenceDataRepository {
             // TBC: placeholder-only gear types — fields not legible/confirmed in the available screenshots,
             // so left as name-only entries rather than inventing a schema.
             GearType(id = "gear-diving", name = "Diving (TBC)"),
-            GearType(id = "gear-dredge", name = "Dredge (TBC)"),
+            GearType(
+                id = "gear-dredge",
+                name = "Dredge",
+                measurementFields =
+                    listOf(
+                        GearMeasurementField(
+                            key = GearMeasurementFieldKeys.NUMBER_OF_DREDGES,
+                            label = "Number of dredges",
+                            type = GearMeasurementFieldType.Integer,
+                        ),
+                    ),
+            ),
             // Pots and Traps are confirmed as two distinct, separately selectable gear-type entries that
             // happen to share the exact same two-field schema (per the confirmed screenshots) — modelled
             // as two GearType rows, not merged into one, so each keeps its own id/GearUse identity.

@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 
@@ -33,7 +34,7 @@ enum class GdsNumericFieldKind {
 
 /** A full-width GDS-style outlined numeric input (e.g. gear mesh size, number of trawl nets, shot counts).
  *  [filterInput] = false accepts any text, leaving invalid entries to save-time validation. */
-@Suppress("FunctionNaming", "LongParameterList")
+@Suppress("FunctionNaming", "LongParameterList", "LongMethod")
 @Composable
 fun GdsNumericField(
     label: String,
@@ -43,6 +44,7 @@ fun GdsNumericField(
     modifier: Modifier = Modifier,
     kind: GdsNumericFieldKind = GdsNumericFieldKind.Integer,
     errorText: String? = null,
+    errorTestTag: String? = null,
     imeAction: ImeAction = ImeAction.Done,
     maxDecimalPlaces: Int? = null,
     invalidInputMessage: String? = null,
@@ -89,7 +91,16 @@ fun GdsNumericField(
                     },
         )
         if (errorText != null) {
-            Text(text = errorText, color = MmoColors.ErrorRed, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                errorText,
+                color = MmoColors.ErrorRed,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier =
+                    Modifier.then(
+                        errorTestTag?.let { Modifier.testTag(it) } ?: Modifier,
+                    ),
+            )
         }
         if (inputRejected && invalidInputMessage != null) {
             // Polite live region so TalkBack explains a blocked keystroke/paste without moving focus.

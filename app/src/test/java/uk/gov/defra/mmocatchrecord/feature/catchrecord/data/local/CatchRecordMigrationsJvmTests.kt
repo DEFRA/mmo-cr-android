@@ -471,6 +471,31 @@ class CatchRecordMigrationsJvmTests {
     }
 
     @Test
+    fun `MIGRATION_16_17 adds needsReview to species weights defaulting to false without losing rows`() {
+        val db =
+            createDb(
+                16,
+                listOf(
+                    "CREATE TABLE catch_record_species_weight " +
+                        "(id TEXT PRIMARY KEY NOT NULL, confirmedCaught INTEGER NOT NULL)",
+                    "INSERT INTO catch_record_species_weight VALUES ('sw1', 1)",
+                ),
+            )
+
+        CatchRecordMigrations.MIGRATION_16_17.migrate(db)
+
+        db
+            .query(
+                "SELECT confirmedCaught, needsReview FROM catch_record_species_weight WHERE id = 'sw1'",
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(1, cursor.getInt(0))
+                assertEquals(0, cursor.getInt(1))
+            }
+        db.close()
+    }
+
+    @Test
     fun `ALL contains every migration in ascending version order`() {
         val versions = CatchRecordMigrations.ALL.map { it.startVersion to it.endVersion }
 
@@ -491,6 +516,7 @@ class CatchRecordMigrationsJvmTests {
                 13 to 14,
                 14 to 15,
                 15 to 16,
+                16 to 17,
             ),
             versions,
         )

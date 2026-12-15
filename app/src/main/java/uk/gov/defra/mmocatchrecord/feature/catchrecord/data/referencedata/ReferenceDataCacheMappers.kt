@@ -44,7 +44,14 @@ internal fun List<ReferenceDataGearEntity>.toDomainGearTypes(
         GearType(
             id = gear.id,
             name = gear.name,
-            measurementFields = measurementsByGearId[gear.id].orEmpty().map { it.toDomain() },
+            measurementFields =
+                measurementsByGearId[gear.id]
+                    .orEmpty()
+                    .filterNot { it.label.isTimesShotLabel() }
+                    .map { it.toDomain() },
             code = gear.code,
         )
     }
+
+/** Times-shot is asked per trip on the gear checklist, so the measurements screen must not show it. */
+internal fun String.isTimesShotLabel(): Boolean = Regex("\\bshots?\\b", RegexOption.IGNORE_CASE).containsMatchIn(this)

@@ -12,6 +12,7 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordD
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.DraftStatus
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.GearUse
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.hasConfirmedSpeciesMissingAboveMinimumWeight
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.hasSpeciesNeedingReview
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.gear.GearSummaryScreen
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.submission.CheckYourAnswersSupport
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.submission.LateSubmissionSupport
@@ -199,7 +200,9 @@ fun NavOptionsBuilder.applySubmissionResultNavOptions(step: WizardStep) {
 private fun isStatRectanglePending(gearUse: GearUse): Boolean = gearUse.statisticalSubRectangleCode == null
 
 private fun isSpeciesPending(gearUse: GearUse): Boolean =
-    gearUse.speciesWeights.none { it.confirmedCaught } || gearUse.hasConfirmedSpeciesMissingAboveMinimumWeight()
+    gearUse.speciesWeights.none { it.confirmedCaught } ||
+        gearUse.hasConfirmedSpeciesMissingAboveMinimumWeight() ||
+        gearUse.hasSpeciesNeedingReview()
 
 /**
  * The first confirmed gear use (in `draft.gearUses` order) that still has *either* its stat-rectangle *or*
