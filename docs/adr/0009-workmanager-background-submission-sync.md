@@ -136,3 +136,14 @@ network while the work constraint only required `CONNECTED`.
 snapshot, and `RealCatchRecordSubmissionRepository` serialises calls per draft with a `Mutex`. The mutex is
 in-process only, so the residual duplicate risk is a worker and a replacement overlapping across a process
 restart, which the server-side idempotency key covers.
+## Amendment - retry cap survives reconnect (2026-12-15)
+
+**Problem.** `retryNow` uses `REPLACE`, which creates a new WorkSpec with `runAttemptCount` 0, so each reconnect
+reset the `MAX_ATTEMPTS` cap (transient -> `RetryLimitReached`, and the no-owner cap); a permanently failing
+draft never reached a terminal state.
+
+**Decision.** When replacing waiting work, `retryNow` (now `suspend`, using `await()` rather than blocking) reads
+the existing work's `runAttemptCount` plus any count it already carried, and passes the total to the new request
+as input `KEY_PRIOR_ATTEMPTS` (and a `prior-attempts-N` tag, since `WorkInfo` exposes tags but not input data).
+The worker's cap checks use `runAttemptCount + KEY_PRIOR_ATTEMPTS`. Finished or absent work is re-enqueued with
+nothing carried. `RUNNING` work is still left untouched.

@@ -7,6 +7,7 @@ import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
 import uk.gov.defra.mmocatchrecord.core.session.CurrentUserProvider
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.CatchRecordDraftDao
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.ConnectionRestoredRecorder
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.OwedSubmissionNotificationClearer
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.SubmissionCount
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.SubmissionNotifier
@@ -26,7 +27,8 @@ class RoomSubmissionSuccessNotificationDispatcher
         private val notifier: SubmissionNotifier,
         private val history: NotificationHistoryRepository,
     ) : SubmissionSuccessNotificationDispatcher,
-        OwedSubmissionNotificationClearer {
+        OwedSubmissionNotificationClearer,
+        ConnectionRestoredRecorder {
         private val mutex = Mutex()
 
         override suspend fun dispatchPending() {
@@ -51,6 +53,16 @@ class RoomSubmissionSuccessNotificationDispatcher
             }
         }
 
+        override suspend fun recordConnectionRestored(
+            ownerKey: String,
+            atEpochMillis: Long,
+        ) {
+            mutex.withLock {
+                if (currentUserProvider.currentOwnerKey() != ownerKey) return
+                recordHistory(ownerKey, NotificationType.ConnectionRestored, atEpochMillis)
+            }
+        }
+
         private suspend fun dispatchLocked() {
             val ownerKey = currentUserProvider.currentOwnerKey() ?: return
             val dao = draftDao.get()
@@ -61,7 +73,24 @@ class RoomSubmissionSuccessNotificationDispatcher
             if (notifier.canNotify()) notifier.showSubmitted(count)
             // Recorded even when system notifications are off or muted (ADR 0033).
             val type = if (multiple) NotificationType.SubmittedMultiple else NotificationType.SubmittedSingle
-            history.record(ownerKey, type)
+            recordHistory(ownerKey, type, null)
             dao.clearAwaitingSuccessNotification(ids)
+        }
+
+        // A failing history write must not leave the flag owed, or every dispatch would re-post the notification.
+        private suspend fun recordHistory(
+            ownerKey: String,
+            type: NotificationType,
+            atEpochMillis: Long?,
+        ) {
+            try {
+                history.record(ownerKey, type, atEpochMillis)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (
+                @Suppress("TooGenericExceptionCaught") error: Exception,
+            ) {
+                Timber.w(error, "Notification history entry could not be recorded")
+            }
         }
     }

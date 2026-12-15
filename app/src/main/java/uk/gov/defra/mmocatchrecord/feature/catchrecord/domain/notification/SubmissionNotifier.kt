@@ -13,6 +13,15 @@ fun interface OwedSubmissionNotificationClearer {
     suspend fun clearOwedFor(ownerKey: String)
 }
 
+/** Records the in-app Connection restored entry under the same lock as sign-out cleanup (ADR 0033). */
+fun interface ConnectionRestoredRecorder {
+    /** Skips the write if [ownerKey] is no longer the signed-in owner; never throws except on cancellation. */
+    suspend fun recordConnectionRestored(
+        ownerKey: String,
+        atEpochMillis: Long,
+    )
+}
+
 /** Posts the generic "submitted" system notification; implementations must never throw. */
 interface SubmissionNotifier {
     /** Whether a notification would actually be shown (notifications on, permission granted). */

@@ -13,6 +13,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.first
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordSyncScheduler
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -32,25 +33,33 @@ class WorkManagerCatchRecordSyncScheduler
          * Replaces only waiting (`ENQUEUED`/`BLOCKED`) work so backoff is skipped; `RUNNING` work is never
          * replaced, as cancelling cannot retract an accepted HTTP call. Finished work is re-enqueued.
          */
-        override fun retryNow(draftId: String) {
-            val states =
+        override suspend fun retryNow(draftId: String) {
+            val infos =
                 WorkManager
                     .getInstance(context)
-                    .getWorkInfosForUniqueWork(uniqueWorkName(draftId))
-                    .get()
-                    .map { it.state }
-            retryPolicy(states)?.let { enqueue(draftId, it) }
+                    .getWorkInfosForUniqueWorkFlow(uniqueWorkName(draftId))
+                    .first()
+            val policy = retryPolicy(infos.map { it.state }) ?: return
+            // REPLACE restarts runAttemptCount at 0, so carry it or the retry cap never trips (ADR 0009).
+            val prior = if (policy == ExistingWorkPolicy.REPLACE) carriedAttempts(infos) else 0
+            enqueue(draftId, policy, prior)
         }
 
         private fun enqueue(
             draftId: String,
             policy: ExistingWorkPolicy,
+            priorAttempts: Int = 0,
         ) {
             val request =
                 OneTimeWorkRequestBuilder<CatchRecordSyncWorker>()
                     .setConstraints(networkConstraints())
                     .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)
-                    .setInputData(workDataOf(CatchRecordSyncWorker.KEY_DRAFT_ID to draftId))
+                    .setInputData(
+                        workDataOf(
+                            CatchRecordSyncWorker.KEY_DRAFT_ID to draftId,
+                            CatchRecordSyncWorker.KEY_PRIOR_ATTEMPTS to priorAttempts,
+                        ),
+                    ).addTag(PRIOR_ATTEMPTS_TAG_PREFIX + priorAttempts)
                     .build()
             WorkManager.getInstance(context).enqueueUniqueWork(uniqueWorkName(draftId), policy, request)
         }
@@ -82,6 +91,18 @@ class WorkManagerCatchRecordSyncScheduler
                     states.any { !it.isFinished } -> ExistingWorkPolicy.REPLACE
                     else -> ExistingWorkPolicy.KEEP
                 }
+
+            // WorkInfo exposes tags but not input data, so the carried count travels as a tag too.
+            internal const val PRIOR_ATTEMPTS_TAG_PREFIX = "prior-attempts-"
+
+            /** Attempts already made by the waiting work: its own runs plus any count it was itself carrying. */
+            internal fun carriedAttempts(infos: List<WorkInfo>): Int =
+                infos.filter { !it.state.isFinished }.maxOfOrNull { it.runAttemptCount + carriedTag(it) } ?: 0
+
+            private fun carriedTag(info: WorkInfo): Int {
+                val tag = info.tags.firstOrNull { it.startsWith(PRIOR_ATTEMPTS_TAG_PREFIX) }
+                return tag?.removePrefix(PRIOR_ATTEMPTS_TAG_PREFIX)?.toIntOrNull() ?: 0
+            }
 
             fun uniqueWorkName(draftId: String): String = "catch-record-sync-$draftId"
         }

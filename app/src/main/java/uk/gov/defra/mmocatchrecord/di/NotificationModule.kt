@@ -6,6 +6,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.notification.AndroidSubmissionNotifier
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.notification.RoomSubmissionSuccessNotificationDispatcher
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.ConnectionRestoredRecorder
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.OwedSubmissionNotificationClearer
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.SubmissionNotificationCanceller
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.SubmissionNotifier
@@ -28,6 +29,9 @@ interface NotificationModule {
 
     @Binds
     fun bindHistory(impl: RoomNotificationHistoryRepository): NotificationHistoryRepository
+
+    @Binds
+    fun bindConnectionRestoredRecorder(impl: RoomSubmissionSuccessNotificationDispatcher): ConnectionRestoredRecorder
 
     @Binds
     fun bindOwedClearer(impl: RoomSubmissionSuccessNotificationDispatcher): OwedSubmissionNotificationClearer

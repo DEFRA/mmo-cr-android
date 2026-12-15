@@ -24,8 +24,11 @@ record. The Notifications tab was heading-only. Users need a durable, in-app lis
    unchanged.
 3. **Recording.** `RoomSubmissionSuccessNotificationDispatcher` records an entry in the same pass that decides
    Single or Multiple, **even when system notifications are off, muted or denied**, then clears the owed flag.
-   If the history write fails the flag stays owed and the next dispatch retries (at-least-once: a rare repeat
-   entry is possible, matching ADR 0030).
+   If the history write fails it is logged (redacted) and the flag is still cleared, so a persistently failing
+   history cannot re-post the system notification on every dispatch; the in-app entry is best effort. The
+   "Connection restored" entry is written through the same dispatcher lock as sign-out cleanup, re-checking the
+   owner, so it cannot reappear after `clearOwedFor`; it is stamped at the offline -> online edge and written
+   before the retries so it sorts below any "Record submitted" they cause.
 4. **Owner scoping and sign-out.** Every read and write is keyed by owner. `clearOwedFor` (called at sign-out
    with the owner read before MSAL sign-out) also deletes that owner's history, in a `finally` so a failed flag
    clear cannot skip it.

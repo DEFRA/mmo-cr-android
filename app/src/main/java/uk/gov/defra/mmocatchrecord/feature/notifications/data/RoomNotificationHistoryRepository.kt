@@ -39,9 +39,15 @@ class RoomNotificationHistoryRepository
         override suspend fun record(
             ownerKey: String,
             type: NotificationType,
+            atEpochMillis: Long?,
         ) {
             dao.get().insertAndPrune(
-                NotificationHistoryEntity(ownerKey = ownerKey, type = type.name, createdAtEpochMillis = clock()),
+                NotificationHistoryEntity(
+                    ownerKey = ownerKey,
+                    type = type.name,
+                    createdAtEpochMillis =
+                        atEpochMillis ?: clock(),
+                ),
                 MAX_ENTRIES_PER_OWNER,
             )
         }

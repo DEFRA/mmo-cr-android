@@ -87,13 +87,10 @@ class CatchRecordSyncWorker
 
         // Ownerless (awaiting claim) or signed-out: retries to the cap, then stays PendingSync for the sweep/reconnect.
         private fun waitForLegacyClaim(): Result =
-            if (runAttemptCount <
-                MAX_ATTEMPTS
-            ) {
-                Result.retry()
-            } else {
-                Result.success()
-            }
+            if (totalAttempts() < MAX_ATTEMPTS) Result.retry() else Result.success()
+
+        // Attempts made by earlier, replaced work (carried by the scheduler) plus this work's own.
+        private fun totalAttempts(): Int = runAttemptCount + inputData.getInt(KEY_PRIOR_ATTEMPTS, 0)
 
         private suspend fun markSubmitted(draft: CatchRecordDraft): Result =
             draftRepository.saveSubmittedAwaitingNotification(draft).fold(
@@ -130,7 +127,7 @@ class CatchRecordSyncWorker
                     onFailure = { handleFailure(latest, it, isTokenRetry = true) },
                 )
             }
-            if (classification == CatchRecordErrorClassification.Transient && runAttemptCount < MAX_ATTEMPTS) {
+            if (classification == CatchRecordErrorClassification.Transient && totalAttempts() < MAX_ATTEMPTS) {
                 return Result.retry()
             }
             val reason =
@@ -161,6 +158,7 @@ class CatchRecordSyncWorker
 
         companion object {
             const val KEY_DRAFT_ID = "draftId"
+            const val KEY_PRIOR_ATTEMPTS = "priorAttempts"
 
             /** ADR 0009 amendment: caps indefinite exponential retry of a never-resolving transient failure. */
             const val MAX_ATTEMPTS = 8

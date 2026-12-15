@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -15,8 +16,7 @@ import uk.gov.defra.mmocatchrecord.core.di.IoDispatcher
 import uk.gov.defra.mmocatchrecord.core.session.CurrentUserProvider
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.CatchRecordDraftDao
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordSyncScheduler
-import uk.gov.defra.mmocatchrecord.feature.notifications.domain.NotificationHistoryRepository
-import uk.gov.defra.mmocatchrecord.feature.notifications.domain.NotificationType
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.ConnectionRestoredRecorder
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -32,7 +32,8 @@ class ReconnectSyncTrigger
         private val scheduler: CatchRecordSyncScheduler,
         private val currentUserProvider: CurrentUserProvider,
         private val draftDao: Lazy<CatchRecordDraftDao>,
-        private val notificationHistory: NotificationHistoryRepository,
+        private val restoredRecorder: ConnectionRestoredRecorder,
+        private val clock: () -> Long,
         @ApplicationScope private val applicationScope: CoroutineScope,
         @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     ) {
@@ -46,24 +47,28 @@ class ReconnectSyncTrigger
             started = true
             applicationScope.launch {
                 var sawOffline = false
-                // The debounce collapses sub-second flapping into a single settled state.
-                connectivityObserver.isOnline.debounce(SETTLE_MILLIS).collect { online ->
-                    val restored = online && sawOffline
-                    sawOffline = !online
-                    if (restored) onReconnected()
-                }
+                // Each change is stamped at the edge; the debounce collapses flapping into one settled state.
+                connectivityObserver.isOnline
+                    .map { online -> online to clock() }
+                    .debounce(SETTLE_MILLIS)
+                    .collect { (online, edgeMillis) ->
+                        val restored = online && sawOffline
+                        sawOffline = !online
+                        if (restored) onReconnected(edgeMillis)
+                    }
             }
         }
 
         /** Never throws except on cancellation; a failed lookup is retried by the next reconnect or sweep. */
-        private suspend fun onReconnected() {
+        private suspend fun onReconnected(edgeMillis: Long) {
             try {
                 val ownerKey = currentUserProvider.currentOwnerKey() ?: return
                 val pendingIds = draftDao.get().findPendingSyncDraftIds(ownerKey)
                 if (pendingIds.isEmpty()) return
                 Timber.i("Connection restored; retrying %d pending draft(s)", pendingIds.size)
+                // Recorded first and stamped at the edge so it sorts below any submitted entry the retry causes.
+                recordRestored(ownerKey, edgeMillis)
                 withContext(ioDispatcher) { pendingIds.forEach { retryOne(it) } }
-                recordRestored(ownerKey)
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (
@@ -73,9 +78,11 @@ class ReconnectSyncTrigger
             }
         }
 
-        private fun retryOne(draftId: String) {
+        private suspend fun retryOne(draftId: String) {
             try {
                 scheduler.retryNow(draftId)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
             } catch (
                 @Suppress("TooGenericExceptionCaught") error: Exception,
             ) {
@@ -83,9 +90,12 @@ class ReconnectSyncTrigger
             }
         }
 
-        private suspend fun recordRestored(ownerKey: String) {
+        private suspend fun recordRestored(
+            ownerKey: String,
+            edgeMillis: Long,
+        ) {
             try {
-                notificationHistory.record(ownerKey, NotificationType.ConnectionRestored)
+                restoredRecorder.recordConnectionRestored(ownerKey, edgeMillis)
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (

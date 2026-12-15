@@ -17,6 +17,7 @@ import uk.gov.defra.mmocatchrecord.core.connectivity.FakeConnectivityObserver
 import uk.gov.defra.mmocatchrecord.core.session.FakeCurrentUserProvider
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.CatchRecordDraftDao
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordSyncScheduler
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.ConnectionRestoredRecorder
 import uk.gov.defra.mmocatchrecord.feature.notifications.domain.FakeNotificationHistoryRepository
 import uk.gov.defra.mmocatchrecord.feature.notifications.domain.NotificationType
 
@@ -28,13 +29,22 @@ class ReconnectSyncTriggerTests {
     private val currentUser = FakeCurrentUserProvider()
     private val dao = mock<CatchRecordDraftDao>()
     private var retryFailure: Throwable? = null
+    private val events = mutableListOf<String>()
+    private var now = 1_000L
+
+    private val recorder =
+        ConnectionRestoredRecorder { ownerKey, at ->
+            events += "restored@$at"
+            history.record(ownerKey, NotificationType.ConnectionRestored, at)
+        }
 
     private val scheduler =
         object : CatchRecordSyncScheduler {
             override fun scheduleSync(draftId: String) = Unit
 
-            override fun retryNow(draftId: String) {
+            override suspend fun retryNow(draftId: String) {
                 retryFailure?.let { throw it }
+                events += "retry:$draftId"
                 retried += draftId
             }
         }
@@ -47,7 +57,8 @@ class ReconnectSyncTriggerTests {
             Lazy {
                 dao
             },
-            history,
+            recorder,
+            { now },
             this,
             StandardTestDispatcher(testScheduler),
         ).also { it.start() }
@@ -224,6 +235,40 @@ class ReconnectSyncTriggerTests {
             goOnline(connectivity)
 
             assertEquals(1, history.recorded.size)
+            coroutineContext.cancelChildren()
+        }
+
+    @Test
+    fun `the entry is recorded before the retries, stamped at the offline-to-online edge`() =
+        runTest {
+            pending("a")
+            val connectivity = FakeConnectivityObserver(initiallyOnline = false)
+            trigger(connectivity)
+            settle()
+
+            now = 5_000L
+            connectivity.setOnline(true)
+            runCurrent()
+            now = 9_000L
+            settle()
+
+            assertEquals(listOf("restored@5000", "retry:a"), events)
+            assertEquals(listOf<Long?>(5_000L), history.recordedAt)
+            coroutineContext.cancelChildren()
+        }
+
+    @Test
+    fun `cancellation during a retry is not swallowed`() =
+        runTest {
+            pending("a")
+            retryFailure = kotlinx.coroutines.CancellationException("stop")
+            val connectivity = FakeConnectivityObserver(initiallyOnline = false)
+            trigger(connectivity)
+            settle()
+
+            goOnline(connectivity)
+
+            assertTrue(retried.isEmpty())
             coroutineContext.cancelChildren()
         }
 

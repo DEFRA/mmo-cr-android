@@ -7,6 +7,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -16,8 +17,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.sync.WorkManagerCatchRecordSyncScheduler.Companion.PRIOR_ATTEMPTS_TAG_PREFIX
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.sync.WorkManagerCatchRecordSyncScheduler.Companion.carriedAttempts
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.sync.WorkManagerCatchRecordSyncScheduler.Companion.retryPolicy
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.sync.WorkManagerCatchRecordSyncScheduler.Companion.uniqueWorkName
+import java.util.UUID
 
 /**
  * Pins the [ExistingWorkPolicy.KEEP] duplicate-submission guard (ADR 0009 Phase C) and the unique-work
@@ -114,7 +118,7 @@ class WorkManagerCatchRecordSyncSchedulerTests {
                 .single()
                 .id
 
-        scheduler.retryNow("draft-7")
+        runBlocking { scheduler.retryNow("draft-7") }
 
         val live =
             workManager
@@ -127,12 +131,46 @@ class WorkManagerCatchRecordSyncSchedulerTests {
 
     @Test
     fun `retryNow enqueues afresh when nothing is queued`() {
-        scheduler.retryNow("draft-9")
+        runBlocking { scheduler.retryNow("draft-9") }
 
         val infos = workManager.getWorkInfosForUniqueWork(uniqueWorkName("draft-9")).get()
         assertEquals(WorkInfo.State.ENQUEUED, infos.single().state)
     }
 
+    @Test
+    fun `retryNow on fresh work tags it with zero carried attempts`() {
+        runBlocking { scheduler.retryNow("draft-10") }
+
+        val info = workManager.getWorkInfosForUniqueWork(uniqueWorkName("draft-10")).get().single()
+        assertTrue(info.tags.contains(PRIOR_ATTEMPTS_TAG_PREFIX + 0))
+    }
+
+    @Test
+    fun `carriedAttempts sums the waiting work's runs and its own carried count`() {
+        val waiting = info(WorkInfo.State.ENQUEUED, runAttempts = 3, tags = setOf(PRIOR_ATTEMPTS_TAG_PREFIX + 2))
+        val finished = info(WorkInfo.State.SUCCEEDED, runAttempts = 9, tags = emptySet())
+
+        assertEquals(5, carriedAttempts(listOf(finished, waiting)))
+    }
+
+    @Test
+    fun `carriedAttempts is zero for absent, finished or untagged work`() {
+        assertEquals(0, carriedAttempts(emptyList()))
+        assertEquals(0, carriedAttempts(listOf(info(WorkInfo.State.FAILED, 4, emptySet()))))
+        assertEquals(2, carriedAttempts(listOf(info(WorkInfo.State.ENQUEUED, 2, emptySet()))))
+        assertEquals(
+            1,
+            carriedAttempts(listOf(info(WorkInfo.State.ENQUEUED, 1, setOf(PRIOR_ATTEMPTS_TAG_PREFIX + "x")))),
+        )
+    }
+
+    private fun info(
+        state: WorkInfo.State,
+        runAttempts: Int,
+        tags: Set<String>,
+    ) = WorkInfo(UUID.randomUUID(), state, tags, runAttemptCount = runAttempts)
+
+    // Running work is covered by the pure policy test: work-testing's synchronous executor cannot hold a job RUNNING.
     @Test
     fun `retryPolicy never replaces running work`() {
         assertNull(retryPolicy(listOf(WorkInfo.State.RUNNING)))

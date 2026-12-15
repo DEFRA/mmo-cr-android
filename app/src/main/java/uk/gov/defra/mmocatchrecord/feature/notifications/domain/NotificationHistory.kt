@@ -21,10 +21,11 @@ interface NotificationHistoryRepository {
     /** The signed-in user's entries, newest first; empty when nobody is signed in. */
     fun observe(): Flow<List<NotificationHistoryItem>>
 
-    /** Records an entry for [ownerKey]; recorded even when system notifications are off. */
+    /** Records an entry for [ownerKey] stamped [atEpochMillis] or now; kept even if system notifications are off. */
     suspend fun record(
         ownerKey: String,
         type: NotificationType,
+        atEpochMillis: Long? = null,
     )
 
     /** Deletes every entry for [ownerKey], e.g. at sign-out. */

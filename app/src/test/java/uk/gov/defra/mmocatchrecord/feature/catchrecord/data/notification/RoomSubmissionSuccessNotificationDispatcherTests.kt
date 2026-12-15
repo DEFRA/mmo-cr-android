@@ -2,12 +2,17 @@ package uk.gov.defra.mmocatchrecord.feature.catchrecord.data.notification
 
 import dagger.Lazy
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -154,14 +159,62 @@ class RoomSubmissionSuccessNotificationDispatcherTests {
         }
 
     @Test
-    fun `a failed history write keeps the flag owed for the next dispatch`() =
+    fun `a failed history write still clears the flag so the notification is not reposted`() =
         runTest {
             history.recordFailure = IllegalStateException("db")
             whenever(dao.findAwaitingSuccessNotificationIds(owner)).thenReturn(listOf("d1"))
 
             dispatcher().dispatchPending()
 
+            assertEquals(listOf(SubmissionCount.Single), notifier.shown)
+            verify(dao).clearAwaitingSuccessNotification(listOf("d1"))
+        }
+
+    @Test
+    fun `history write cancellation is rethrown and the flag stays owed`() =
+        runTest {
+            history.recordFailure = CancellationException("stop")
+            whenever(dao.findAwaitingSuccessNotificationIds(owner)).thenReturn(listOf("d1"))
+
+            val outcome = runCatching { dispatcher().dispatchPending() }
+            assertTrue(outcome.exceptionOrNull() is CancellationException)
+
             verify(dao, never()).clearAwaitingSuccessNotification(any())
+        }
+
+    @Test
+    fun `connection restored is recorded with the given timestamp for the current owner`() =
+        runTest {
+            dispatcher().recordConnectionRestored(owner, 1234L)
+
+            assertEquals(listOf(owner to NotificationType.ConnectionRestored), history.recorded)
+            assertEquals(listOf<Long?>(1234L), history.recordedAt)
+        }
+
+    @Test
+    fun `connection restored is not recorded once the owner has signed out`() =
+        runTest {
+            currentUser.ownerKey = null
+
+            dispatcher().recordConnectionRestored(owner, 1234L)
+
+            assertTrue(history.recorded.isEmpty())
+        }
+
+    @Test
+    fun `connection restored queued behind sign-out cleanup is skipped`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val gate = CompletableDeferred<Unit>()
+            whenever(dao.clearAwaitingSuccessNotificationForOwner(owner)).doSuspendableAnswer { gate.await() }
+            val dispatcher = dispatcher()
+            val clearing = launch { dispatcher.clearOwedFor(owner) }
+            val writing = launch { dispatcher.recordConnectionRestored(owner, 1L) }
+            currentUser.ownerKey = null
+            gate.complete(Unit)
+            joinAll(clearing, writing)
+
+            assertTrue(history.recorded.isEmpty())
+            assertEquals(listOf(owner), history.cleared)
         }
 
     @Test

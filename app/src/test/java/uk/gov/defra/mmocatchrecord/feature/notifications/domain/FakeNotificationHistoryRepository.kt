@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class FakeNotificationHistoryRepository : NotificationHistoryRepository {
     val items = MutableStateFlow<List<NotificationHistoryItem>>(emptyList())
     val recorded = mutableListOf<Pair<String, NotificationType>>()
+    val recordedAt = mutableListOf<Long?>()
     val cleared = mutableListOf<String>()
     var recordFailure: Throwable? = null
     var observeFlow: Flow<List<NotificationHistoryItem>> = items
@@ -16,9 +17,11 @@ class FakeNotificationHistoryRepository : NotificationHistoryRepository {
     override suspend fun record(
         ownerKey: String,
         type: NotificationType,
+        atEpochMillis: Long?,
     ) {
         recordFailure?.let { throw it }
         recorded += ownerKey to type
+        recordedAt += atEpochMillis
     }
 
     override suspend fun clearFor(ownerKey: String) {
