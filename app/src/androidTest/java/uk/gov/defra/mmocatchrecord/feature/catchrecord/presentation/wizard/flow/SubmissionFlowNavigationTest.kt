@@ -2,6 +2,8 @@
 
 package uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow
 
+import android.Manifest
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -15,9 +17,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
+import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import uk.gov.defra.mmocatchrecord.common.navigation.CatchRecordGraphRoute
@@ -64,6 +68,18 @@ class SubmissionFlowNavigationTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
+    // Pre-grant so the API 33+ system dialog (ADR 0030) cannot block the pending-sync screen.
+    @Before
+    fun grantNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            instrumentation.uiAutomation.grantRuntimePermission(
+                instrumentation.targetContext.packageName,
+                Manifest.permission.POST_NOTIFICATIONS,
+            )
+        }
+    }
+
     // --- Fakes (androidTest-local — the `test` source set's fakes of the same name are not visible here) --
 
     private class FakeDraftRepository(
@@ -80,6 +96,9 @@ class SubmissionFlowNavigationTest {
             drafts[draft.id] = draft
             return Result.success(draft)
         }
+
+        override suspend fun saveSubmittedAwaitingNotification(draft: CatchRecordDraft): Result<CatchRecordDraft> =
+            saveDraft(draft.copy(status = DraftStatus.Submitted))
 
         override suspend fun deleteDraft(draftId: String): Result<Unit> {
             drafts.remove(draftId)

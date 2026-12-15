@@ -106,3 +106,44 @@ adds is (a) a terminal/transient classification of the submission failure, and (
 becomes terminal (`DraftStatus.SubmissionFailed`) after `MAX_ATTEMPTS`, rather than retrying indefinitely.
 See ADR 0026 for the full classification table and rationale.
 
+## Amendment - reconnect trigger and validated network (2026-12-15)
+
+**Problem.** A record submitted offline could stay `PendingSync` after connectivity returned: a job already in
+WorkManager's exponential backoff (30s doubling, up to 5h) is untouched by the app-start sweep (`KEEP`), the
+worker had no attempt cap while signed out, and the Submit screen judges "offline" by a validated internet
+network while the work constraint only required `CONNECTED`.
+
+**Decision.**
+1. **Validated network.** On API 28+ the work uses `setRequiredNetworkRequest` with `NET_CAPABILITY_INTERNET` +
+   `NET_CAPABILITY_VALIDATED` (falling back to `NetworkType.CONNECTED` on API 26-27), and backoff is now
+   explicit (`EXPONENTIAL`, 30s). Research finding: AOSP `JobInfo.Builder.setRequiredNetworkType` already adds
+   `INTERNET` + `VALIDATED` for every network type ("All types require validated Internet"), so the explicit
+   request mainly documents and pins the contract rather than changing platform behaviour; the real gap was
+   backoff. Source: android.googlesource.com/platform/frameworks/base, `apex/jobscheduler/framework/java/android/app/job/JobInfo.java`.
+   WorkManager's own in-process constraint tracker was not separately verified.
+2. **`retryNow(draftId)`** on `CatchRecordSyncScheduler`: replaces work that is waiting (`ENQUEUED`/`BLOCKED`,
+   i.e. in backoff) with `REPLACE`, re-enqueues absent or finished work with `KEEP`, and **never touches `RUNNING`
+   work** (this keeps the `KEEP` rationale above: cancelling cannot retract an accepted HTTP call). The state check
+   and enqueue are not atomic, so a job that starts in between could be replaced; the idempotency below bounds that.
+3. **`ReconnectSyncTrigger`** (started from `MmoApplication.onCreate`) observes `ConnectivityObserver.isOnline`,
+   settles it for 2s to absorb flapping, and on an offline -> online transition calls `retryNow` for each of the
+   signed-in owner's `PendingSync` drafts. The initial value is ignored.
+4. **Worker cap.** With no signed-in user the worker now stops at `MAX_ATTEMPTS` and returns `success()`, leaving
+   the draft `PendingSync` for the sweep or the next reconnect, as for an unclaimed legacy draft.
+
+**Idempotency.** Submission is resumable and idempotent per draft: create/submit send a persisted
+`Idempotency-Key`, progress is stored in `submissionStep`, 409/412 conflicts are recovered from the server
+snapshot, and `RealCatchRecordSubmissionRepository` serialises calls per draft with a `Mutex`. The mutex is
+in-process only, so the residual duplicate risk is a worker and a replacement overlapping across a process
+restart, which the server-side idempotency key covers.
+## Amendment - retry cap survives reconnect (2026-12-15)
+
+**Problem.** `retryNow` uses `REPLACE`, which creates a new WorkSpec with `runAttemptCount` 0, so each reconnect
+reset the `MAX_ATTEMPTS` cap (transient -> `RetryLimitReached`, and the no-owner cap); a permanently failing
+draft never reached a terminal state.
+
+**Decision.** When replacing waiting work, `retryNow` (now `suspend`, using `await()` rather than blocking) reads
+the existing work's `runAttemptCount` plus any count it already carried, and passes the total to the new request
+as input `KEY_PRIOR_ATTEMPTS` (and a `prior-attempts-N` tag, since `WorkInfo` exposes tags but not input data).
+The worker's cap checks use `runAttemptCount + KEY_PRIOR_ATTEMPTS`. Finished or absent work is re-enqueued with
+nothing carried. `RUNNING` work is still left untouched.

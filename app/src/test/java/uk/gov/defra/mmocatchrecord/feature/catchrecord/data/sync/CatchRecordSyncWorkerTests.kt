@@ -24,6 +24,7 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.submission.remote.Ca
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraft
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraftRepository
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraftValidation
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordSubmissionRepository
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.DmyDate
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.DraftStatus
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.GearUse
@@ -31,6 +32,7 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.PortSelectio
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.PortSelectionMode
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.SpeciesWeightEntry
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.SubmissionFailureReason
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.FakeSubmissionSuccessNotificationDispatcher
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.FakeCatchRecordDraftRepository
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.FakeCatchRecordSubmissionRepository
 import java.io.IOException
@@ -46,6 +48,7 @@ class CatchRecordSyncWorkerTests {
     private val draftRepository = FakeCatchRecordDraftRepository()
     private val draftDao = mock<CatchRecordDraftDao>()
     private val currentUser = FakeCurrentUserProvider()
+    private val dispatcher = FakeSubmissionSuccessNotificationDispatcher()
 
     /**
      * Starts a fresh draft for "vessel-1", forces it to [DraftStatus.PendingSync], and persists it —
@@ -90,14 +93,19 @@ class CatchRecordSyncWorkerTests {
         }
 
     private fun buildWorker(
-        submissionRepository: FakeCatchRecordSubmissionRepository,
+        submissionRepository: CatchRecordSubmissionRepository,
         draftId: String?,
         runAttemptCount: Int = 0,
+        priorAttempts: Int = 0,
     ): CatchRecordSyncWorker {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val inputData =
             if (draftId != null) {
-                Data.Builder().putString(CatchRecordSyncWorker.KEY_DRAFT_ID, draftId).build()
+                Data
+                    .Builder()
+                    .putString(CatchRecordSyncWorker.KEY_DRAFT_ID, draftId)
+                    .putInt(CatchRecordSyncWorker.KEY_PRIOR_ATTEMPTS, priorAttempts)
+                    .build()
             } else {
                 Data.EMPTY
             }
@@ -115,6 +123,7 @@ class CatchRecordSyncWorkerTests {
                         submissionRepository,
                         draftDao,
                         currentUser,
+                        dispatcher,
                     )
             }
         return TestListenableWorkerBuilder<CatchRecordSyncWorker>(context, inputData = inputData)
@@ -217,6 +226,25 @@ class CatchRecordSyncWorkerTests {
             val result = buildWorker(submissionRepository, draftId = draft.id).doWork()
 
             assertEquals(ListenableWorker.Result.retry(), result)
+            assertEquals(0, submissionRepository.submittedDrafts.size)
+        }
+
+    @Test
+    fun `a signed-out owned draft stops retrying at the attempt cap and stays PendingSync`() =
+        runTest {
+            val draft = pendingDraft()
+            whenever(draftDao.findOwnerKey(draft.id)).thenReturn(FakeCurrentUserProvider.TEST_OWNER_KEY)
+            currentUser.ownerKey = null
+            val submissionRepository = FakeCatchRecordSubmissionRepository(shouldSucceed = true)
+
+            val result =
+                buildWorker(
+                    submissionRepository,
+                    draftId = draft.id,
+                    runAttemptCount = CatchRecordSyncWorker.MAX_ATTEMPTS,
+                ).doWork()
+
+            assertEquals(ListenableWorker.Result.success(), result)
             assertEquals(0, submissionRepository.submittedDrafts.size)
         }
 
@@ -338,6 +366,60 @@ class CatchRecordSyncWorkerTests {
         }
 
     @Test
+    fun `carried attempts count towards the transient cap`() =
+        runTest {
+            val draft = pendingDraft()
+            val submissionRepository =
+                FakeCatchRecordSubmissionRepository(shouldSucceed = false, failure = IOException("offline"))
+            val worker =
+                buildWorker(
+                    submissionRepository,
+                    draftId = draft.id,
+                    runAttemptCount = 1,
+                    priorAttempts = MAX_ATTEMPTS_CAP - 1,
+                )
+
+            assertEquals(ListenableWorker.Result.failure(), worker.doWork())
+            val updated = draftRepository.getDraftById(draft.id).getOrThrow()
+            assertEquals(SubmissionFailureReason.RetryLimitReached.name, updated?.submissionFailureReason)
+        }
+
+    @Test
+    fun `carried attempts below the cap still retry`() =
+        runTest {
+            val draft = pendingDraft()
+            val submissionRepository =
+                FakeCatchRecordSubmissionRepository(shouldSucceed = false, failure = IOException("offline"))
+            val worker =
+                buildWorker(
+                    submissionRepository,
+                    draftId = draft.id,
+                    runAttemptCount = 1,
+                    priorAttempts = MAX_ATTEMPTS_CAP - 2,
+                )
+
+            assertEquals(ListenableWorker.Result.retry(), worker.doWork())
+        }
+
+    @Test
+    fun `carried attempts count towards the no-owner cap`() =
+        runTest {
+            val draft = pendingDraft()
+            whenever(draftDao.findOwnerKey(draft.id)).thenReturn(null)
+            val submissionRepository = FakeCatchRecordSubmissionRepository(shouldSucceed = true)
+
+            val worker =
+                buildWorker(
+                    submissionRepository,
+                    draftId = draft.id,
+                    runAttemptCount = 2,
+                    priorAttempts = MAX_ATTEMPTS_CAP - 2,
+                )
+
+            assertEquals(ListenableWorker.Result.success(), worker.doWork())
+        }
+
+    @Test
     fun `runAttemptCount at the cap turns a still-transient failure terminal`() =
         runTest {
             val draft = pendingDraft()
@@ -375,6 +457,128 @@ class CatchRecordSyncWorkerTests {
         }
 
     @Test
+    fun `success marks the notification owed and dispatches exactly once`() =
+        runTest {
+            val draft = pendingDraft()
+
+            val result = buildWorker(FakeCatchRecordSubmissionRepository(), draftId = draft.id).doWork()
+
+            assertEquals(ListenableWorker.Result.success(), result)
+            val updated = draftRepository.getDraftById(draft.id).getOrThrow()
+            assertEquals(DraftStatus.Submitted, updated?.status)
+            assertEquals(setOf(draft.id), draftRepository.awaitingNotificationIds)
+            assertEquals(1, dispatcher.calls)
+        }
+
+    @Test
+    fun `a transient failure neither sets the flag nor dispatches`() =
+        runTest {
+            val draft = pendingDraft()
+            val repo = FakeCatchRecordSubmissionRepository(shouldSucceed = false, failure = IOException("offline"))
+
+            val result = buildWorker(repo, draftId = draft.id).doWork()
+
+            assertEquals(ListenableWorker.Result.retry(), result)
+            assertEquals(emptySet<String>(), draftRepository.awaitingNotificationIds)
+            assertEquals(0, dispatcher.calls)
+        }
+
+    @Test
+    fun `a terminal failure never dispatches`() =
+        runTest {
+            val draft = pendingDraft()
+            val forbidden = CatchRecordHttpException("submit", HTTP_FORBIDDEN, null, null, false)
+            val repo = FakeCatchRecordSubmissionRepository(shouldSucceed = false, failure = forbidden)
+
+            buildWorker(repo, draftId = draft.id).doWork()
+
+            assertEquals(0, dispatcher.calls)
+        }
+
+    @Test
+    fun `a failed Submitted save retries without dispatching`() =
+        runTest {
+            val draft = pendingDraft()
+            val flaky = FailOnStatusDraftRepository(draftRepository, DraftStatus.Submitted)
+            val factory =
+                object : WorkerFactory() {
+                    override fun createWorker(
+                        appContext: Context,
+                        workerClassName: String,
+                        workerParameters: WorkerParameters,
+                    ): ListenableWorker =
+                        CatchRecordSyncWorker(
+                            appContext,
+                            workerParameters,
+                            flaky,
+                            FakeCatchRecordSubmissionRepository(),
+                            draftDao,
+                            currentUser,
+                            dispatcher,
+                        )
+                }
+            val inputData = Data.Builder().putString(CatchRecordSyncWorker.KEY_DRAFT_ID, draft.id).build()
+            val worker =
+                TestListenableWorkerBuilder<CatchRecordSyncWorker>(
+                    ApplicationProvider.getApplicationContext<Context>(),
+                    inputData = inputData,
+                ).setWorkerFactory(factory).build()
+
+            assertEquals(ListenableWorker.Result.retry(), worker.doWork())
+            assertEquals(0, dispatcher.calls)
+        }
+
+    @Test
+    fun `a rerun on an already Submitted draft dispatches without re-submitting`() =
+        runTest {
+            val draft = pendingDraft()
+            draftRepository.saveDraft(draft.copy(status = DraftStatus.Submitted)).getOrThrow()
+            val repo = FakeCatchRecordSubmissionRepository()
+
+            val result = buildWorker(repo, draftId = draft.id).doWork()
+
+            assertEquals(ListenableWorker.Result.success(), result)
+            assertEquals(0, repo.submittedDrafts.size)
+            assertEquals(1, dispatcher.calls)
+        }
+
+    @Test
+    fun `another user's draft never dispatches`() =
+        runTest {
+            val draft = pendingDraft()
+            whenever(draftDao.findOwnerKey(draft.id)).thenReturn("owner-b")
+
+            buildWorker(FakeCatchRecordSubmissionRepository(), draftId = draft.id).doWork()
+
+            assertEquals(0, dispatcher.calls)
+        }
+
+    @Test
+    fun `an ownerless draft never dispatches`() =
+        runTest {
+            val draft = pendingDraft()
+            whenever(draftDao.findOwnerKey(draft.id)).thenReturn(null)
+
+            buildWorker(FakeCatchRecordSubmissionRepository(), draftId = draft.id).doWork()
+
+            assertEquals(0, dispatcher.calls)
+        }
+
+    @Test
+    fun `a 401 followed by a successful token retry dispatches once`() =
+        runTest {
+            val draft = pendingDraft()
+            val unauthorized = CatchRecordUnauthorizedException(operation = "submit", correlationId = null)
+            val repo = FailThenSucceedSubmissionRepository(unauthorized)
+
+            val result = buildWorker(repo, draftId = draft.id).doWork()
+
+            assertEquals(ListenableWorker.Result.success(), result)
+            assertEquals(2, repo.attempts)
+            assertEquals(1, dispatcher.calls)
+        }
+
+    @Test
     fun `S6 a saveDraft failure while persisting the terminal state requests a retry, not a dropped failure`() =
         runTest {
             val draft = pendingDraft()
@@ -404,6 +608,7 @@ class CatchRecordSyncWorkerTests {
                             submissionRepository,
                             draftDao,
                             currentUser,
+                            dispatcher,
                         )
                 }
             val worker =
@@ -472,6 +677,7 @@ class CatchRecordSyncWorkerTests {
                             submissionRepository,
                             draftDao,
                             currentUser,
+                            dispatcher,
                         )
                 }
             val worker =
@@ -560,6 +766,13 @@ private class FailOnStatusDraftRepository(
         } else {
             delegate.saveDraft(draft)
         }
+
+    override suspend fun saveSubmittedAwaitingNotification(draft: CatchRecordDraft): Result<CatchRecordDraft> =
+        if (failOnStatus == DraftStatus.Submitted) {
+            Result.failure(java.io.IOException("Simulated disk failure"))
+        } else {
+            delegate.saveSubmittedAwaitingNotification(draft)
+        }
 }
 
 /** B1 test support: the worker's own initial lookup succeeds, but every reload after that (i.e. the
@@ -577,4 +790,15 @@ private class FailReloadDraftRepository(
             delegate.getDraftById(draftId)
         }
     }
+}
+
+/** Fails the first submit with [failure], then succeeds. */
+private class FailThenSucceedSubmissionRepository(
+    private val failure: Throwable,
+) : CatchRecordSubmissionRepository {
+    var attempts = 0
+        private set
+
+    override suspend fun submit(draft: CatchRecordDraft): Result<CatchRecordDraft> =
+        if (attempts++ == 0) Result.failure(failure) else Result.success(draft)
 }

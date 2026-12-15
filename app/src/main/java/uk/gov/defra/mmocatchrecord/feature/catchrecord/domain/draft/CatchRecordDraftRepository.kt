@@ -22,6 +22,9 @@ interface CatchRecordDraftRepository {
     /** Persists the full current state of [draft] (an autosave "save and continue" step transition). */
     suspend fun saveDraft(draft: CatchRecordDraft): Result<CatchRecordDraft>
 
+    /** Saves [draft] as Submitted and, in the same write, owes one success notification (ADR 0030). */
+    suspend fun saveSubmittedAwaitingNotification(draft: CatchRecordDraft): Result<CatchRecordDraft>
+
     /** Permanently deletes the draft (and all child rows, via cascading delete) identified by [draftId]. */
     suspend fun deleteDraft(draftId: String): Result<Unit>
 

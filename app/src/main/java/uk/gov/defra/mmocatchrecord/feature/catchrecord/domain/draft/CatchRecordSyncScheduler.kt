@@ -10,4 +10,8 @@ package uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft
 fun interface CatchRecordSyncScheduler {
     /** Enqueues sync work for the [draftId]; a no-op if work for it is already enqueued or running. */
     fun scheduleSync(draftId: String)
+
+    /** Re-queues [draftId] now, skipping any backoff wait but never disturbing running work.
+     * Carries the attempt count so the worker's retry cap survives (ADR 0009). */
+    suspend fun retryNow(draftId: String) = scheduleSync(draftId)
 }

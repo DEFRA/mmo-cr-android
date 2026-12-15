@@ -10,6 +10,7 @@ import uk.gov.defra.mmocatchrecord.core.session.CurrentUserProvider
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.CatchRecordDraftDao
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.LegacyDraftClaimer
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordSyncScheduler
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.SubmissionSuccessNotificationDispatcher
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -25,6 +26,7 @@ class CatchRecordSyncSweep
         private val scheduler: CatchRecordSyncScheduler,
         private val currentUserProvider: CurrentUserProvider,
         private val legacyDraftClaimer: LegacyDraftClaimer,
+        private val notificationDispatcher: SubmissionSuccessNotificationDispatcher,
         @ApplicationScope private val applicationScope: CoroutineScope,
     ) {
         /** [draftDao] is resolved lazily, off the calling thread, so a DB failure never crashes [sweep]'s caller. */
@@ -43,6 +45,7 @@ class CatchRecordSyncSweep
             ) {
                 Timber.w(error, "Reconciliation sweep could not read pending drafts")
             }
+            notificationDispatcher.dispatchPending()
         }
 
         /** Only the signed-in user's drafts are swept; legacy ownerless ones are claimed once first (ADR 0028). */

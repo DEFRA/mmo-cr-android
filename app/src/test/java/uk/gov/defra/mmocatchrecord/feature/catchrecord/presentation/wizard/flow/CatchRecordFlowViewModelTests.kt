@@ -1210,6 +1210,7 @@ class CatchRecordFlowViewModelTests {
                 assertEquals(WizardStep.SubmissionSuccess, submitted.currentStep)
                 val draft = (submitted.status as UiStatus.Content<CatchRecordDraft>).value
                 assertEquals(DraftStatus.Submitted, draft.status)
+                assertTrue("online submission never owes a notification", repository.awaitingNotificationIds.isEmpty())
             }
             assertEquals(listOf(started.id), submissionRepository.submittedDrafts.map { it.id })
             assertTrue(syncScheduler.scheduledDraftIds.isEmpty())

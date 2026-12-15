@@ -22,16 +22,13 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import uk.gov.defra.mmocatchrecord.R
 import uk.gov.defra.mmocatchrecord.common.design.GdsTopAppBar
 import uk.gov.defra.mmocatchrecord.common.design.MmoBottomNavigationBar
 import uk.gov.defra.mmocatchrecord.common.design.MmoColors
@@ -46,6 +43,10 @@ import uk.gov.defra.mmocatchrecord.core.language.AppLanguageViewModel
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.DmyDate
 import uk.gov.defra.mmocatchrecord.feature.home.domain.CatchRecordSummary
 import uk.gov.defra.mmocatchrecord.feature.home.domain.HomeSummary
+import uk.gov.defra.mmocatchrecord.feature.notifications.presentation.NotificationsTabContent
+import uk.gov.defra.mmocatchrecord.feature.notifications.presentation.NotificationsTestTags
+import uk.gov.defra.mmocatchrecord.feature.notifications.presentation.NotificationsViewModel
+import uk.gov.defra.mmocatchrecord.feature.notifications.presentation.NotificationsViewState
 
 object HomeScreenTestTags {
     const val SCREEN = "home_feature_screen"
@@ -53,8 +54,8 @@ object HomeScreenTestTags {
     const val ERROR_MESSAGE = "home_feature_error_message"
     const val TAB_LIST = "home_tab_list"
     const val ROYAL_CREST = "home_feature_royal_crest"
-    const val NOTIFICATIONS_TAB_HEADING = "home_feature_notifications_tab_heading"
-    const val NOTIFICATIONS_ROYAL_CREST = "home_feature_notifications_royal_crest"
+    const val NOTIFICATIONS_TAB_HEADING = NotificationsTestTags.HEADING
+    const val NOTIFICATIONS_ROYAL_CREST = NotificationsTestTags.ROYAL_CREST
 }
 
 @Suppress("FunctionNaming", "LongParameterList")
@@ -68,10 +69,12 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
     languageViewModel: AppLanguageViewModel = hiltViewModel(),
     connectivityViewModel: ConnectivityViewModel = hiltViewModel(),
+    notificationsViewModel: NotificationsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val currentLanguage by languageViewModel.language.collectAsStateWithLifecycle()
     val isOffline by connectivityViewModel.isOffline.collectAsStateWithLifecycle()
+    val notificationsState by notificationsViewModel.state.collectAsStateWithLifecycle()
     var selectedTab by remember { mutableIntStateOf(initialTab) }
 
     @Suppress("AssignedValueIsNeverRead")
@@ -86,6 +89,7 @@ fun HomeScreen(
         onCreateCatchRecord = onCreateCatchRecord,
         onResumeDraft = onResumeDraft,
         onDismissSyncConfirmationMessage = { viewModel.dispatch(HomeEvent.SyncConfirmationMessageShown) },
+        notificationsState = notificationsState,
         modifier = modifier,
     )
 }
@@ -105,6 +109,7 @@ fun HomeScreenContent(
     onResumeDraft: (String) -> Unit,
     modifier: Modifier = Modifier,
     onDismissSyncConfirmationMessage: () -> Unit = {},
+    notificationsState: NotificationsViewState = NotificationsViewState(isLoading = false),
 ) {
     var catchRecordsPage by rememberSaveable { mutableIntStateOf(0) }
     val catchRecordsHorizontalScrollState = rememberScrollState()
@@ -140,7 +145,7 @@ fun HomeScreenContent(
                                 onCatchRecordsPageChange = { catchRecordsPage = it },
                                 catchRecordsHorizontalScrollState = catchRecordsHorizontalScrollState,
                             )
-                        1 -> NotificationsTabContent()
+                        1 -> NotificationsTabContent(notificationsState)
                         2 -> SettingsTabContent(onSignOut = onSignOut)
                     }
                 }
@@ -205,23 +210,6 @@ private fun HomeTabContent(
         item {
             RoyalCrestFooter(testTag = HomeScreenTestTags.ROYAL_CREST)
         }
-    }
-}
-
-@Suppress("FunctionNaming")
-@Composable
-fun NotificationsTabContent() {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(Spacing.m),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = stringResource(R.string.nav_notifications),
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.testTag(HomeScreenTestTags.NOTIFICATIONS_TAB_HEADING),
-        )
-        RoyalCrestFooter(testTag = HomeScreenTestTags.NOTIFICATIONS_ROYAL_CREST)
     }
 }
 

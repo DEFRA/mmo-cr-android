@@ -22,6 +22,7 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.LegacyDraftCla
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.RoomCatchRecordDraftRepository
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraftFactory
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.DraftStatus
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.notification.FakeSubmissionSuccessNotificationDispatcher
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.flow.FakeCatchRecordSyncScheduler
 import java.util.concurrent.Executor
 
@@ -38,6 +39,7 @@ class CatchRecordSyncSweepTests {
     private lateinit var scheduler: FakeCatchRecordSyncScheduler
     private val currentUser = FakeCurrentUserProvider()
     private val claimStore = FakeLegacyDraftClaimStore()
+    private val dispatcher = FakeSubmissionSuccessNotificationDispatcher()
     private var idCounter = 0
 
     @Before
@@ -77,6 +79,7 @@ class CatchRecordSyncSweepTests {
             scheduler,
             currentUser,
             LegacyDraftClaimer(Lazy { dao }, claimStore),
+            dispatcher,
             applicationScope,
         )
     }
@@ -164,6 +167,33 @@ class CatchRecordSyncSweepTests {
             sweepWith(this).sweep()
             advanceUntilIdle()
 
+            assertTrue(scheduler.scheduledDraftIds.isEmpty())
+        }
+
+    @Test
+    fun `reconcile dispatches pending notifications once even with no pending drafts`() =
+        runTest {
+            sweepWith(this).reconcile()
+
+            assertEquals(1, dispatcher.calls)
+        }
+
+    @Test
+    fun `a failure reading pending drafts still dispatches pending notifications`() =
+        runTest {
+            val failing =
+                CatchRecordSyncSweep(
+                    Lazy { error("db unavailable") },
+                    scheduler,
+                    currentUser,
+                    LegacyDraftClaimer(Lazy { dao }, claimStore),
+                    dispatcher,
+                    this,
+                )
+
+            failing.reconcile()
+
+            assertEquals(1, dispatcher.calls)
             assertTrue(scheduler.scheduledDraftIds.isEmpty())
         }
 

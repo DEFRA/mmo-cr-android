@@ -51,6 +51,9 @@ import androidx.room.RoomDatabase
  *
  * v14 -> v15 (ADR 0029): [DraftEntity] gained a nullable `pdfSubmissionNumber` column; purely additive.
  *
+ * v17 -> v18 (ADR 0033): the new [NotificationHistoryEntity] table for the in-app notification history;
+ * purely additive.
+ *
  * Every version bump above has a real [androidx.room.migration.Migration] registered in
  * [CatchRecordMigrations] (see `di/DatabaseModule.kt`) — a draft in progress must survive every schema
  * change, so `fallbackToDestructiveMigration` must never be reintroduced for this database (ADR 0010).
@@ -70,8 +73,9 @@ import androidx.room.RoomDatabase
         ReferenceDataGearMeasurementEntity::class,
         ReferenceDataMetadataEntity::class,
         RemoteCatchRecordSummaryEntity::class,
+        NotificationHistoryEntity::class,
     ],
-    version = 17,
+    version = 18,
     exportSchema = true,
 )
 abstract class CatchRecordDatabase : RoomDatabase() {
@@ -80,4 +84,6 @@ abstract class CatchRecordDatabase : RoomDatabase() {
     abstract fun referenceDataDao(): ReferenceDataDao
 
     abstract fun remoteCatchRecordDao(): RemoteCatchRecordDao
+
+    abstract fun notificationHistoryDao(): NotificationHistoryDao
 }

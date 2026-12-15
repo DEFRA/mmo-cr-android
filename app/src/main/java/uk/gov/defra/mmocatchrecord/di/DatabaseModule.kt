@@ -12,6 +12,7 @@ import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.CatchRecordDat
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.CatchRecordDraftDao
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.CatchRecordMigrations
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.CatchRecordPassphraseProvider
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.NotificationHistoryDao
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.ReferenceDataDao
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.RemoteCatchRecordDao
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.local.SqlCipherLibraryLoader
@@ -58,6 +59,11 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideReferenceDataDao(database: CatchRecordDatabase): ReferenceDataDao = database.referenceDataDao()
+
+    @Provides
+    @Singleton
+    fun provideNotificationHistoryDao(database: CatchRecordDatabase): NotificationHistoryDao =
+        database.notificationHistoryDao()
 
     @Provides
     @Singleton

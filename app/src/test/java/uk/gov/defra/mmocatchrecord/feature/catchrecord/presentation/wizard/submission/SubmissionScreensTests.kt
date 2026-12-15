@@ -1,5 +1,6 @@
 package uk.gov.defra.mmocatchrecord.feature.catchrecord.presentation.wizard.submission
 
+import android.os.Build
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
@@ -8,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -15,11 +17,15 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import uk.gov.defra.mmocatchrecord.common.design.MmoTheme
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.CatchRecordDraft
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.domain.draft.SubmissionFailureReason
@@ -132,6 +138,63 @@ class SubmissionScreensTests {
     }
 
     // --- Screen 4: offline/pending-sync -----------------------------------------------------------
+
+    @Test
+    fun notificationRationaleShowsInsetTextAndAnAccessibleActionThatInvokesCallback() {
+        var clicked = false
+        composeTestRule.setContent { MmoTheme { NotificationPermissionPromptContent(onTurnOn = { clicked = true }) } }
+
+        composeTestRule.onNodeWithTag(NotificationPermissionPromptTestTags.RATIONALE).assertIsDisplayed()
+        composeTestRule
+            .onNodeWithText("Turn on notifications to be told when your catch record has been sent.")
+            .assertIsDisplayed()
+        composeTestRule
+            .onNodeWithTag(NotificationPermissionPromptTestTags.ACTION)
+            .assertIsDisplayed()
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+        assertTrue(clicked)
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.R])
+    fun notificationPromptRendersNothingBelowApi33() {
+        composeTestRule.setContent { MmoTheme { NotificationPermissionPrompt() } }
+
+        composeTestRule.onNodeWithTag(NotificationPermissionPromptTestTags.RATIONALE).assertDoesNotExist()
+    }
+
+    @Test
+    fun notificationPromptRendersNothingWhenPermissionAlreadyGranted() {
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions("android.permission.POST_NOTIFICATIONS")
+        composeTestRule.setContent { MmoTheme { NotificationPermissionPrompt() } }
+
+        composeTestRule.onNodeWithTag(NotificationPermissionPromptTestTags.RATIONALE).assertDoesNotExist()
+    }
+
+    @Test
+    fun pendingSyncContentRendersTheInjectedPermissionPromptSlot() {
+        composeTestRule.setContent {
+            MmoTheme {
+                SubmissionPendingSyncScreenContent(
+                    draft = draft(),
+                    onViewRecords = {},
+                    permissionPrompt = { NotificationPermissionPromptContent(onTurnOn = {}) },
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag(NotificationPermissionPromptTestTags.RATIONALE).assertIsDisplayed()
+    }
+
+    @Test
+    fun pendingSyncContentShowsNoPromptByDefault() {
+        composeTestRule.setContent {
+            MmoTheme { SubmissionPendingSyncScreenContent(draft = draft(), onViewRecords = {}) }
+        }
+
+        composeTestRule.onNodeWithTag(NotificationPermissionPromptTestTags.RATIONALE).assertDoesNotExist()
+    }
 
     @Test
     fun pendingSyncScreenShowsBannerReferenceBodyAndWarning() {
