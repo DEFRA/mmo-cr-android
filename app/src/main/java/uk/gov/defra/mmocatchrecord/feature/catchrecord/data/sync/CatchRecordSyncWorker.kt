@@ -81,11 +81,11 @@ class CatchRecordSyncWorker
 
         private suspend fun ownerGateResult(draftId: String): Result? {
             val draftOwner = draftDao.findOwnerKey(draftId) ?: return waitForLegacyClaim()
-            val currentOwner = currentUserProvider.currentOwnerKey() ?: return Result.retry()
+            val currentOwner = currentUserProvider.currentOwnerKey() ?: return waitForLegacyClaim()
             return if (draftOwner == currentOwner) null else Result.success()
         }
 
-        // An ownerless draft is never submitted: it waits for the one-time claim, then the sweep re-queues it.
+        // Ownerless (awaiting claim) or signed-out: retries to the cap, then stays PendingSync for the sweep/reconnect.
         private fun waitForLegacyClaim(): Result =
             if (runAttemptCount <
                 MAX_ATTEMPTS

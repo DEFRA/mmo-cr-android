@@ -225,6 +225,25 @@ class CatchRecordSyncWorkerTests {
         }
 
     @Test
+    fun `a signed-out owned draft stops retrying at the attempt cap and stays PendingSync`() =
+        runTest {
+            val draft = pendingDraft()
+            whenever(draftDao.findOwnerKey(draft.id)).thenReturn(FakeCurrentUserProvider.TEST_OWNER_KEY)
+            currentUser.ownerKey = null
+            val submissionRepository = FakeCatchRecordSubmissionRepository(shouldSucceed = true)
+
+            val result =
+                buildWorker(
+                    submissionRepository,
+                    draftId = draft.id,
+                    runAttemptCount = CatchRecordSyncWorker.MAX_ATTEMPTS,
+                ).doWork()
+
+            assertEquals(ListenableWorker.Result.success(), result)
+            assertEquals(0, submissionRepository.submittedDrafts.size)
+        }
+
+    @Test
     fun `a draft owned by the current user is submitted`() =
         runTest {
             val draft = pendingDraft()

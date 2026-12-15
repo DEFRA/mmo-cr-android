@@ -34,12 +34,10 @@ record. The Notifications tab was heading-only. Users need a durable, in-app lis
    with loading, empty and error states. Stateless composables render two card types: "Record submitted"
    (blue label strip) and "Connection restored" (banner plus blue body). Each card is one merged semantics node
    reading label, time, title and body. Timestamps use `dd/MM/yyyy h:mma` in the device time zone.
-7. **Connection restored.** The type, text (English and Welsh) and card are implemented, but nothing records it
-   yet. No clean hook exists: `CatchRecordSyncWorker` also runs immediately for an online submit that falls back
-   to `PendingSync`, so recording there would claim a restored connection that never dropped, and one entry per
-   queued record would spam the list. Follow-up: record it on an observed offline -> online transition (via
-   `ConnectivityObserver`) when the owner has `PendingSync` drafts, de-duplicated per outage.
-
+7. **Connection restored.** Recorded by `ReconnectSyncTrigger` (ADR 0009 amendment) on an observed offline ->
+   online transition (via `ConnectivityObserver`, settled for 2s) when the owner has `PendingSync` drafts: one
+   entry per outage, not per record. It is not recorded from `CatchRecordSyncWorker`, which also runs right after
+   an online submit that fell back to `PendingSync`, so no connection drop is claimed that never happened.
 ## Alternatives rejected
 
 - **Store rendered title/body:** freezes the language at write time and risks persisting free text.

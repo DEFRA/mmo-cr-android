@@ -13,6 +13,7 @@ import uk.gov.defra.mmocatchrecord.core.logging.StartupMetadataLogger
 import uk.gov.defra.mmocatchrecord.core.notification.NotificationChannels
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.referencedata.sync.WorkManagerReferenceDataSyncScheduler
 import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.sync.CatchRecordSyncSweep
+import uk.gov.defra.mmocatchrecord.feature.catchrecord.data.sync.ReconnectSyncTrigger
 import uk.gov.defra.mmocatchrecord.feature.signin.data.NativeAuthClientWarmer
 import javax.inject.Inject
 
@@ -36,6 +37,9 @@ class MmoApplication :
 
     @Inject
     lateinit var catchRecordSyncSweep: CatchRecordSyncSweep
+
+    @Inject
+    lateinit var reconnectSyncTrigger: ReconnectSyncTrigger
 
     @Inject
     lateinit var appConfiguration: AppConfiguration
@@ -68,6 +72,8 @@ class MmoApplication :
         referenceDataSyncScheduler.schedulePeriodicRefresh()
         // Fire-and-forget reconciliation sweep (FR7, ADR 0014 Phase C) — must not block cold start.
         catchRecordSyncSweep.sweep()
+        // Re-queues pending drafts on an offline -> online transition (ADR 0009 amendment).
+        reconnectSyncTrigger.start()
         NotificationChannels.ensureCreated(this)
     }
 }
