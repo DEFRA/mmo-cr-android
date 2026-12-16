@@ -25,11 +25,13 @@ case "$TAG_LOOKUP" in
   *) fail "Could not query remote tags (git exit ${TAG_LOOKUP}); refusing to assume ${TAG} is new." ;;
 esac
 
-# Compare with the latest target branch so a PR that is behind can't reuse a code already merged.
+# Compare with the latest target (merge queue: its base commit) so a stale PR can't reuse a merged code.
+BASE_REVISION="${BASE_REVISION:-origin/${GITHUB_BASE_REF:?}}"
+BASE_LABEL="${GITHUB_BASE_REF:-${BASE_REVISION}}"
 BASE_FILE="$(mktemp)"
-if ! git show "origin/${GITHUB_BASE_REF:?}:${VERSION_FILE}" > "$BASE_FILE" 2>/dev/null; then
+if ! git show "${BASE_REVISION}:${VERSION_FILE}" > "$BASE_FILE" 2>/dev/null; then
   rm -f "$BASE_FILE"
-  echo "${GITHUB_BASE_REF} has no ${VERSION_FILE} yet; merging this PR will publish ${TAG}."
+  echo "${BASE_LABEL} has no ${VERSION_FILE} yet; merging this PR will publish ${TAG}."
   exit 0
 fi
 read -r BASE_NAME BASE_CODE <<< "$(read_project_version "$BASE_FILE")"
@@ -37,11 +39,11 @@ rm -f "$BASE_FILE"
 
 LOWEST="$(printf '%s\n%s\n' "$NAME" "$BASE_NAME" | sort -V | head -n1)"
 if [[ "$NAME" != "$BASE_NAME" && "$LOWEST" == "$NAME" ]]; then
-  fail "VERSION_NAME ${NAME} is lower than ${BASE_NAME} on ${GITHUB_BASE_REF}."
+  fail "VERSION_NAME ${NAME} is lower than ${BASE_NAME} on ${BASE_LABEL}."
 fi
 # Unlike iOS build numbers, Android versionCode never resets: it must rise on every release.
 if [[ "$BASE_CODE" =~ ^[0-9]+$ ]] && (( CODE <= BASE_CODE )); then
-  fail "VERSION_CODE ${CODE} must be higher than ${BASE_CODE} on ${GITHUB_BASE_REF}."
+  fail "VERSION_CODE ${CODE} must be higher than ${BASE_CODE} on ${BASE_LABEL}."
 fi
 
-echo "Version bump OK: ${GITHUB_BASE_REF} has ${BASE_NAME} (${BASE_CODE}); merging this PR will publish ${TAG}."
+echo "Version bump OK: ${BASE_LABEL} has ${BASE_NAME} (${BASE_CODE}); merging this PR will publish ${TAG}."
