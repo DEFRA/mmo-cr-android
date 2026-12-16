@@ -2,15 +2,18 @@
 # Merging while a main run is active can reject its tag push or cancel a pending main run, losing its tag.
 set -euo pipefail
 
-TIMEOUT_SECONDS="${IDLE_TIMEOUT_SECONDS:-1800}"
+# 45 min covers one running plus one pending main run (each ~10-14 min) with runner start-up headroom.
+TIMEOUT_SECONDS="${IDLE_TIMEOUT_SECONDS:-2700}"
 POLL_SECONDS="${IDLE_POLL_SECONDS:-30}"
 DEADLINE=$(( SECONDS + TIMEOUT_SECONDS ))
+QUEUE_RUN_CREATED="$(gh run view "${GITHUB_RUN_ID}" --repo "${GITHUB_REPOSITORY}" --json createdAt --jq '.createdAt')"
 
-# The push run started by this group's own merge (same commit, squash queue) is not a competing run.
+# Skip this group's own push run (same commit) and runs from later merges, which aren't ours to wait on.
 active_runs() {
   gh run list --repo "${GITHUB_REPOSITORY}" --workflow "${CI_WORKFLOW_FILE}" --branch main --limit 20 \
-    --json status,event,headSha,url \
-    --jq ".[] | select(.status != \"completed\" and .event != \"merge_group\" and .headSha != \"${GITHUB_SHA}\") | .url"
+    --json status,event,headSha,createdAt,url \
+    --jq ".[] | select(.status != \"completed\" and .event != \"merge_group\" and .headSha != \"${GITHUB_SHA}\"
+      and .createdAt < \"${QUEUE_RUN_CREATED}\") | .url"
 }
 
 while true; do

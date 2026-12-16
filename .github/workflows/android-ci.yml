@@ -174,13 +174,13 @@ jobs:
           path: app/build/reports/androidTests/connected
           retention-days: 14
 
-  # Runs last and waits (up to 30 min) for any other main run to finish, so its tag push isn't disrupted.
+  # Runs last and waits (up to 45 min) for any earlier main run to finish, so its tag push isn't disrupted.
   main-idle:
     name: Main idle check
     needs: [validate, instrumented-tests]
     if: ${{ github.event_name == 'merge_group' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 50
     permissions:
       actions: read
       contents: read

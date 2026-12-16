@@ -162,8 +162,8 @@ split per feature package, per
 SonarCloud and emulator-based instrumented/accessibility tests. Every Gradle invocation goes through a
 Fastlane lane, so CI and local runs are identical. After a green push to `main` (not a Dependabot merge),
 its `release-tag` job publishes the release tag. CI never starts a release. In the merge queue, the
-`main-idle` job waits up to 30 minutes for any other Android CI run on `main` to finish (ignoring the run
-for its own merge commit) and fails only if `main` stays busy; then re-queue the PR.
+`main-idle` job waits up to 45 minutes for any earlier Android CI run on `main` to finish (ignoring the run
+for its own merge commit and runs from later merges) and fails only if `main` stays busy; then re-queue the PR.
 
 Every third-party Action is pinned to a **full commit SHA** (a DEFRA supply-chain requirement) with the
 version in a trailing comment, and `.github/dependabot.yml` keeps those pins current via the
