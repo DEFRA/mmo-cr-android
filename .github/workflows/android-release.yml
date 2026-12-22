@@ -551,7 +551,7 @@ jobs:
           exit "$problems"
 
   browserstack-only:
-    name: Upload existing Play APK (${{ inputs.browserstack_only }})
+    name: Upload existing Play APK
     needs: [validate-browserstack-only]
     if: ${{ inputs.browserstack_only != 'none' }}
     runs-on: ubuntu-24.04
