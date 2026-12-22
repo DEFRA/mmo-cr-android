@@ -267,7 +267,7 @@ Confirm the existing Play account can list and download generated APKs for the a
 
 | Kind | Name | Value |
 |---|---|---|
-| Secret | `BROWSERSTACK_USERNAME`, `BROWSERSTACK_ACCESS_KEY` | Approved automation service account; never a personal key. Repository secrets while one account serves every environment (readable by every workflow in this repo); Environment secrets, if set, take precedence |
+| Secret | `BROWSERSTACK_USER`, `BROWSERSTACK_KEY` | Approved automation service account; never a personal key (names as in CDP's BrowserStack guidance). Repository secrets while one account serves every environment (readable by every workflow in this repo); Environment secrets, if set, take precedence |
 | Variable | `PLAY_APP_SIGNING_CERT_SHA256` | **GitHub Environment variable only.** SHA-256 of that app's **app signing key** certificate (Play Console → the app → *Test and release → App integrity → Play app signing*, "App signing key certificate"), **not** the upload certificate in `UPLOAD_CERT_SHA256`. dev: Dev app; test, perf-test: Test app; ext-test, pre-prod: Prod app. **Setting it enables uploads in that Environment**; while unset, releases skip BrowserStack quietly |
 
 **QA: configure once.** Use the [existing CDP suite](https://github.com/DEFRA/mmo-cr-android-test)
