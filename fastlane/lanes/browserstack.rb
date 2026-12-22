@@ -6,7 +6,7 @@ platform :android do
     version = CrRelease::Version.read
     CrRelease::ReleaseTag.expect_matches!(ENV["GITHUB_REF_NAME"], version)
     package = CrRelease.package_for(env_key)
-    certificate = CrRelease::BrowserStack.certificate!
+    certificates = CrRelease::BrowserStack.certificates!
     custom_id = "mmo-cr-android-#{env_key}"
     publisher = CrRelease::PlayPublisher.new
     existing = options[:existing_release].to_s == "true"
@@ -18,9 +18,9 @@ platform :android do
     Dir.mktmpdir("browserstack-", CrRelease::OUT_DIR) do |dir|
       path = File.join(dir, "#{custom_id}-#{version.name}-#{code}.apk")
       # An existing build is already processed by Play, so a missing APK means a wrong revision: do not wait.
-      publisher.download_universal_apk(package: package, version_code: code, certificate: certificate, destination: path,
+      publisher.download_universal_apk(package: package, version_code: code, certificates: certificates, destination: path,
                                        attempts: existing ? 1 : 6)
-      CrRelease::BrowserStack.verify_apk!(path, package: package, code: code, certificate: certificate)
+      CrRelease::BrowserStack.verify_apk!(path, package: package, code: code, certificates: certificates)
       result = CrRelease::BrowserStack.upload(path, custom_id: custom_id)
       CrRelease::Report.append_summary("BrowserStack ready: #{env_key}",
                                        { "Tag" => version.tag, "Package" => package, "Play track" => env.fetch(:track),

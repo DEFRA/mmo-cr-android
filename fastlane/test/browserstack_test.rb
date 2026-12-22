@@ -45,10 +45,32 @@ class BrowserStackTest < Minitest::Test
     digest = "AB" * 32
     signer = "Signer #1 certificate SHA-256 digest: #{digest.downcase}\n"
     manifest = "package: name='mmo.catchrecording.dev.android' versionCode='123' versionName='2.0.0'\n"
-    verify = ->(output, data) { Client.verify_identity!(output, data, package: "mmo.catchrecording.dev.android", code: 123, certificate: digest) }
+    verify = ->(output, data) { Client.verify_identity!(output, data, package: "mmo.catchrecording.dev.android", code: 123, certificates: [digest]) }
     verify.call(signer, manifest)
     assert_raises(UserError) { verify.call(signer.gsub(digest.downcase, "cd" * 32), manifest) }
     assert_raises(UserError) { verify.call(signer, manifest.sub("dev", "test")) }
     assert_raises(UserError) { verify.call(signer, manifest.sub("123", "124")) }
+  end
+
+  def test_hybrid_signed_apk_passes_when_any_configured_key_signed_it
+    hybrid = "Signer #1 certificate SHA-256 digest: #{'11' * 32}\n" \
+             "Signer (minSdkVersion=33, maxSdkVersion=36) certificate SHA-256 digest: #{'ab' * 32}\n"
+    manifest = "package: name='mmo.catchrecording.dev.android' versionCode='123' versionName='2.0.0'\n"
+    check = ->(certs) { Client.verify_identity!(hybrid, manifest, package: "mmo.catchrecording.dev.android", code: 123, certificates: certs) }
+    check.call(["AB" * 32])
+    check.call(["11" * 32, "99" * 32])
+    assert_raises(UserError) { check.call(["99" * 32]) }
+  end
+
+  def test_certificates_accepts_a_comma_separated_list_and_rejects_bad_values
+    previous = ENV["PLAY_APP_SIGNING_CERT_SHA256"]
+    ENV["PLAY_APP_SIGNING_CERT_SHA256"] = "#{(['ab'] * 32).join(':')}, #{'CD' * 32},#{'ab' * 32}"
+    assert_equal ["AB" * 32, "CD" * 32], Client.certificates!
+    ["", "AB" * 31, "#{'AB' * 32},nothex"].each do |value|
+      ENV["PLAY_APP_SIGNING_CERT_SHA256"] = value
+      assert_raises(UserError) { Client.certificates! }
+    end
+  ensure
+    previous ? ENV["PLAY_APP_SIGNING_CERT_SHA256"] = previous : ENV.delete("PLAY_APP_SIGNING_CERT_SHA256")
   end
 end

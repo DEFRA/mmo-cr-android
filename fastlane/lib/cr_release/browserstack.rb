@@ -8,22 +8,25 @@ module CrRelease
 
     module_function
 
-    def certificate!
-      digest = Signing.normalise_fingerprint(ENV["PLAY_APP_SIGNING_CERT_SHA256"])
-      CrRelease.fail!("Set PLAY_APP_SIGNING_CERT_SHA256 to the Play app-signing SHA-256 fingerprint") unless digest.match?(/\A[0-9A-F]{64}\z/)
-      digest
+    # Quantum-ready hybrid signing uses several Play app-signing keys, so accept a comma-separated list.
+    def certificates!
+      digests = ENV["PLAY_APP_SIGNING_CERT_SHA256"].to_s.split(/[,\s]+/).reject(&:empty?).map { |value| Signing.normalise_fingerprint(value) }
+      unless !digests.empty? && digests.all? { |digest| digest.match?(/\A[0-9A-F]{64}\z/) }
+        CrRelease.fail!("Set PLAY_APP_SIGNING_CERT_SHA256 to the Play app-signing SHA-256 fingerprint(s), comma-separated")
+      end
+      digests.uniq
     end
 
-    def verify_apk!(path, package:, code:, certificate:)
+    def verify_apk!(path, package:, code:, certificates:)
       tools = File.join(ENV.fetch("ANDROID_HOME"), "build-tools", BUILD_TOOLS)
       signer = tool_output(File.join(tools, "apksigner"), "verify", "--print-certs", path)
       manifest = tool_output(File.join(tools, "aapt2"), "dump", "badging", path)
-      verify_identity!(signer, manifest, package: package, code: code, certificate: certificate)
+      verify_identity!(signer, manifest, package: package, code: code, certificates: certificates)
     end
 
-    def verify_identity!(signer, manifest, package:, code:, certificate:)
-      signers = signer.scan(/^Signer #\d+ certificate SHA-256 digest: ([[:xdigit:]]+)$/).flatten
-      CrRelease.fail!("APK does not have the expected Play signer") unless signers.map(&:upcase) == [certificate]
+    def verify_identity!(signer, manifest, package:, code:, certificates:)
+      signers = signer.scan(/^Signer\b.*certificate SHA-256 digest: ([[:xdigit:]]+)$/).flatten.map(&:upcase)
+      CrRelease.fail!("APK is not signed with a configured Play app-signing certificate") if (signers & certificates).empty?
       identity = manifest.match(/^package: name='([^']+)' versionCode='(\d+)'/)
       CrRelease.fail!("APK is not #{package} versionCode #{code}") unless identity && identity.captures == [package, code.to_s]
     end
