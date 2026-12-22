@@ -1,3 +1,4 @@
+require "base64"
 require "google/apis/androidpublisher_v3"
 require "googleauth"
 require "stringio"
@@ -44,6 +45,42 @@ module CrRelease
 
     def version_codes(package)
       release_state(package).tracks
+    end
+
+    def download_universal_apk(package:, version_code:, certificates:, destination:, attempts: 6)
+      seen = "HTTP 404 (no generated APKs for this versionCode yet)"
+      attempts.times do |attempt|
+        begin
+          rows = Array(service.list_generatedapks(package, version_code).generated_apks)
+          seen = rows.empty? ? "an empty list" : rows.map { |entry| describe_generated(entry) }.join(", ")
+          row = rows.find { |entry| certificates.include?(self.class.certificate_hex(entry.certificate_sha256_hash)) }
+          id = row&.generated_universal_apk&.download_id
+          if id && !id.empty?
+            service.download_generatedapk(package, version_code, id, download_dest: destination)
+            return
+          end
+        rescue Google::Apis::ClientError => e
+          # Play can return 404 while the just-committed bundle is being processed.
+          CrRelease.fail!("Play generated APK request failed (HTTP #{e.status_code})") unless e.status_code == 404
+        end
+        @sleeper.call(10 * (attempt + 1)) if attempt < attempts - 1
+      end
+      CrRelease.fail!("No universal APK with the expected Play app-signing certificate for #{package} versionCode #{version_code}. " \
+                      "Expected one of #{certificates.join(', ')}; Play returned #{seen}")
+    end
+
+    # Play does not document the hash encoding, so accept hex (with or without colons) and base64.
+    def self.certificate_hex(value)
+      text = value.to_s.strip
+      hex = text.delete(":")
+      return hex.upcase if hex.match?(/\A\h{64}\z/)
+
+      bytes = begin
+        Base64.urlsafe_decode64(text.tr("+/", "-_"))
+      rescue ArgumentError
+        nil
+      end
+      bytes&.bytesize == 32 ? bytes.unpack1("H*").upcase : text.upcase
     end
 
     # Uploads the bundle and releases it to the track; returns the versionCode Play assigned.
@@ -99,6 +136,12 @@ module CrRelease
 
     def release_codes(track)
       Array(track.releases).flat_map { |release| Array(release.version_codes).map(&:to_i) }.uniq
+    end
+
+    # Certificate fingerprints are public, so they are safe to show when no APK matches.
+    def describe_generated(entry)
+      universal = entry.generated_universal_apk&.download_id.to_s.empty? ? "no" : "yes"
+      "#{entry.certificate_sha256_hash.inspect} (as hex #{self.class.certificate_hex(entry.certificate_sha256_hash)}, universal APK: #{universal})"
     end
 
     # Google documents the internal track as "qa"; uploads use "internal", so reads accept both.

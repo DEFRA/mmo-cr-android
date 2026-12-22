@@ -3,7 +3,7 @@ require "fastlane"
 
 # Loads the real Fastfile, so broken imports or lane wiring fail in CI rather than in a release.
 class FastfileTest < Minitest::Test
-  PUBLIC_LANES = %i[lint build test instrumented_test compile_release release_environment promote_production].freeze
+  PUBLIC_LANES = %i[lint build test instrumented_test compile_release release_environment promote_production browserstack_upload].freeze
   PRIVATE_LANES = %i[sign_bundle package_environment].freeze
 
   def lanes

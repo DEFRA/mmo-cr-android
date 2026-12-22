@@ -249,6 +249,87 @@ The lanes live in [`fastlane/lanes/release.rb`](fastlane/lanes/release.rb), with
   uploads. Release notes come from `fastlane/release-notes/production/en-GB.txt` (optional `cy.txt`) at the
   release tag, at most 500 characters each (see the runbook).
 
+### BrowserStack handoff and manual CDP journeys
+
+The **`browserstack_upload`** workflow checkbox defaults **on**. Leave `browserstack_only` set to `none`
+for a normal release. Unchecking the box skips the mirror without warnings or BrowserStack credentials;
+it does not affect Play. There is no Environment variable of the same name.
+When checked, each successful Play testing-track step (including an already-released version on a re-run)
+requests a mirror. The `browserstack_upload` lane fetches the Play-signed universal APK for that
+package and versionCode, verifies its certificate and manifest, and publishes it under a stable alias.
+It does not upload in `manual` mode, on a failed Play step or during `production` promotion.
+It never starts tests or writes to CDP. See [ADR 0034](docs/adr/0034-browserstack-app-automate-distribution.md).
+
+**Release owner: one-time setup.** Obtain security/procurement approval for using the global BrowserStack
+service (see the data-residency deviation in [ADR 0034](docs/adr/0034-browserstack-app-automate-distribution.md)).
+Uploads go to `https://api-cloud.browserstack.com/app-automate/upload`, which is fixed in the pipeline.
+Confirm the existing Play account can list and download generated APKs for the app. Configure:
+
+| Kind | Name | Value |
+|---|---|---|
+| Secret | `BROWSERSTACK_USER`, `BROWSERSTACK_KEY` | Approved automation service account; never a personal key (names as in CDP's BrowserStack guidance). Repository secrets while one account serves every environment (readable by every workflow in this repo); Environment secrets, if set, take precedence |
+| Variable | `PLAY_APP_SIGNING_CERT_SHA256` | **GitHub Environment variable only.** SHA-256 fingerprint(s) of that app's **app signing key** (Play Console → the app → *Test and release → App integrity → Play app signing*), **not** the upload certificate in `UPLOAD_CERT_SHA256`. Apps on quantum-ready hybrid signing have three app-signing keys (new classical, post-quantum, and the classical key for Android 16 and lower): enter all three SHA-256 fingerprints, comma-separated. dev: Dev app; test, perf-test: Test app; ext-test, pre-prod: Prod app. **Setting it enables uploads in that Environment**; while unset, releases skip BrowserStack quietly |
+
+**QA: configure once.** Use the [existing CDP suite](https://github.com/DEFRA/mmo-cr-android-test)
+and a reviewed [CDP app-config change](https://github.com/DEFRA/cdp-app-config/tree/main/services/mmo-cr-android-test)
+to set `BROWSERSTACK_APP_ID` in each enabled environment. Check that no existing suite **secret**
+overrides that setting. Store `BROWSERSTACK_USERNAME` and `BROWSERSTACK_KEY` in the suite's per-environment
+Secrets tab. Bare aliases require the uploader's identity; for a different authorised identity in the
+same BrowserStack group, validate the uploader's `user/custom_id` shareable ID and team access first.
+
+| Android release | CDP environment | `BROWSERSTACK_APP_ID` |
+|---|---|---|
+| dev | dev | `mmo-cr-android-dev` |
+| test | test | `mmo-cr-android-test` |
+| perf-test | perf-test | `mmo-cr-android-perf-test` |
+| ext-test | ext-test, after CDP confirms access | `mmo-cr-android-ext-test` |
+| pre-prod | prod, **off until CDP and the service owner approve production-backend journeys** (leave `PLAY_APP_SIGNING_CERT_SHA256` unset in `pre-prod` until then) | `mmo-cr-android-pre-prod` |
+
+Configure the QA runner for the same global BrowserStack service (`hub-cloud.browserstack.com`), available
+devices and licensed parallelism.
+Validate CDP proxy egress and BrowserStack Local access to the intended internal gateway using
+synthetic accounts only. Disable network capture for sensitive hosts and avoid re-signing/instrumentation;
+do not weaken the app's TLS trust or upload real catch data. Review video, logs and observability
+retention with security. See [CDP's BrowserStack guide](https://github.com/DEFRA/cdp-documentation/blob/main/how-to/testing/browserstack-from-portal.md).
+
+**Each release:** check the environment's **BrowserStack ready** summary for tag, package, revision, versionCode,
+APK hash, alias and exact `bs://` ID. QA selects the environment in **CDP portal → Test Suites →
+mmo-cr-android-test → Run**, then checks the report in the portal. For a multi-device run, QA should
+resolve the alias once before starting sessions and use the exact `bs://` ID for all workers; record it
+and the versionCode in Allure. Compare with the release summary before signing off. No schedule,
+deployment trigger, per-release PR or secret rotation is needed.
+
+**Upload later, without releasing again:** select **Android Release → Run workflow**, select the
+**original tag**, leave `browserstack_upload` checked and `distribution=play`, choose the target
+environment under `browserstack_only` and **enter `config_revision`** (mandatory, 0-99, including `0`).
+Take the revision from the release run's job summary (`Revision: N`) or its run name. The run uploads
+exactly that tag, environment and revision. A missing revision, an unchecked `browserstack_upload` or
+`distribution=manual` fails the ungated validation job within seconds, before any approval request or
+call to Play or BrowserStack. GitHub's **Re-run jobs** retains the original inputs, including `false`;
+use **Run workflow** to change that choice. Do not dispatch a normal release to retry an upload.
+
+Optional GitHub CLI equivalent (revision 3 of `v2.0.0-BUILD_46` for `test`):
+
+```sh
+gh workflow run android-release.yml --repo DEFRA/mmo-cr-android --ref v2.0.0-BUILD_46 -f browserstack_only=test -f config_revision=3
+```
+
+The BrowserStack-only run uses the selected Environment's existing reviewer gate, ignores the
+dev/test/prod release switches, and does not compile, consume a release revision, upload to Play, promote
+or start tests. If Play has no build for that tag, environment and revision, the run fails at once and
+the alias is left untouched. Uploading an older revision intentionally makes it the QA alias target;
+upload the current revision again to restore it. This dedicated run fails visibly if the handoff cannot be completed;
+a mirror warning during a normal Play release remains non-blocking.
+
+Do not treat an old alias as evidence for the new release. Check permissions, APK availability, signing
+certificate, credentials and account access on error. Do not overlap mirrors for the same environment:
+aliases follow upload order. BrowserStack retention is finite; confirm the exact ID exists before reuse.
+
+**Acceptance on rollout:** on the next authorised dev release, enable only dev and verify the exact
+ID, package and versionCode against Play. Manually run one device from CDP, confirm install, sign-in,
+backend environment and the Allure result before enabling another environment. This is separate from
+local validation, which uses fakes and does not publish to either service.
+
 ### GitHub Environments
 
 Create `dev` (no reviewers), `test`, `perf-test`, `ext-test`, `pre-prod` and `production` (required reviewers,
