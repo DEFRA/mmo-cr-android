@@ -38,7 +38,7 @@ module CrRelease
       user = ENV["BROWSERSTACK_USERNAME"]
       key = ENV["BROWSERSTACK_ACCESS_KEY"]
       if user.to_s.strip.empty? || key.to_s.strip.empty?
-        CrRelease.fail!("BrowserStack is not configured for this Environment (BROWSERSTACK_USERNAME / BROWSERSTACK_ACCESS_KEY secrets)")
+        CrRelease.fail!("BrowserStack credentials are missing (BROWSERSTACK_USERNAME / BROWSERSTACK_ACCESS_KEY secrets)")
       end
 
       # Supply authentication on stdin, not in the process list, Fastlane output or a credentials file.

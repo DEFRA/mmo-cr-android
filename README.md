@@ -251,7 +251,7 @@ The lanes live in [`fastlane/lanes/release.rb`](fastlane/lanes/release.rb), with
 
 ### BrowserStack handoff and manual CDP journeys
 
-The **`BROWSERSTACK_UPLOAD`** workflow checkbox defaults **on**. Leave `browserstack_only` set to `none`
+The **`browserstack_upload`** workflow checkbox defaults **on**. Leave `browserstack_only` set to `none`
 for a normal release. Unchecking the box skips the mirror without warnings or BrowserStack credentials;
 it does not affect Play. There is no Environment variable of the same name.
 When checked, each successful Play testing-track step (including an already-released version on a re-run)
@@ -263,13 +263,12 @@ It never starts tests or writes to CDP. See [ADR 0034](docs/adr/0034-browserstac
 **Release owner: one-time setup.** Obtain security/procurement approval for using the global BrowserStack
 service (see the data-residency deviation in [ADR 0034](docs/adr/0034-browserstack-app-automate-distribution.md)).
 Uploads go to `https://api-cloud.browserstack.com/app-automate/upload`, which is fixed in the pipeline.
-Confirm the existing Play account can list and download generated APKs for the app. In each approved
-packaging **GitHub Environment only** (never at repository level), configure:
+Confirm the existing Play account can list and download generated APKs for the app. Configure:
 
 | Kind | Name | Value |
 |---|---|---|
-| Secret | `BROWSERSTACK_USERNAME`, `BROWSERSTACK_ACCESS_KEY` | Approved automation service account; never a personal key. **Adding these enables uploads in that Environment**; without them, releases skip BrowserStack quietly. Set them last |
-| Variable | `PLAY_APP_SIGNING_CERT_SHA256` | Play Console **app signing** certificate SHA-256 for that app, not the upload certificate |
+| Secret | `BROWSERSTACK_USERNAME`, `BROWSERSTACK_ACCESS_KEY` | Approved automation service account; never a personal key. Repository secrets while one account serves every environment (readable by every workflow in this repo); Environment secrets, if set, take precedence |
+| Variable | `PLAY_APP_SIGNING_CERT_SHA256` | **GitHub Environment variable only.** SHA-256 of that app's **app signing key** certificate (Play Console → the app → *Test and release → App integrity → Play app signing*, "App signing key certificate"), **not** the upload certificate in `UPLOAD_CERT_SHA256`. dev: Dev app; test, perf-test: Test app; ext-test, pre-prod: Prod app. **Setting it enables uploads in that Environment**; while unset, releases skip BrowserStack quietly |
 
 **QA: configure once.** Use the [existing CDP suite](https://github.com/DEFRA/mmo-cr-android-test)
 and a reviewed [CDP app-config change](https://github.com/DEFRA/cdp-app-config/tree/main/services/mmo-cr-android-test)
@@ -284,7 +283,7 @@ same BrowserStack group, validate the uploader's `user/custom_id` shareable ID a
 | test | test | `mmo-cr-android-test` |
 | perf-test | perf-test | `mmo-cr-android-perf-test` |
 | ext-test | ext-test, after CDP confirms access | `mmo-cr-android-ext-test` |
-| pre-prod | prod, **off until CDP and the service owner approve production-backend journeys** (leave the BrowserStack secrets out of `pre-prod` until then) | `mmo-cr-android-pre-prod` |
+| pre-prod | prod, **off until CDP and the service owner approve production-backend journeys** (leave `PLAY_APP_SIGNING_CERT_SHA256` unset in `pre-prod` until then) | `mmo-cr-android-pre-prod` |
 
 Configure the QA runner for the same global BrowserStack service (`hub-cloud.browserstack.com`), available
 devices and licensed parallelism.
@@ -301,10 +300,10 @@ and the versionCode in Allure. Compare with the release summary before signing o
 deployment trigger, per-release PR or secret rotation is needed.
 
 **Upload later, without releasing again:** select **Android Release → Run workflow**, select the
-**original tag**, leave `BROWSERSTACK_UPLOAD` checked and `distribution=play`, choose the target
+**original tag**, leave `browserstack_upload` checked and `distribution=play`, choose the target
 environment under `browserstack_only` and **enter `config_revision`** (mandatory, 0-99, including `0`).
 Take the revision from the release run's job summary (`Revision: N`) or its run name. The run uploads
-exactly that tag, environment and revision. A missing revision, an unchecked `BROWSERSTACK_UPLOAD` or
+exactly that tag, environment and revision. A missing revision, an unchecked `browserstack_upload` or
 `distribution=manual` fails the ungated validation job within seconds, before any approval request or
 call to Play or BrowserStack. GitHub's **Re-run jobs** retains the original inputs, including `false`;
 use **Run workflow** to change that choice. Do not dispatch a normal release to retry an upload.

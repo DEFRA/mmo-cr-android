@@ -32,7 +32,7 @@ class BrowserStackTest < Minitest::Test
   def test_missing_credentials_fail_before_any_upload
     ENV.delete("BROWSERSTACK_ACCESS_KEY")
     error = assert_raises(UserError) { Client.upload("dev.apk", custom_id: ALIAS, capture: ->(*) { flunk }) }
-    assert_match(/not configured for this Environment/, error.message)
+    assert_match(/credentials are missing/, error.message)
   end
 
   def test_a_200_without_the_expected_alias_and_exact_id_is_not_success

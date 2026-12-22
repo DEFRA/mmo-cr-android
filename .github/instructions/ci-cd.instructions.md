@@ -312,7 +312,7 @@ satisfy data-residency requirements. Record adoption and the residency constrain
 
 For Android releases, [ADR 0034](../../docs/adr/0034-browserstack-app-automate-distribution.md)
 defines the Play-signed APK mirror to BrowserStack App Automate. It uses the global endpoint, a recorded
-data-residency deviation from the UK-location rule above. `BROWSERSTACK_UPLOAD` is a
+data-residency deviation from the UK-location rule above. `browserstack_upload` is a
 default-on dispatch checkbox; a deliberate skip can be recovered in a BrowserStack-only dispatch. Follow the
 [operator and QA runbook](../../README.md#browserstack-handoff-and-manual-cdp-journeys).
 Surface mirror failures without blocking Play; CDP journey runs remain manual.

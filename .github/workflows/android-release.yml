@@ -28,7 +28,7 @@ on:
         options:
           - manual
           - play
-      BROWSERSTACK_UPLOAD:
+      browserstack_upload:
         description: "Upload Play APKs to BrowserStack (uncheck to skip; CDP tests stay manual)"
         type: boolean
         default: true
@@ -181,7 +181,8 @@ jobs:
       - &browserstack-upload
         name: Mirror the Play APK to BrowserStack
         id: browserstack
-        if: ${{ inputs.distribution == 'play' && inputs.BROWSERSTACK_UPLOAD }}
+        # PLAY_APP_SIGNING_CERT_SHA256 is per Environment, so it is the on-switch; unset means skip quietly.
+        if: ${{ inputs.distribution == 'play' && inputs.browserstack_upload && vars.PLAY_APP_SIGNING_CERT_SHA256 != '' }}
         continue-on-error: true
         timeout-minutes: 14
         env:
@@ -190,29 +191,23 @@ jobs:
           PLAY_APP_SIGNING_CERT_SHA256: ${{ vars.PLAY_APP_SIGNING_CERT_SHA256 }}
           BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
-        # No BrowserStack secrets in this Environment means it is not set up yet: skip without a warning.
-        run: |
-          if [[ -z "$BROWSERSTACK_USERNAME" && -z "$BROWSERSTACK_ACCESS_KEY" ]]; then
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          bundle exec fastlane browserstack_upload env:"$GITHUB_JOB"
+        run: bundle exec fastlane browserstack_upload env:"$GITHUB_JOB"
 
       - &browserstack-status
         name: Report BrowserStack upload status
-        if: ${{ success() && inputs.distribution == 'play' && (steps.browserstack.outcome != 'success' || steps.browserstack.outputs.configured == 'false') }}
+        if: ${{ success() && inputs.distribution == 'play' && steps.browserstack.outcome != 'success' }}
         env:
           MIRROR_OUTCOME: ${{ steps.browserstack.outcome }}
-          UPLOAD_REQUESTED: ${{ inputs.BROWSERSTACK_UPLOAD }}
+          UPLOAD_REQUESTED: ${{ inputs.browserstack_upload }}
           CONFIG_REVISION: ${{ needs.compile.outputs.config_revision }}
         run: |
           if [[ "$MIRROR_OUTCOME" == 'failure' ]]; then
             status='failed'
             echo "::warning::BrowserStack upload failed for $GITHUB_JOB. Play succeeded; do not test the alias until the exact build is confirmed."
           elif [[ "$UPLOAD_REQUESTED" != 'true' ]]; then
-            status='skipped (BROWSERSTACK_UPLOAD unchecked)'
+            status='skipped (browserstack_upload unchecked)'
           else
-            status='skipped (not configured for this environment)'
+            status='skipped (PLAY_APP_SIGNING_CERT_SHA256 not set for this environment)'
           fi
           printf 'BrowserStack: %s | Environment: %s | Tag: %s | Revision: %s\n' \
             "$status" "$GITHUB_JOB" "$GITHUB_REF_NAME" "$CONFIG_REVISION" >> "$GITHUB_STEP_SUMMARY"
@@ -534,10 +529,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Require a config revision, BROWSERSTACK_UPLOAD and play distribution
+      - name: Require a config revision, browserstack_upload and play distribution
         env:
           CONFIG_REVISION: ${{ inputs.config_revision }}
-          UPLOAD_REQUESTED: ${{ inputs.BROWSERSTACK_UPLOAD }}
+          UPLOAD_REQUESTED: ${{ inputs.browserstack_upload }}
           DISTRIBUTION: ${{ inputs.distribution }}
         run: |
           problems=0
@@ -546,7 +541,7 @@ jobs:
             problems=1
           fi
           if [[ "$UPLOAD_REQUESTED" != 'true' ]]; then
-            echo "::error::BrowserStack-only runs need BROWSERSTACK_UPLOAD checked."
+            echo "::error::BrowserStack-only runs need browserstack_upload checked."
             problems=1
           fi
           if [[ "$DISTRIBUTION" != 'play' ]]; then

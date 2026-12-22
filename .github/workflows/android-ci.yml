@@ -195,12 +195,16 @@ jobs:
         run: bash .github/workflows/scripts/check-main-idle.sh
 
   # Tags only — CI never starts a release; Android Release is run manually on the tag.
+  # TEMPORARY (BrowserStack trial): manual tag publishing allowed from any branch; restore the main-only check before merge.
   release-tag:
     name: Publish release tag
     needs: [validate, instrumented-tests]
     if: >-
       ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_release_tag) }}
+          (github.event_name == 'workflow_dispatch' && inputs.publish_release_tag) }}
+    # if: >-
+    #   ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+    #       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_release_tag) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

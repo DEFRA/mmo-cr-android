@@ -20,10 +20,11 @@ opening a configuration PR on every release. Only QA starts journeys, manually i
 Neither manual AAB distribution nor production promotion publishes an APK to BrowserStack.
 
 The mirror is optional and non-blocking: a failed handoff must be visible, must not undo the Play
-release, and does not qualify an older build as tested. An Environment without the BrowserStack
-secrets is not set up for BrowserStack, so releases skip it without a warning. A partly configured
-Environment still warns. Keep emulator CI and human UAT.
-`BROWSERSTACK_UPLOAD` is a default-on dispatch input, not a GitHub Environment variable. A deliberate
+release, and does not qualify an older build as tested. An Environment without the per-app
+`PLAY_APP_SIGNING_CERT_SHA256` variable is not set up for BrowserStack, so releases skip it without a
+warning; BrowserStack credentials may be repository secrets. A partly configured Environment still
+warns. Keep emulator CI and human UAT.
+`browserstack_upload` is a default-on dispatch input, not a GitHub Environment variable. A deliberate
 skip needs no BrowserStack credentials. GitHub re-runs retain their original inputs; to change that
 decision, dispatch the same workflow on the original tag in BrowserStack-only mode. Select one packaging
 environment and enter the revision; it is mandatory, so the run never guesses which build QA receives,
