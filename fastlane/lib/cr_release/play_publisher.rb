@@ -46,6 +46,25 @@ module CrRelease
       release_state(package).tracks
     end
 
+    def download_universal_apk(package:, version_code:, certificate:, destination:, attempts: 6)
+      attempts.times do |attempt|
+        begin
+          rows = service.list_generatedapks(package, version_code).generated_apks
+          row = Array(rows).find { |entry| Signing.normalise_fingerprint(entry.certificate_sha256_hash) == certificate }
+          id = row&.generated_universal_apk&.download_id
+          if id && !id.empty?
+            service.download_generatedapk(package, version_code, id, download_dest: destination)
+            return
+          end
+        rescue Google::Apis::ClientError => e
+          # Play can return 404 while the just-committed bundle is being processed.
+          CrRelease.fail!("Play generated APK request failed (HTTP #{e.status_code})") unless e.status_code == 404
+        end
+        @sleeper.call(10 * (attempt + 1)) if attempt < attempts - 1
+      end
+      CrRelease.fail!("No universal APK with the expected Play app-signing certificate for #{package} versionCode #{version_code}")
+    end
+
     # Uploads the bundle and releases it to the track; returns the versionCode Play assigned.
     def upload(package:, track:, aab:, release_name:, notes: nil)
       with_edit(package) do |edit_id|

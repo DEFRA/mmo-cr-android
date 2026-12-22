@@ -11,7 +11,7 @@ workflow_file="${workflow_path##*/}"
 # Only older runs on this tag count, so every attempt of a run resolves the same R.
 earlier_runs="$(gh api --paginate \
   "repos/${GITHUB_REPOSITORY}/actions/workflows/${workflow_file}/runs?head_sha=${GITHUB_SHA}&event=workflow_dispatch&per_page=100" \
-  --jq "[.workflow_runs[] | select(.id < ${GITHUB_RUN_ID} and .head_branch == \"${GITHUB_REF_NAME}\")] | length" |
+  --jq "[.workflow_runs[] | select(.id < ${GITHUB_RUN_ID} and .head_branch == \"${GITHUB_REF_NAME}\" and ((.display_title // \"\") | startswith(\"BrowserStack only - \") | not))] | length" |
   awk '{ total += $1 } END { print total + 0 }')"
 
 override="${CONFIG_REVISION_OVERRIDE:-}"

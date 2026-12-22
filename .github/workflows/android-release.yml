@@ -1,5 +1,8 @@
 name: Android Release
-run-name: Android Release ${{ github.ref_name }} (dev ${{ inputs.dev }}, test ${{ inputs.test }}, prod ${{ inputs.prod }}, config revision ${{ inputs.config_revision || 'auto' }})
+run-name: >-
+  ${{ inputs.browserstack_only != 'none' &&
+  format('BrowserStack only - {0} ({1}, revision {2})', github.ref_name, inputs.browserstack_only, inputs.config_revision) ||
+  format('Android Release {0} (dev {1}, test {2}, prod {3}, config revision {4})', github.ref_name, inputs.dev, inputs.test, inputs.prod, inputs.config_revision || 'auto') }}
 
 on:
   # Run on a v* release tag (Use workflow from -> Tags). Each ticked app flows through its gated environments in order.
@@ -25,8 +28,17 @@ on:
         options:
           - manual
           - play
+      BROWSERSTACK_UPLOAD:
+        description: "Upload Play APKs to BrowserStack (uncheck to skip; CDP tests stay manual)"
+        type: boolean
+        default: true
+      browserstack_only:
+        description: "BrowserStack only: upload an existing Play build for this environment (config_revision required)"
+        type: choice
+        default: none
+        options: [none, dev, test, perf-test, ext-test, pre-prod]
       config_revision:
-        description: "Config revision R (0-99). Leave empty for automatic: the number of earlier release runs on this tag"
+        description: "Config revision (0-99). Release: leave empty for automatic. BrowserStack only: required"
         type: string
         required: false
         default: ""
@@ -36,12 +48,13 @@ permissions:
 
 # Release runs must never be auto-cancelled.
 concurrency:
-  group: android-release-${{ github.ref }}
+  group: ${{ inputs.browserstack_only != 'none' && format('android-mirror-{0}', inputs.browserstack_only) || format('android-release-{0}', github.ref) }}
   cancel-in-progress: false
 
 jobs:
   compile:
     name: Compile base bundle
+    if: ${{ inputs.browserstack_only == 'none' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     # actions: read lets the config revision count earlier release runs on this tag.
@@ -53,10 +66,12 @@ jobs:
       base_sha256: ${{ steps.compile.outputs.base_sha256 }}
       config_revision: ${{ steps.revision.outputs.config_revision }}
     steps:
-      - name: Checkout
+      - &checkout
+        name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Validate the release tag matches the code
+      - &validate-tag
+        name: Validate the release tag matches the code
         run: bash .github/workflows/scripts/validate-release-tag.sh
 
       - name: Resolve the config revision
@@ -77,7 +92,8 @@ jobs:
           path: build/release/base
           digest-mismatch: error
 
-      - name: Set up JDK 25 (Temurin)
+      - &setup-java
+        name: Set up JDK 25 (Temurin)
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -89,7 +105,8 @@ jobs:
         with:
           cache-disabled: true
 
-      - name: Set up Ruby and Fastlane
+      - &setup-ruby
+        name: Set up Ruby and Fastlane
         uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: "3.3"
@@ -117,7 +134,7 @@ jobs:
     if: >-
       ${{ !cancelled() && needs.compile.result == 'success' && inputs.dev && !contains(needs.*.result, 'failure') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     environment: dev
     steps:
       - name: Checkout
@@ -161,6 +178,45 @@ jobs:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: bundle exec fastlane release_environment env:"$ENV_KEY" distribution:"$DISTRIBUTION"
 
+      - &browserstack-upload
+        name: Mirror the Play APK to BrowserStack
+        id: browserstack
+        if: ${{ inputs.distribution == 'play' && inputs.BROWSERSTACK_UPLOAD }}
+        continue-on-error: true
+        timeout-minutes: 14
+        env:
+          CONFIG_REVISION: ${{ needs.compile.outputs.config_revision }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          PLAY_APP_SIGNING_CERT_SHA256: ${{ vars.PLAY_APP_SIGNING_CERT_SHA256 }}
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+        # No BrowserStack secrets in this Environment means it is not set up yet: skip without a warning.
+        run: |
+          if [[ -z "$BROWSERSTACK_USERNAME" && -z "$BROWSERSTACK_ACCESS_KEY" ]]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          bundle exec fastlane browserstack_upload env:"$GITHUB_JOB"
+
+      - &browserstack-status
+        name: Report BrowserStack upload status
+        if: ${{ success() && inputs.distribution == 'play' && (steps.browserstack.outcome != 'success' || steps.browserstack.outputs.configured == 'false') }}
+        env:
+          MIRROR_OUTCOME: ${{ steps.browserstack.outcome }}
+          UPLOAD_REQUESTED: ${{ inputs.BROWSERSTACK_UPLOAD }}
+          CONFIG_REVISION: ${{ needs.compile.outputs.config_revision }}
+        run: |
+          if [[ "$MIRROR_OUTCOME" == 'failure' ]]; then
+            status='failed'
+            echo "::warning::BrowserStack upload failed for $GITHUB_JOB. Play succeeded; do not test the alias until the exact build is confirmed."
+          elif [[ "$UPLOAD_REQUESTED" != 'true' ]]; then
+            status='skipped (BROWSERSTACK_UPLOAD unchecked)'
+          else
+            status='skipped (not configured for this environment)'
+          fi
+          printf 'BrowserStack: %s | Environment: %s | Tag: %s | Revision: %s\n' \
+            "$status" "$GITHUB_JOB" "$GITHUB_REF_NAME" "$CONFIG_REVISION" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Keep the signed AAB for manual upload
         if: ${{ inputs.distribution == 'manual' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -181,7 +237,7 @@ jobs:
     if: >-
       ${{ !cancelled() && needs.compile.result == 'success' && inputs.test && !contains(needs.*.result, 'failure') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     environment: test
     steps:
       - name: Checkout
@@ -225,6 +281,9 @@ jobs:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: bundle exec fastlane release_environment env:"$ENV_KEY" distribution:"$DISTRIBUTION"
 
+      - *browserstack-upload
+      - *browserstack-status
+
       - name: Keep the signed AAB for manual upload
         if: ${{ inputs.distribution == 'manual' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -245,7 +304,7 @@ jobs:
     if: >-
       ${{ !cancelled() && needs.compile.result == 'success' && inputs.test && !contains(needs.*.result, 'failure') && needs.test.result == 'success' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     environment: perf-test
     steps:
       - name: Checkout
@@ -289,6 +348,9 @@ jobs:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: bundle exec fastlane release_environment env:"$ENV_KEY" distribution:"$DISTRIBUTION"
 
+      - *browserstack-upload
+      - *browserstack-status
+
       - name: Keep the signed AAB for manual upload
         if: ${{ inputs.distribution == 'manual' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -309,7 +371,7 @@ jobs:
     if: >-
       ${{ !cancelled() && needs.compile.result == 'success' && inputs.prod && !contains(needs.*.result, 'failure') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     environment: ext-test
     steps:
       - name: Checkout
@@ -353,6 +415,9 @@ jobs:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: bundle exec fastlane release_environment env:"$ENV_KEY" distribution:"$DISTRIBUTION"
 
+      - *browserstack-upload
+      - *browserstack-status
+
       - name: Keep the signed AAB for manual upload
         if: ${{ inputs.distribution == 'manual' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -373,7 +438,7 @@ jobs:
     if: >-
       ${{ !cancelled() && needs.compile.result == 'success' && inputs.prod && !contains(needs.*.result, 'failure') && needs.ext-test.result == 'success' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     environment: pre-prod
     steps:
       - name: Checkout
@@ -417,6 +482,9 @@ jobs:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: bundle exec fastlane release_environment env:"$ENV_KEY" distribution:"$DISTRIBUTION"
 
+      - *browserstack-upload
+      - *browserstack-status
+
       - name: Keep the signed AAB for manual upload
         if: ${{ inputs.distribution == 'manual' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -458,3 +526,53 @@ jobs:
           CONFIG_REVISION: ${{ needs.compile.outputs.config_revision }}
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: bundle exec fastlane promote_production distribution:"$DISTRIBUTION"
+
+  # Ungated, so invalid BrowserStack-only inputs fail in seconds, before any approval or Play/BrowserStack call.
+  validate-browserstack-only:
+    name: Validate BrowserStack-only inputs
+    if: ${{ inputs.browserstack_only != 'none' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require a config revision, BROWSERSTACK_UPLOAD and play distribution
+        env:
+          CONFIG_REVISION: ${{ inputs.config_revision }}
+          UPLOAD_REQUESTED: ${{ inputs.BROWSERSTACK_UPLOAD }}
+          DISTRIBUTION: ${{ inputs.distribution }}
+        run: |
+          problems=0
+          if [[ ! "$CONFIG_REVISION" =~ ^(0|[1-9][0-9]?)$ ]]; then
+            echo "::error::BrowserStack-only runs need config_revision (0-99): the revision of the Play build to upload. Got '${CONFIG_REVISION}'."
+            problems=1
+          fi
+          if [[ "$UPLOAD_REQUESTED" != 'true' ]]; then
+            echo "::error::BrowserStack-only runs need BROWSERSTACK_UPLOAD checked."
+            problems=1
+          fi
+          if [[ "$DISTRIBUTION" != 'play' ]]; then
+            echo "::error::BrowserStack-only runs need distribution=play: the APK comes from Play."
+            problems=1
+          fi
+          exit "$problems"
+
+  browserstack-only:
+    name: Upload existing Play APK (${{ inputs.browserstack_only }})
+    needs: [validate-browserstack-only]
+    if: ${{ inputs.browserstack_only != 'none' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: ${{ inputs.browserstack_only }}
+    steps:
+      - *checkout
+      - *validate-tag
+      - *setup-java
+      - *setup-ruby
+      - name: Mirror the requested Play APK
+        env:
+          ENV_KEY: ${{ inputs.browserstack_only }}
+          CONFIG_REVISION: ${{ inputs.config_revision }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          PLAY_APP_SIGNING_CERT_SHA256: ${{ vars.PLAY_APP_SIGNING_CERT_SHA256 }}
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+        run: bundle exec fastlane browserstack_upload env:"$ENV_KEY" existing_release:true

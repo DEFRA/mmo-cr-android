@@ -235,6 +235,47 @@ class PlayPublisherTest < Minitest::Test
     ENV["PLAY_SERVICE_ACCOUNT_JSON"] = original if original
   end
 
+  def test_download_waits_for_matching_play_signed_universal_apk
+    expected = "AB" * 32
+    wrong = Api::GeneratedApksPerSigningKey.new(certificate_sha256_hash: "CD" * 32,
+                                                generated_universal_apk: Api::GeneratedUniversalApk.new(download_id: "wrong"))
+    right = Api::GeneratedApksPerSigningKey.new(certificate_sha256_hash: (["ab"] * 32).join(":"),
+                                                generated_universal_apk: Api::GeneratedUniversalApk.new(download_id: "right"))
+    results = [[wrong], [wrong, right]]
+    calls = []
+    @service.define_singleton_method(:list_generatedapks) do |*args|
+      calls << args
+      Api::GeneratedApksListResponse.new(generated_apks: results.shift)
+    end
+
+    @service.define_singleton_method(:download_generatedapk) { |*args, download_dest:| calls << [*args, download_dest] }
+    @publisher.download_universal_apk(package: PACKAGE, version_code: 123, certificate: expected, destination: "dev.apk")
+    assert_equal [[PACKAGE, 123], [PACKAGE, 123], [PACKAGE, 123, "right", "dev.apk"]], calls
+    assert_equal [10], @sleeps
+  end
+
+  def test_download_stops_when_apk_never_becomes_available
+    missing = client_error("not ready", 404)
+    @service.define_singleton_method(:list_generatedapks) { |*| raise missing }
+    error = assert_raises(UserError) do
+      @publisher.download_universal_apk(package: PACKAGE, version_code: 123, certificate: "AB" * 32, destination: "dev.apk")
+    end
+    assert_match(/No universal APK/, error.message)
+    assert_equal [10, 20, 30, 40, 50], @sleeps
+  end
+
+  def test_existing_build_with_a_wrong_revision_fails_at_once_without_waiting
+    calls = 0
+    missing = client_error("not found", 404)
+    @service.define_singleton_method(:list_generatedapks) { |*| calls += 1; raise missing }
+    error = assert_raises(UserError) do
+      @publisher.download_universal_apk(package: PACKAGE, version_code: 2_004_607, certificate: "AB" * 32, destination: "dev.apk", attempts: 1)
+    end
+    assert_match(/versionCode 2004607/, error.message)
+    assert_equal 1, calls
+    assert_empty @sleeps
+  end
+
   def test_invalid_credentials_never_echo_the_secret
     original = ENV["PLAY_SERVICE_ACCOUNT_JSON"]
     ENV["PLAY_SERVICE_ACCOUNT_JSON"] = "not-json-super-secret"

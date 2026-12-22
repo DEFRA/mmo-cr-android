@@ -28,7 +28,8 @@ The revision has to be encoded in the integer.
    For N = 36: pre-prod gets 1003600 at R = 0, 1003601 at R = 1, and so on. Internal tracks get 2003600 and up.
 2. **R is automatic.** In the `compile` job, `resolve-config-revision.sh` counts earlier `android-release.yml`
    runs that ran on this tag and at its commit, with a lower run id than the current run. That count is R.
-   - The first run on a tag has R = 0. Each later run on the same tag adds one.
+   - The first release run on a tag has R = 0. Each later release run on the same tag adds one.
+     BrowserStack-only dispatches are not releases and do not consume R ([ADR 0034](0034-browserstack-app-automate-distribution.md)).
    - The count comes from the GitHub Actions API using the run's own token (`actions: read`). The Play API is
      still never queried to choose a version.
 3. **Stable across re-runs.** Only older runs are counted, so every attempt of a run resolves the same R:

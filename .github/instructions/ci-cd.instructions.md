@@ -310,6 +310,13 @@ and security approval**. Because a real cloud device processes app data **in mem
 persisted there and the backend stays **UK-hosted**, the **cloud devices/region used must be UK-located** to
 satisfy data-residency requirements. Record adoption and the residency constraint as an **ADR**.
 
+For Android releases, [ADR 0034](../../docs/adr/0034-browserstack-app-automate-distribution.md)
+defines the Play-signed APK mirror to BrowserStack App Automate. It uses the global endpoint, a recorded
+data-residency deviation from the UK-location rule above. `BROWSERSTACK_UPLOAD` is a
+default-on dispatch checkbox; a deliberate skip can be recovered in a BrowserStack-only dispatch. Follow the
+[operator and QA runbook](../../README.md#browserstack-handoff-and-manual-cdp-journeys).
+Surface mirror failures without blocking Play; CDP journey runs remain manual.
+
 ## Architecture decision records (create/update before privileged automation)
 
 Record at least these as ADRs under `docs/adr/`:
